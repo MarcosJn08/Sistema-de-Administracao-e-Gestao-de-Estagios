@@ -238,4 +238,28 @@ use OpenApi\Attributes as OA;
         new OA\Response(response: 422, description: 'Dados inválidos ou regra de negócio não atendida.'),
     ],
 )]
+#[OA\Post(
+    path: '/api/estagios/{estagio}/documentos/{documento}/arquivo-direcao',
+    summary: 'Atualizar PDF de um documento em análise',
+    description: 'Disponível à Direção. Preserva o arquivo original.',
+    tags: ['Documentos de estágio'],
+    security: [['bearerAuth' => []]],
+    parameters: [
+        new OA\Parameter(name: 'estagio', in: 'path', required: true, schema: new OA\Schema(type: 'integer')),
+        new OA\Parameter(name: 'documento', in: 'path', required: true, schema: new OA\Schema(type: 'integer')),
+    ],
+    requestBody: new OA\RequestBody(required: true, content: new OA\MediaType(
+        mediaType: 'multipart/form-data',
+        schema: new OA\Schema(type: 'object', required: ['arquivo'], properties: [
+            new OA\Property(property: 'arquivo', description: 'PDF de até 10 MB.', type: 'string', format: 'binary'),
+        ]),
+    )),
+    responses: [
+        new OA\Response(response: 200, description: 'PDF atualizado.'),
+        new OA\Response(response: 401, description: 'Token ausente ou inválido.'),
+        new OA\Response(response: 403, description: 'Acesso não permitido.'),
+        new OA\Response(response: 404, description: 'Documento não encontrado neste estágio.'),
+        new OA\Response(response: 422, description: 'Arquivo inválido ou documento fora de análise.'),
+    ],
+)]
 final class DocumentoDocs {}

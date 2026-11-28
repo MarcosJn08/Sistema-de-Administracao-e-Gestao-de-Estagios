@@ -43,7 +43,7 @@ class DiscenteOrientadoResource extends JsonResource
                     'data_envio' => $documento->created_at?->toDateString(),
                     'observacoes' => $documento->observacoes,
                     'tem_arquivo' => (bool) $documento->arquivo_path,
-                    'pode_avaliar' => ! $estagio->estaFinalizado()
+                    'pode_avaliar' => (! $estagio->estaFinalizado() || str_starts_with($documento->tipo->value, 'AVALIACAO_'))
                         && $documento->status === StatusDocumento::EM_ANALISE && (bool) $documento->arquivo_path,
                 ])->all(),
             ])->values()->all(),

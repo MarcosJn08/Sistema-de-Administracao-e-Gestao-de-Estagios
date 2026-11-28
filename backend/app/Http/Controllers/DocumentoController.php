@@ -227,6 +227,35 @@ class DocumentoController extends Controller
         DB::table('historico_documentos')->insert(['documento_id' => $documento->id, 'usuario_id' => $autor, 'status' => $documento->status->value, 'observacoes' => $documento->observacoes, 'created_at' => now()]);
     }
 
+    public function atualizarArquivoDirecao(Request $request, Estagio $estagio, Documento $documento): JsonResponse
+    {
+        abort_unless($request->user()->temPerfil('DIRETOR'), 403);
+        Gate::authorize('review', $estagio);
+        abort_unless($documento->estagio_id === $estagio->id, 404);
+        $request->validate(['arquivo' => 'required|file|mimes:pdf|max:10240']);
+        $path = $request->file('arquivo')->store('documentos/direcao', 'local');
+        abort_unless($path, 500, 'Não foi possível salvar o PDF.');
+        try {
+            $anterior = DB::transaction(function () use ($estagio, $documento, $path) {
+                $estagio = Estagio::whereKey($estagio->id)->lockForUpdate()->firstOrFail();
+                Gate::authorize('review', $estagio);
+                $documento = $estagio->documentos()->lockForUpdate()->findOrFail($documento->id);
+                abort_unless($documento->status === StatusDocumento::EM_ANALISE && $documento->arquivo_path
+                    && (!$estagio->estaFinalizado() || str_starts_with($documento->tipo->value, 'AVALIACAO_')), 422, 'O documento não está disponível para atualização.');
+                $anterior = $documento->arquivo_direcao_path;
+                $documento->forceFill(['arquivo_direcao_path' => $path])->save();
+
+                return $anterior;
+            });
+        } catch (\Throwable $erro) {
+            Storage::disk('local')->delete($path);
+            throw $erro;
+        }
+        if ($anterior) Storage::disk('local')->delete($anterior);
+
+        return $this->successResponse(null, 'PDF atualizado.');
+    }
+
     public function history(Request $request, Estagio $estagio, Documento $documento): JsonResponse
     {
         Gate::authorize('view', $estagio);
@@ -235,12 +264,17 @@ class DocumentoController extends Controller
         return $this->successResponse(DB::table('historico_documentos')->where('documento_id', $documento->id)->orderByDesc('id')->paginate(20));
     }
 
-    public function download(Estagio $estagio, Documento $documento): StreamedResponse
+    public function download(Request $request, Estagio $estagio, Documento $documento): StreamedResponse
     {
         Gate::authorize('view', $estagio);
         abort_unless($documento->estagio_id === $estagio->id && $documento->arquivo_path, 404);
-        abort_unless(Storage::disk('local')->exists($documento->arquivo_path), 404);
+        $usarRevisado = $documento->status === StatusDocumento::DEFERIDO
+            || $request->user()->can('review', $estagio);
+        $path = $usarRevisado ? ($documento->arquivo_direcao_path ?? $documento->arquivo_orientador_path ?? $documento->arquivo_path) : $documento->arquivo_path;
+        abort_unless(Storage::disk('local')->exists($path), 404);
 
-        return Storage::disk('local')->download($documento->arquivo_path, 'documento-'.$documento->id.'.pdf', ['Content-Type' => 'application/pdf', 'X-Content-Type-Options' => 'nosniff']);
+        return Storage::disk('local')->download($path, 'documento-'.$documento->id.'.pdf', [
+            'Content-Type' => 'application/pdf', 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 }

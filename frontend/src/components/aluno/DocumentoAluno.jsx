@@ -10,6 +10,8 @@ export default function DocumentoAluno({ documento, perfil = 'professor', aoAtua
   const [erro, setErro] = useState('');
   const [salvando, setSalvando] = useState(false);
   const [baixando, setBaixando] = useState(false);
+  const [arquivoDirecao, setArquivoDirecao] = useState(null);
+  const [versaoArquivo, setVersaoArquivo] = useState(0);
   const [previaAberta, setPreviaAberta] = useState(abrirPrevia);
   const [previa, setPrevia] = useState(null);
   const urlArquivo = documento.download || `/estagios/${documento.estagioId}/documentos/${documento.id}/download`;
@@ -31,7 +33,7 @@ export default function DocumentoAluno({ documento, perfil = 'professor', aoAtua
       controller.abort();
       if (url) URL.revokeObjectURL(url);
     };
-  }, [previaAberta, documento.temArquivo, urlArquivo]);
+  }, [previaAberta, documento.temArquivo, urlArquivo, versaoArquivo]);
 
   function alternarPrevia() {
     setPrevia(null);
@@ -83,6 +85,28 @@ export default function DocumentoAluno({ documento, perfil = 'professor', aoAtua
     }
   };
 
+  async function atualizarPdf(evento) {
+    evento.preventDefault();
+    if (!arquivoDirecao || salvando) return;
+    const formulario = evento.currentTarget;
+    setSalvando(true);
+    setErro('');
+    try {
+      const dados = new FormData();
+      dados.append('arquivo', arquivoDirecao);
+      await api.post(`/estagios/${documento.estagioId}/documentos/${documento.id}/arquivo-direcao`, dados);
+      setPrevia(null);
+      setPreviaAberta(true);
+      setVersaoArquivo((atual) => atual + 1);
+      setArquivoDirecao(null);
+      formulario.reset();
+    } catch (error) {
+      setErro(Object.values(error.errors || {}).flat().join(' ') || error.message);
+    } finally {
+      setSalvando(false);
+    }
+  }
+
   return (
     <li className="perfil-aluno-documento">
       <div className="perfil-aluno-documento-cabecalho">
@@ -131,6 +155,13 @@ export default function DocumentoAluno({ documento, perfil = 'professor', aoAtua
         </>}
       </div>
       {diretor && !aprovado && pendencias.length > 0 && <p className="perfil-aluno-ajuda">A aprovação aguarda assinatura: {pendencias.map((parte) => assinaturaPartes[parte]).join(', ')}.</p>}
+      {perfil === 'diretor' && documento.estagioId && documento.podeAvaliar && <form className="mt-3" onSubmit={atualizarPdf}>
+        <label className="d-block">Atualizar PDF (até 10 MB)
+          <input className="form-control" type="file" accept="application/pdf,.pdf" required disabled={salvando}
+            onChange={(evento) => setArquivoDirecao(evento.target.files?.[0] || null)} />
+        </label>
+        <button className="btn btn-outline-success mt-2" type="submit" disabled={!arquivoDirecao || salvando}>Atualizar</button>
+      </form>}
       {previaAberta && documento.temArquivo && <div className="perfil-aluno-previa">
         {previa?.url ? <iframe title={`PDF de ${documento.nome}`} src={previa.url} className="w-100 border-0"
           style={{ height: '60vh', minHeight: 320 }} />

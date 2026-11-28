@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class Documento extends Model
 {
-    protected $hidden = ['arquivo_path', 'arquivo_direcao_path'];
+    protected $hidden = ['arquivo_path', 'arquivo_direcao_path', 'arquivo_orientador_path'];
 
     protected $table = 'documentos';
 

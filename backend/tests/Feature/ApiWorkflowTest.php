@@ -99,6 +99,15 @@ class ApiWorkflowTest extends TestCase
         ])->assertCreated()->assertJsonPath('data.status', 'PENDENTE')->json('data.id');
         $this->getJson($base.'/catalogo-documentos')->assertJsonPath('data.0.documento.id', $id);
         $this->postJson($base.'/documentos/'.$id.'/encaminhar')->assertOk()->assertJsonPath('data.status', 'EM_ANALISE');
+        $uploadDirecao = $base.'/documentos/'.$id.'/arquivo-direcao';
+        $this->postJson($uploadDirecao, ['arquivo' => UploadedFile::fake()->create('revisado.pdf', 10, 'application/pdf')])->assertForbidden();
+        $this->actingAs($this->professorUser, 'sanctum')->postJson($uploadDirecao, ['arquivo' => UploadedFile::fake()->create('revisado.pdf', 10, 'application/pdf')])->assertForbidden();
+        $this->actingAs($this->diretor, 'sanctum')->postJson($uploadDirecao, [
+            'arquivo' => UploadedFile::fake()->create('revisado.pdf', 10, 'application/pdf'),
+        ])->assertOk();
+        $documento = \App\Models\Documento::findOrFail($id);
+        $this->assertNotSame($documento->arquivo_path, $documento->arquivo_direcao_path);
+        Storage::disk('local')->assertExists([$documento->arquivo_path, $documento->arquivo_direcao_path]);
         $this->actingAs($this->diretor, 'sanctum')->getJson('/api/diretor/documentos-estagio')->assertOk()->assertJsonPath('data.0.id', $id);
         $this->patchJson($base.'/documentos/'.$id.'/analise', ['status' => 'DEFERIDO'])->assertOk();
 
