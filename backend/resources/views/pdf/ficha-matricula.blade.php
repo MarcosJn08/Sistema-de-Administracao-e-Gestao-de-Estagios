@@ -19,17 +19,13 @@
 <div class="section">Dados acadêmicos</div>
 <div class="row"><b>Matrícula no IFNMG - Campus Almenara nº:</b> {{ $aluno->matricula }}</div>
 <table class="two"><tr><td><b>Curso:</b> {{ $aluno->turma?->curso?->nome ?? $aluno->curso_nome ?: '____________________' }}</td><td><b>Turma:</b> {{ $aluno->turma?->nome ?: '____________________' }}</td></tr></table>
-<div class="check">( {{ empty($dados['integralizou']) ? 'X' : ' ' }} ) Cursando {!! $v('serie_modulo_periodo') !!} {{ ($dados['tipo_curso'] ?? '') === 'Técnico' ? 'ano do curso técnico' : (($dados['tipo_curso'] ?? '') === 'Superior' ? 'semestre do curso superior' : 'série / módulo / período') }}</div>
+<div class="check">( {{ !empty($dados['serie_modulo_periodo']) ? 'X' : ' ' }} ) Cursando {!! $v('serie_modulo_periodo') !!} {{ ($dados['tipo_curso'] ?? '') === 'Técnico' ? 'ano do curso técnico' : (($dados['tipo_curso'] ?? '') === 'Superior' ? 'semestre do curso superior' : 'série / módulo / período') }}</div>
 <div class="check">Turno: ( {{ ($dados['turno'] ?? '') === 'Matutino' ? 'X' : ' ' }} ) Matutino &nbsp; ( {{ ($dados['turno'] ?? '') === 'Vespertino' ? 'X' : ' ' }} ) Vespertino &nbsp; ( {{ ($dados['turno'] ?? '') === 'Noturno' ? 'X' : ' ' }} ) Noturno</div>
-<div class="check">( {{ !empty($dados['integralizou']) ? 'X' : ' ' }} ) Integralizou a Carga Horária do Curso (ICHC)* &nbsp; Semestre/Ano: {!! $v('semestre_integralizacao') !!}</div>
 <div class="section">Campo reservado à Secretaria do Curso</div>
 <p><b>Parecer da Secretaria do Curso:</b></p>
-<div class="check">( &nbsp; ) Aluno(a) regularmente matriculado no curso</div>
-<div class="check">( &nbsp; ) Aluno(a) que integralizou a carga horária do curso</div>
-<div class="check">( &nbsp; ) Aluno(a) em regime de dependência(s)</div>
-<div>Dependência(s) em:</div><div class="empty"></div><div class="empty"></div><div class="empty"></div>
-<p>________________________ (MG), ____/____/________</p>
+<div class="check">({{ ($secretaria['situacao'] ?? null) === 'MATRICULADO' ? 'X' : ' ' }}) Aluno(a) regularmente matriculado no curso</div>
+<div class="check">({{ ($secretaria['situacao'] ?? null) === 'INTEGRALIZADO' ? 'X' : ' ' }}) Aluno(a) que integralizou a carga horária do curso</div>
+<div class="check">({{ ($secretaria['situacao'] ?? null) === 'DEPENDENCIA' ? 'X' : ' ' }}) Aluno(a) em regime de dependência(s)</div>
 <div class="signature"><span>Coord. Reg. Escolar / Coord. Reg. Acadêmico</span></div>
-<p class="note">* Concluiu com aproveitamento todas as disciplinas/módulos que integram a estrutura curricular do curso, excluindo-se estágios e defesas de TCC, entre outras atividades que não pressuponham presença regular na instituição.</p>
 <div class="footer">Rodovia BR 367 Almenara/Jequitinhonha, km 111, Zona Rural, Almenara-MG - CEP: 39900-000<br>Fone: (038) 3201-3090 - E-mail: comunicacao.almenara@ifnmg.edu.br</div>
 </body></html>

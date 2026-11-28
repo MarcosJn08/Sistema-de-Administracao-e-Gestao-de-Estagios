@@ -62,7 +62,6 @@ class DocumentosEstagio
         ];
         $academico = [
             'Situação acadêmica' => !empty($perfil['integralizou']) ? 'ICHC' : ($perfil['serie_modulo_periodo'] ?? null),
-            'Semestre e ano de integralização (se aplicável)' => $perfil['semestre_integralizacao'] ?? null,
         ];
         $dados += match ($tipo) {
             'PLANO_ATIVIDADES' => $contrato + [

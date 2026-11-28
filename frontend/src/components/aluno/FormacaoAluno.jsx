@@ -18,7 +18,7 @@ export default function FormacaoAluno({ formacao, historico = false, acaoCorreca
     <dl className="formacao-aluno-campos">
       {campos.map(([rotulo, valor]) => <div key={rotulo}><dt>{rotulo}</dt><dd>{valor || (historico ? 'Não informado nesta inscrição' : 'Não informado pelo registro acadêmico')}</dd></div>)}
     </dl>
-    <p className="formacao-aluno-ajuda">{historico ? 'Este é o histórico enviado à empresa na data da inscrição.' : 'Esses dados são mantidos pela instituição e não podem ser alterados pelo aluno.'}</p>
+    <p className="formacao-aluno-ajuda">{historico ? 'Este é o histórico enviado à empresa na data da inscrição.' : 'Consulte os dados da sua formação. Para corrigir curso, matrícula ou período, solicite uma correção acadêmica.'}</p>
     {acaoCorrecao}
   </section>;
 }

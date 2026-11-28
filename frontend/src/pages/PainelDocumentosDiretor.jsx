@@ -9,6 +9,7 @@ import Select from '../components/Select.jsx';
 import Button from "../components/Button/Button.jsx";
 import StatusBadge from '../components/StatusBadge.jsx';
 import Paginacao from '../components/Paginacao.jsx';
+import SecretariaFicha from '../components/documento/SecretariaFicha.jsx';
 import DocumentoAluno from '../components/aluno/DocumentoAluno.jsx';
 import useDocumentosDiretor from '../hooks/useDocumentosDiretor.js';
 import dadosDiretor from '../data/diretor.js';
@@ -17,6 +18,25 @@ import './PainelDocumentosDiretor.css';
 
 const ITENS_POR_PAGINA = 10;
 const normalizar = (valor) => String(valor ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
+function AnaliseDocumento({ documento, avaliar }) {
+  const [versao, setVersao] = useState(0);
+  const ficha = documento.tipo === 'FICHA_MATRICULA' && documento.estagioId == null;
+  const mostrarPdfDirecao = ficha && (documento.tem_arquivo_direcao || versao > 0);
+  const exibido = mostrarPdfDirecao ? {
+    ...documento,
+    download: `${documento.download}?direcao=1`,
+    temArquivo: true,
+  } : documento;
+
+  return <>
+    {ficha && <SecretariaFicha ficha={documento} aoAtualizarArquivo={() => setVersao((atual) => atual + 1)} />}
+    <ul className="perfil-aluno-documentos-lista">
+      <DocumentoAluno key={versao} documento={exibido} perfil="diretor" abrirPrevia
+        aoAtualizar={(acao) => avaliar(documento, acao.tipo === 'aprovar', acao.motivo)} />
+    </ul>
+  </>;
+}
 
 export default function PainelDocumentosDiretor() {
   const { documentos, avaliar, erro, carregando } = useDocumentosDiretor();
@@ -100,10 +120,7 @@ export default function PainelDocumentosDiretor() {
       {documentoSelecionado && <Modal show centered scrollable size="xl" onHide={() => setSelecionado(null)}>
         <Modal.Header closeButton><Modal.Title>Documento de {documentoSelecionado.aluno}</Modal.Title></Modal.Header>
         <Modal.Body>
-          <ul className="perfil-aluno-documentos-lista">
-            <DocumentoAluno key={documentoSelecionado.id} documento={documentoSelecionado} perfil="diretor" abrirPrevia
-              aoAtualizar={(acao) => avaliar(documentoSelecionado, acao.tipo === 'aprovar', acao.motivo)} />
-          </ul>
+          <AnaliseDocumento key={documentoSelecionado.id} documento={documentoSelecionado} avaliar={avaliar} />
         </Modal.Body>
       </Modal>}
       <Footer />

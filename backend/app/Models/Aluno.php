@@ -10,6 +10,8 @@ class Aluno extends Model
 {
     use HasFactory;
 
+    public const INSTITUICAO = 'IFNMG - Campus Almenara';
+
     protected $fillable = [
         'usuario_id',
         'turma_id',

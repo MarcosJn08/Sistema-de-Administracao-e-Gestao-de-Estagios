@@ -50,7 +50,6 @@
     @include('pdf.estagio.campos', ['secoes' => ['Informações básicas' => ['Estagiário', 'Curso']]])
     <p>{{ isset($valores['Situação acadêmica']) && $valores['Situação acadêmica'] !== 'ICHC' ? '(X)' : '( )' }} Cursando — série, módulo ou período: {{ ($valores['Situação acadêmica'] ?? null) === 'ICHC' ? '__________' : $valor('Situação acadêmica') }}</p>
     <p>{{ $opcao('Situação acadêmica', 'ICHC') }} Integralizou a carga horária do curso (ICHC)*</p>
-    <p>Semestre/ano de integralização: {{ $valor('Semestre e ano de integralização (se aplicável)') }}</p>
     @if ($tipo === 'AVALIACAO_ALUNO')
         @include('pdf.estagio.avaliacao-aluno')
     @else

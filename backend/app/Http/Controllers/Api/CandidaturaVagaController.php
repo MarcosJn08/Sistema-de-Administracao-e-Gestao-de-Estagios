@@ -21,7 +21,7 @@ class CandidaturaVagaController extends Controller
             'empresa' => 'required|string|max:255', 'carta_apresentacao' => 'required|string|max:2000']);
         $aluno = Aluno::where('usuario_id', $request->user()->id)->firstOrFail();
         if (! $this->perfis->checklist($aluno)['completo']) {
-            throw ValidationException::withMessages(['perfil' => ['Conclua o perfil e envie a ficha de matrícula para análise antes de se candidatar.']]);
+            throw ValidationException::withMessages(['perfil' => ['Conclua o perfil e aguarde a aprovação da ficha de matrícula antes de se candidatar.']]);
         }
         if (DB::table('candidaturas_vaga')->where('aluno_id', $aluno->id)->where('vaga_id', $dados['vaga_id'])->exists()) {
             throw ValidationException::withMessages(['vaga_id' => ['Você já se candidatou a esta vaga.']]);

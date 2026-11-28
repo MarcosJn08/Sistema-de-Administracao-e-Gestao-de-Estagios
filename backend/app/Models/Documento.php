@@ -8,13 +8,14 @@ use Illuminate\Database\Eloquent\Model;
 
 class Documento extends Model
 {
-    protected $hidden = ['arquivo_path'];
+    protected $hidden = ['arquivo_path', 'arquivo_direcao_path'];
 
     protected $table = 'documentos';
 
     protected $fillable = ['estagio_id', 'aluno_id', 'tipo', 'status', 'observacoes'];
 
     protected $casts = [
+        'secretaria' => 'array',
         'tipo' => TipoDocumento::class,
         'status' => StatusDocumento::class,
     ];

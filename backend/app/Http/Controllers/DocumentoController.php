@@ -143,7 +143,8 @@ class DocumentoController extends Controller
                     },
                     'aluno' => $aluno?->usuario?->nome, 'matricula' => $aluno?->matricula,
                     'empresa' => $doc->estagio?->empresa?->razao_social,
-                    'observacoes' => $doc->observacoes, 'tem_arquivo' => (bool) $doc->arquivo_path,
+                    'observacoes' => $doc->observacoes, 'secretaria' => $doc->secretaria,
+                    'tem_arquivo_direcao' => (bool) $doc->arquivo_direcao_path, 'tem_arquivo' => (bool) $doc->arquivo_path,
                     'pode_analisar' => $doc->status === StatusDocumento::EM_ANALISE && (bool) $doc->arquivo_path
                         && (!$doc->estagio?->estaFinalizado() || str_starts_with($doc->tipo->value, 'AVALIACAO_')),
                 ];

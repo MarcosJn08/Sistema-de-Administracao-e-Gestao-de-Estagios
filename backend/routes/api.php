@@ -55,6 +55,7 @@ Route::middleware(['auth:sanctum', 'ativo', 'throttle:api'])->group(function () 
     Route::get('/aluno/ficha-matricula/arquivo', [PerfilAlunoController::class, 'download']);
     Route::get('/diretor/fichas-matricula', [PerfilAlunoController::class, 'pending']);
     Route::patch('/diretor/fichas-matricula/{documento}', [PerfilAlunoController::class, 'review']);
+    Route::post('/diretor/fichas-matricula/{documento}/arquivo', [PerfilAlunoController::class, 'directorUpload']);
     Route::get('/diretor/fichas-matricula/{documento}/arquivo', [PerfilAlunoController::class, 'directorDownload']);
     Route::post('/cursos', [CursoController::class, 'store']);
     Route::put('/cursos/{curso}', [CursoController::class, 'update']);

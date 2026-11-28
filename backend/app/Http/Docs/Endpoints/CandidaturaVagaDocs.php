@@ -8,7 +8,7 @@ use OpenApi\Attributes as OA;
     path: '/api/aluno/candidaturas',
     summary: 'Registrar candidatura à vaga',
     tags: ['Candidaturas'],
-    description: 'Exige perfil completo e ficha encaminhada para análise. Bloqueia candidatura duplicada.',
+    description: 'Exige perfil completo e ficha aprovada. Bloqueia candidatura duplicada.',
     security: [['bearerAuth' => []]],
     requestBody: new OA\RequestBody(
         required: true,

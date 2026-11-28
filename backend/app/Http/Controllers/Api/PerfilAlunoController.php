@@ -30,7 +30,7 @@ class PerfilAlunoController extends Controller
 
     private function ficha(Aluno $aluno): ?Documento
     {
-        return Documento::where('aluno_id', $aluno->id)->where('tipo', TipoDocumento::FICHA_MATRICULA->value)->latest('id')->first();
+        return Documento::where('aluno_id', $aluno->id)->whereNull('estagio_id')->where('tipo', TipoDocumento::FICHA_MATRICULA->value)->latest('id')->first();
     }
 
     public function show(Request $request): JsonResponse
@@ -38,7 +38,7 @@ class PerfilAlunoController extends Controller
         $aluno = $this->aluno($request);
         return response()->json(['data' => [
             'institucional' => ['nome' => $aluno->usuario->nome, 'email' => $aluno->usuario->email, 'cpf' => $aluno->cpf, 'matricula' => $aluno->matricula,
-                'curso' => $aluno->turma?->curso?->nome ?? $aluno->curso_nome, 'turma' => $aluno->turma?->nome],
+                'instituicao' => \App\Models\Aluno::INSTITUICAO, 'curso' => $aluno->turma?->curso?->nome ?? $aluno->curso_nome, 'turma' => $aluno->turma?->nome],
             'perfil' => $aluno->dados_perfil ?? [], 'checklist' => $this->service->checklist($aluno), 'ficha' => $this->ficha($aluno),
         ]]);
     }
@@ -47,18 +47,24 @@ class PerfilAlunoController extends Controller
     {
         $aluno = $this->aluno($request);
         $dados = $this->validarDados($request);
-        $aluno->dados_perfil = array_merge($aluno->dados_perfil ?? [], $dados);
-        if (array_key_exists('telefone', $dados)) $aluno->telefone = $dados['telefone'];
-        $aluno->save();
+        DB::transaction(function () use ($aluno, $dados): void {
+            $aluno = Aluno::whereKey($aluno->id)->lockForUpdate()->firstOrFail();
+            abort_if($dados && $this->ficha($aluno)?->status === StatusDocumento::DEFERIDO, 422, 'Os dados da ficha aprovada estão bloqueados.');
+            $aluno->dados_perfil = array_merge($aluno->dados_perfil ?? [], $dados);
+            if (array_key_exists('telefone', $dados)) $aluno->telefone = $dados['telefone'];
+            $aluno->save();
+        });
         return $this->show($request);
     }
 
     private function validarDados(Request $request): array
     {
         $rules = [];
-        foreach ([...array_merge(...array_values(PerfilAlunoService::CAMPOS)), 'tipo_curso', 'telefone_fixo', 'complemento', 'integralizou', 'semestre_integralizacao'] as $campo) {
+        foreach ([...array_merge(...array_values(PerfilAlunoService::CAMPOS)), 'tipo_curso', 'telefone_fixo', 'complemento'] as $campo) {
             $rules[$campo] = ['sometimes', 'nullable', 'string', 'max:255'];
         }
+        $rules['telefone'] = ['sometimes', 'nullable', 'regex:/^(?:\(\d{2}\) |\d{2})\d{4,5}-?\d{4}$/'];
+        $rules['telefone_fixo'] = ['sometimes', 'nullable', 'regex:/^(?:\(\d{2}\) |\d{2})\d{4}-?\d{4}$/'];
         $rules['data_nascimento'] = ['sometimes', 'nullable', 'date', 'before:today'];
         $rules['uf'] = $rules['uf_naturalidade'] = ['sometimes', 'nullable', Rule::in(explode(' ', 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'))];
         $rules['cep'] = ['sometimes', 'nullable', 'regex:/^\d{5}-?\d{3}$/'];
@@ -75,7 +81,12 @@ class PerfilAlunoController extends Controller
         $aluno = $this->aluno($request);
         $dados = $aluno->dados_perfil ?? [];
         if ($request->isMethod('post')) $dados = array_merge($dados, $this->validarDados($request));
-        $html = view('pdf.ficha-matricula', ['aluno' => $aluno, 'dados' => $dados])->render();
+        return $this->renderFicha($aluno, $dados, $this->ficha($aluno)?->secretaria ?? []);
+    }
+
+    private function renderFicha(Aluno $aluno, array $dados, array $secretaria): Response
+    {
+        $html = view('pdf.ficha-matricula', compact('aluno', 'dados', 'secretaria'))->render();
         $pdf = new Dompdf(['isRemoteEnabled' => false, 'defaultFont' => 'DejaVu Sans']);
         $pdf->loadHtml($html);
         $pdf->setPaper('a4');
@@ -87,14 +98,14 @@ class PerfilAlunoController extends Controller
     {
         $aluno = $this->aluno($request);
         $request->validate(['arquivo' => ['required', 'file', 'mimes:pdf', 'max:10240']]);
-        $atual = $this->ficha($aluno);
-        if ($atual && in_array($atual->status, [StatusDocumento::EM_ANALISE, StatusDocumento::DEFERIDO], true)) {
-            throw ValidationException::withMessages(['arquivo' => 'A ficha enviada já está em análise ou aprovada.']);
-        }
         $file = $request->file('arquivo');
         $path = $file->store('documentos/fichas', 'local');
         try {
             $documento = DB::transaction(function () use ($aluno, $file, $path, $request) {
+                Aluno::whereKey($aluno->id)->lockForUpdate()->firstOrFail();
+                if (in_array($this->ficha($aluno)?->status, [StatusDocumento::EM_ANALISE, StatusDocumento::DEFERIDO], true)) {
+                    throw ValidationException::withMessages(['arquivo' => 'A ficha enviada já está em análise ou aprovada.']);
+                }
                 $documento = new Documento;
                 $documento->forceFill(['aluno_id' => $aluno->id, 'tipo' => TipoDocumento::FICHA_MATRICULA, 'status' => StatusDocumento::PENDENTE,
                     'arquivo_path' => $path, 'arquivo_nome' => $file->getClientOriginalName(), 'arquivo_mime' => 'application/pdf',
@@ -108,37 +119,95 @@ class PerfilAlunoController extends Controller
     public function submit(Request $request): JsonResponse
     {
         $aluno = $this->aluno($request);
-        $ficha = $this->ficha($aluno);
-        abort_unless($ficha && $ficha->status === StatusDocumento::PENDENTE, 422, 'Envie uma ficha pendente antes de encaminhar.');
-        $ficha->status = StatusDocumento::EM_ANALISE;
-        $ficha->save();
-        DB::table('historico_documentos')->insert(['documento_id' => $ficha->id, 'usuario_id' => $request->user()->id, 'status' => $ficha->status->value, 'created_at' => now()]);
-        return response()->json(['data' => $ficha]);
+        return DB::transaction(function () use ($aluno, $request) {
+            Aluno::whereKey($aluno->id)->lockForUpdate()->firstOrFail();
+            $ficha = $this->ficha($aluno);
+            abort_unless($ficha && $ficha->status === StatusDocumento::PENDENTE, 422, 'Envie uma ficha pendente antes de encaminhar.');
+            $ficha->status = StatusDocumento::EM_ANALISE;
+            $ficha->save();
+            DB::table('historico_documentos')->insert(['documento_id' => $ficha->id, 'usuario_id' => $request->user()->id, 'status' => $ficha->status->value, 'created_at' => now()]);
+            return response()->json(['data' => $ficha]);
+        });
     }
 
     public function download(Request $request): StreamedResponse
     {
         $aluno = $this->aluno($request);
         $ficha = $this->ficha($aluno);
-        abort_unless($ficha?->arquivo_path && Storage::disk('local')->exists($ficha->arquivo_path), 404);
-        return Storage::disk('local')->download($ficha->arquivo_path, 'ficha-matricula-enviada.pdf', ['Content-Type' => 'application/pdf']);
+        $path = $ficha?->status === StatusDocumento::DEFERIDO
+            ? ($ficha->arquivo_direcao_path ?? $ficha->arquivo_path)
+            : $ficha?->arquivo_path;
+        abort_unless($path && Storage::disk('local')->exists($path), 404);
+        return Storage::disk('local')->download($path, 'ficha-matricula-enviada.pdf', ['Content-Type' => 'application/pdf', 'Cache-Control' => 'private, no-store']);
     }
 
     public function review(Request $request, Documento $documento): JsonResponse
     {
         abort_unless($request->user()->temPerfil('DIRETOR') && $documento->aluno_id && $documento->tipo === TipoDocumento::FICHA_MATRICULA, 403);
-        $dados = $request->validate(['status' => ['required', Rule::in(['DEFERIDO', 'NECESSITA_AJUSTES'])], 'observacoes' => ['required_if:status,NECESSITA_AJUSTES', 'nullable', 'string', 'max:2000']]);
-        abort_unless($documento->status === StatusDocumento::EM_ANALISE, 422);
-        $documento->forceFill($dados + ['analisado_por' => $request->user()->id, 'analisado_em' => now()])->save();
-        DB::table('historico_documentos')->insert(['documento_id' => $documento->id, 'usuario_id' => $request->user()->id, 'status' => $documento->status->value, 'observacoes' => $documento->observacoes, 'created_at' => now()]);
-        return response()->json(['data' => $documento]);
+        abort_unless($documento->estagio_id === null, 403);
+        $dados = $request->validate([
+            'status' => ['sometimes', Rule::in(['DEFERIDO', 'NECESSITA_AJUSTES'])],
+            'observacoes' => ['required_if:status,NECESSITA_AJUSTES', 'nullable', 'string', 'max:2000'],
+            'secretaria' => ['sometimes', 'array:situacao,dependencias,data'],
+            'secretaria.situacao' => ['required_with:secretaria', Rule::in(['MATRICULADO', 'INTEGRALIZADO', 'DEPENDENCIA'])],
+            'secretaria.dependencias' => ['required_if:secretaria.situacao,DEPENDENCIA', 'nullable', 'string', 'max:500'],
+            'secretaria.data' => ['nullable', 'date_format:Y-m-d'],
+        ]);
+
+        return DB::transaction(function () use ($documento, $request, $dados) {
+            $aluno = Aluno::whereKey($documento->aluno_id)->lockForUpdate()->firstOrFail();
+            $ficha = $this->ficha($aluno);
+            abort_unless($ficha?->id === $documento->id && $ficha->status === StatusDocumento::EM_ANALISE, 422);
+            $ficha->forceFill($dados)->save();
+            if (isset($dados['status'])) {
+                $ficha->forceFill(['analisado_por' => $request->user()->id, 'analisado_em' => now()])->save();
+                DB::table('historico_documentos')->insert(['documento_id' => $ficha->id, 'usuario_id' => $request->user()->id, 'status' => $ficha->status->value, 'observacoes' => $ficha->observacoes, 'created_at' => now()]);
+            }
+
+            return response()->json(['data' => $ficha]);
+        });
     }
 
-    public function directorDownload(Request $request, Documento $documento): StreamedResponse
+    public function directorUpload(Request $request, Documento $documento): JsonResponse
+    {
+        abort_unless($request->user()->temPerfil('DIRETOR') && $documento->aluno_id
+            && $documento->estagio_id === null && $documento->tipo === TipoDocumento::FICHA_MATRICULA, 403);
+        $request->validate(['arquivo' => ['required', 'file', 'mimes:pdf', 'max:10240']]);
+        $path = $request->file('arquivo')->store('documentos/fichas/direcao', 'local');
+        abort_unless($path, 500, 'Não foi possível salvar o arquivo.');
+
+        try {
+            $anterior = DB::transaction(function () use ($documento, $path) {
+                $aluno = Aluno::whereKey($documento->aluno_id)->lockForUpdate()->firstOrFail();
+                $ficha = $this->ficha($aluno);
+                abort_unless($ficha?->id === $documento->id && $ficha->status === StatusDocumento::EM_ANALISE, 422, 'A ficha não está mais em análise.');
+                $anterior = $ficha->arquivo_direcao_path;
+                $ficha->forceFill(['arquivo_direcao_path' => $path])->save();
+
+                return $anterior;
+            });
+        } catch (\Throwable $erro) {
+            Storage::disk('local')->delete($path);
+            throw $erro;
+        }
+        if ($anterior) {
+            Storage::disk('local')->delete($anterior);
+        }
+
+        return response()->json(['data' => ['tem_arquivo_direcao' => true]], 201);
+    }
+
+    public function directorDownload(Request $request, Documento $documento): Response
     {
         abort_unless($request->user()->temPerfil('DIRETOR') && $documento->aluno_id && $documento->tipo === TipoDocumento::FICHA_MATRICULA, 403);
-        abort_unless($documento->arquivo_path && Storage::disk('local')->exists($documento->arquivo_path), 404);
-        return Storage::disk('local')->download($documento->arquivo_path, 'ficha-matricula-'.$documento->id.'.pdf', ['Content-Type' => 'application/pdf']);
+        if ($request->boolean('gerado')) {
+            $aluno = $documento->aluno()->with(['usuario', 'turma.curso'])->firstOrFail();
+
+            return $this->renderFicha($aluno, $aluno->dados_perfil ?? [], $documento->secretaria ?? []);
+        }
+        $path = $request->boolean('direcao') ? $documento->arquivo_direcao_path : $documento->arquivo_path;
+        abort_unless($path && Storage::disk('local')->exists($path), 404);
+        return Storage::disk('local')->download($path, 'ficha-matricula-'.$documento->id.'.pdf', ['Content-Type' => 'application/pdf', 'Cache-Control' => 'private, no-store']);
     }
 
     public function pending(Request $request): JsonResponse

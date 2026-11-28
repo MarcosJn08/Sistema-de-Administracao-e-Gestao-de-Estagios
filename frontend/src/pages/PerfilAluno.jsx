@@ -15,12 +15,12 @@ import { guardarAnexos } from '../utils/anexosPerfil.js';
 
 import vagas from '../data/vagas.json';
 import { carregarPerfilAluno, salvarPerfilAluno } from '../utils/candidaturaAluno.js';
+import { mascararCampoAluno, validarCamposAluno } from '../utils/camposAluno.js';
 import api from '../services/api.js';
 import { Modal } from 'react-bootstrap';
 
 const ufs = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ');
-const opcoesFicha = { uf: ufs, uf_naturalidade: ufs, sexo: ['Feminino', 'Masculino', 'Intersexo', 'Não informado'], estado_civil: ['Solteiro(a)', 'Casado(a)', 'Divorciado(a)', 'Viúvo(a)', 'União estável', 'Separado(a)'], turno: ['Matutino', 'Vespertino', 'Noturno', 'Integral'], integralizou: ['Sim'] };
-const mascararTelefone = (valor) => valor.replace(/\D/g, '').slice(0, 11).replace(/^(\d{2})(\d)/, '($1) $2').replace(/(\d{4,5})(\d{4})$/, '$1-$2');
+const opcoesFicha = { uf: ufs, uf_naturalidade: ufs, sexo: ['Feminino', 'Masculino', 'Intersexo', 'Não informado'], estado_civil: ['Solteiro(a)', 'Casado(a)', 'Divorciado(a)', 'Viúvo(a)', 'União estável', 'Separado(a)'], turno: ['Matutino', 'Vespertino', 'Noturno', 'Integral'] };
 import '../components/vagas/ModalCandidatura.css';
 import './PerfilAluno.css';
 
@@ -34,6 +34,7 @@ export default function PerfilAluno() {
   const [erroFoto, setErroFoto] = useState('');
   const [erroAnexo, setErroAnexo] = useState('');
   const [erro, setErro] = useState('');
+  const [errosCampo, setErrosCampo] = useState({});
   const [secaoStatus, setSecaoStatus] = useState({});
   const [salvandoSecao, setSalvandoSecao] = useState('');
   const [salvo, setSalvo] = useState(false);
@@ -41,6 +42,8 @@ export default function PerfilAluno() {
   const [gerandoPrevia, setGerandoPrevia] = useState(false);
   useEffect(() => () => { if (previa) URL.revokeObjectURL(previa); }, [previa]);
   const [dadosFicha, setDadosFicha] = useState({});
+  const [arquivoFicha, setArquivoFicha] = useState(null);
+  const [enviandoFicha, setEnviandoFicha] = useState(false);
   const [ficha, setFicha] = useState(null);
   const [institucional, setInstitucional] = useState(null);
   const [statusFicha, setStatusFicha] = useState('');
@@ -54,34 +57,57 @@ export default function PerfilAluno() {
     let ativo = true;
     api.get('/aluno/perfil').then(({ data }) => {
       if (!ativo) return;
-      setDadosFicha(data.data.perfil || {});
+      const dados = { ...data.data.perfil };
+      delete dados.semestre_integralizacao;
+      delete dados.integralizou;
+      setDadosFicha(dados);
       setPerfil((atual) => ({ ...atual, telefone: data.data.perfil?.telefone || atual.telefone }));
       setInstitucional(data.data.institucional);
       setFicha(data.data.ficha);
     }).catch((error) => { if (ativo) setErro(error.message); });
-    return () => { ativo = false; };
+    const atualizarSituacao = () => api.get('/aluno/perfil')
+      .then(({ data }) => { if (ativo) setFicha(data.data.ficha); })
+      .catch(() => {});
+    window.addEventListener('focus', atualizarSituacao);
+    return () => { ativo = false; window.removeEventListener('focus', atualizarSituacao); };
   }, []);
 
   function atualizarFicha(evento) {
     const { name, value } = evento.target;
-    const filtrado = name === 'cep' ? value.replace(/\D/g, '').slice(0, 8).replace(/^(\d{5})(\d)/, '$1-$2') : name === 'telefone_fixo' ? mascararTelefone(value) : name === 'identidade' ? value.replace(/[^0-9xX.\-]/g, '').toUpperCase().slice(0, 20) : name === 'numero' ? value.replace(/[^0-9a-zA-Z/ -]/g, '').slice(0, 15) : name === 'orgao_expedidor' ? value.replace(/[^a-zA-Z/ -]/g, '').toUpperCase().slice(0, 20) : value;
+    const filtrado = name === 'cep' ? value.replace(/\D/g, '').slice(0, 8).replace(/^(\d{5})(\d)/, '$1-$2') : name === 'telefone_fixo' ? mascararCampoAluno(name, value) : name === 'identidade' ? value.replace(/[^0-9xX.\-]/g, '').toUpperCase().slice(0, 20) : name === 'numero' ? value.replace(/[^0-9a-zA-Z/ -]/g, '').slice(0, 15) : name === 'orgao_expedidor' ? value.replace(/[^a-zA-Z/ -]/g, '').toUpperCase().slice(0, 20) : value;
+    limparErroCampo(name);
     setDadosFicha((atual) => ({ ...atual, [name]: filtrado, ...(name === 'tipo_curso' ? { serie_modulo_periodo: '' } : {}) }));
     setSalvo(false);
   }
 
-  async function visualizarFicha() {
+  async function visualizarFicha(gerado) {
     setGerandoPrevia(true);
     try {
-      const { data } = await api.post('/aluno/ficha-matricula/previa', { ...dadosFicha, telefone: perfil.telefone }, { responseType: 'blob' });
+      setStatusFicha('');
+      const endpoint = gerado ? '/aluno/ficha-matricula/pdf' : '/aluno/ficha-matricula/arquivo';
+      const { data } = await api.get(endpoint, { responseType: 'blob' });
       setPrevia(URL.createObjectURL(data));
-    } catch (error) { setErro(error.message); }
+    } catch (error) { setStatusFicha(error.message); }
     finally { setGerandoPrevia(false); }
+  }
+
+  function limparErroCampo(campo) {
+    setErrosCampo((atuais) => ({ ...atuais, [campo]: undefined }));
+  }
+
+  function feedbackCampo(campo) {
+    return errosCampo[campo] && <small id={`erro-perfil-${campo}`} className="text-danger d-block" role="alert">{errosCampo[campo]}</small>;
+  }
+
+  function propsCampo(campo, classe) {
+    return { className: `${classe}${errosCampo[campo] ? ' is-invalid' : ''}`, 'aria-invalid': Boolean(errosCampo[campo]),
+      'aria-describedby': errosCampo[campo] ? `erro-perfil-${campo}` : undefined };
   }
 
   function campoFicha(campo, rotulo, prefixo) {
     const id = `${prefixo}-${campo}`;
     const opcoes = campo === 'tipo_curso' ? ['Técnico', 'Superior'] : campo === 'serie_modulo_periodo' ? Array.from({ length: dadosFicha.tipo_curso === 'Técnico' ? 4 : 12 }, (_, i) => String(i + 1)) : opcoesFicha[campo];
-    return <div key={campo}><label htmlFor={id}>{rotulo}</label>{opcoes ? <select id={id} name={campo} disabled={campo === 'serie_modulo_periodo' && !dadosFicha.tipo_curso} className="form-select" value={dadosFicha[campo] || ''} onChange={atualizarFicha}><option value="">{campo === 'integralizou' ? 'Não' : 'Selecione'}</option>{opcoes.map((opcao) => <option key={opcao} value={opcao}>{opcao}</option>)}</select> : <input id={id} name={campo} type={campo === 'data_nascimento' ? 'date' : 'text'} max={campo === 'data_nascimento' ? new Date().toISOString().slice(0, 10) : undefined} inputMode={['cep', 'telefone_fixo'].includes(campo) ? 'numeric' : undefined} className="form-control" maxLength={campo === 'cep' ? 9 : 255} value={dadosFicha[campo] || ''} onChange={atualizarFicha} />}</div>;
+    return <div key={campo}><label htmlFor={id}>{rotulo}</label>{opcoes ? <select id={id} name={campo} disabled={campo === 'serie_modulo_periodo' && !dadosFicha.tipo_curso} {...propsCampo(campo, 'form-select')} value={dadosFicha[campo] || ''} onChange={atualizarFicha}><option value="">Selecione</option>{opcoes.map((opcao) => <option key={opcao} value={opcao}>{opcao}</option>)}</select> : <input id={id} name={campo} type={campo === 'data_nascimento' ? 'date' : 'text'} max={campo === 'data_nascimento' ? new Date().toISOString().slice(0, 10) : undefined} inputMode={['cep', 'telefone_fixo'].includes(campo) ? 'numeric' : undefined} {...propsCampo(campo, 'form-control')} maxLength={campo === 'cep' ? 9 : 255} value={dadosFicha[campo] || ''} onChange={atualizarFicha} />}{feedbackCampo(campo)}</div>;
   }
 
   async function salvarArea(area) {
@@ -90,15 +116,24 @@ export default function PerfilAluno() {
     try {
       const endereco = ['logradouro', 'numero', 'complemento', 'bairro', 'cidade', 'uf', 'cep'];
       if (['dados-pessoais', 'dados-complementares', 'endereco'].includes(area)) {
-        const dados = area === 'dados-pessoais' ? { telefone: perfil.telefone } : Object.fromEntries(Object.entries(dadosFicha).filter(([campo]) => area === 'endereco' ? endereco.includes(campo) : !endereco.includes(campo) && campo !== 'telefone'));
-        await api.patch('/aluno/perfil', dados);
+        const dados = area === 'dados-pessoais' ? { telefone: perfil.telefone } : Object.fromEntries(Object.entries(dadosFicha).filter(([campo]) => area === 'endereco' ? endereco.includes(campo) : !endereco.includes(campo) && !['telefone', 'instituicao', 'semestre_integralizacao'].includes(campo)));
+        const erros = validarCamposAluno(dados);
+        if (Object.keys(erros).length) {
+          setErrosCampo((atuais) => ({ ...atuais, ...erros }));
+          return;
+        }
+        if (!fichaAprovada || area !== 'dados-pessoais') await api.patch('/aluno/perfil', dados);
       }
       if (['dados-pessoais', 'habilidades', 'experiencia'].includes(area)) {
         const campos = area === 'dados-pessoais' ? { foto: perfil.foto, telefone: perfil.telefone } : area === 'habilidades' ? { resumo: perfil.resumo, habilidades: [...selecionadas, ...habilidades.split(/[,;\n]/)] } : { experiencia: perfil.experiencia, anexos: perfil.anexos };
         salvarPerfilAluno({ ...carregarPerfilAluno(), ...campos });
       }
       setSecaoStatus((atual) => ({ ...atual, [area]: 'Alterações salvas.' }));
-    } catch (error) { setSecaoStatus((atual) => ({ ...atual, [area]: Object.values(error.errors || {}).flat().join(' ') || error.message })); }
+    } catch (error) {
+      const detalhes = Object.fromEntries(Object.entries(error.errors || {}).map(([campo, mensagens]) => [campo, [].concat(mensagens).join(' ')]));
+      setErrosCampo((atuais) => ({ ...atuais, ...detalhes }));
+      setSecaoStatus((atual) => ({ ...atual, [area]: Object.keys(detalhes).length ? 'Confira os campos destacados.' : error.message }));
+    }
     finally { setSalvandoSecao(''); }
   }
 
@@ -106,39 +141,31 @@ export default function PerfilAluno() {
     return <div className="mt-3"><Botao tipo="botao-sage-verde" type="button" disabled={Boolean(salvandoSecao) || anexando || carregandoFoto} onClick={() => salvarArea(area)}><Save size={16} aria-hidden="true" /> {salvandoSecao === area ? 'Salvando…' : 'Salvar alterações'}</Botao>{secaoStatus[area] && <p className="mt-2" role="status">{secaoStatus[area]}</p>}</div>;
   }
 
-  async function baixarFicha(gerada = true) {
-    try {
-      const { data } = await api.get(gerada ? '/aluno/ficha-matricula/pdf' : '/aluno/ficha-matricula/arquivo', { responseType: 'blob' });
-      const url = URL.createObjectURL(data);
-      const link = document.createElement('a');
-      link.href = url; link.download = gerada ? 'ficha-matricula-estagio.pdf' : 'ficha-matricula-enviada.pdf';
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch (error) { setErro(error.message); }
-  }
-
-  async function enviarFicha(evento) {
-    const arquivo = evento.target.files?.[0];
-    evento.target.value = '';
-    if (!arquivo) return;
-    setStatusFicha('Enviando ficha…');
-    try {
-      const formulario = new FormData(); formulario.append('arquivo', arquivo);
-      const { data } = await api.post('/aluno/ficha-matricula', formulario);
-      setFicha(data.data); setStatusFicha('Ficha anexada. Encaminhe para análise.');
-    } catch (error) { setStatusFicha(error.message); }
-  }
-
   async function encaminharFicha() {
+    setEnviandoFicha(true);
+    setStatusFicha('');
     try {
+      if (arquivoFicha) {
+        const formulario = new FormData();
+        formulario.append('arquivo', arquivoFicha);
+        const { data } = await api.post('/aluno/ficha-matricula', formulario);
+        setFicha(data.data);
+        setArquivoFicha(null);
+      }
       const { data } = await api.post('/aluno/ficha-matricula/enviar');
-      setFicha(data.data); setStatusFicha('Ficha enviada para análise.');
-    } catch (error) { setStatusFicha(error.message); }
+      setFicha(data.data);
+      setStatusFicha('Ficha encaminhada para análise.');
+    } catch (error) {
+      setStatusFicha(Object.values(error.errors || {}).flat().join(' ') || error.message);
+    } finally { setEnviandoFicha(false); }
   }
+
+  const fichaAprovada = ficha?.status === 'DEFERIDO';
+  const podeAnexarFicha = !fichaAprovada && ficha?.status !== 'EM_ANALISE';
 
   function atualizarPessoal(evento) {
     const { name, value } = evento.target;
-    setPerfil((atual) => ({ ...atual, [name]: name === 'telefone' ? mascararTelefone(value) : value }));
+    setPerfil((atual) => ({ ...atual, [name]: name === 'telefone' ? mascararCampoAluno(name, value) : value }));
     setSalvo(false);
   }
 
@@ -188,13 +215,13 @@ export default function PerfilAluno() {
         {salvo && <div ref={mensagemSucessoRef} className="alert alert-success perfil-aluno-sucesso" role="status" tabIndex={-1}>Perfil salvo.</div>}
         <form onSubmit={(evento) => evento.preventDefault()}>
           <section id="dados-pessoais" className="candidatura-card" aria-labelledby="perfil-pessoais-titulo">
-            <h2 id="perfil-pessoais-titulo"><UserRound size={21} aria-hidden="true" /> Dados pessoais</h2>
+            <h2 id="perfil-pessoais-titulo"><UserRound size={21} aria-hidden="true" /> Dados pessoais (opcional)</h2>
             <p>Você pode editar os dados abaixo. O e-mail institucional permanece vinculado ao registro acadêmico.</p>
             <div className="perfil-aluno-foto">
               <div className="perfil-aluno-foto-previa">{perfil.foto ? <img src={perfil.foto} alt="Sua foto de perfil" /> : <UserRound size={36} aria-hidden="true" />}</div>
               <div>
                 <label htmlFor="perfil-foto">Foto de perfil</label>
-                <input id="perfil-foto" type="file" className="form-control" accept="image/png,image/jpeg,image/webp" onChange={alterarFoto} disabled={carregandoFoto} aria-describedby="perfil-foto-ajuda" />
+                <input id="perfil-foto" type="file" className={`form-control${erroFoto ? ' is-invalid' : ''}`} aria-invalid={Boolean(erroFoto)} accept="image/png,image/jpeg,image/webp" onChange={alterarFoto} disabled={carregandoFoto} aria-describedby="perfil-foto-ajuda" />
                 <p id="perfil-foto-ajuda">PNG, JPG ou WebP de até 500 KB. Salve o perfil para confirmar.</p>
                 {perfil.foto && <button type="button" className="formacao-aluno-correcao" disabled={carregandoFoto} onClick={() => { setPerfil((atual) => ({ ...atual, foto: '' })); setSalvo(false); }}>Remover foto</button>}
               </div>
@@ -202,11 +229,13 @@ export default function PerfilAluno() {
             {carregandoFoto && <p role="status">Carregando foto…</p>}
             {erroFoto && <p className="text-danger" role="alert">{erroFoto}</p>}
             <label htmlFor="perfil-telefone">Telefone de contato / WhatsApp</label>
-            <input id="perfil-telefone" name="telefone" type="tel" autoComplete="tel" className="form-control" maxLength={25} value={perfil.telefone} onChange={atualizarPessoal} placeholder="(33) 99999-9999" />
+            <input id="perfil-telefone" name="telefone" type="tel" readOnly={fichaAprovada} autoComplete="tel" {...propsCampo('telefone', 'form-control')} maxLength={15} value={perfil.telefone} onChange={(evento) => { limparErroCampo('telefone'); atualizarPessoal(evento); }} placeholder="(33) 99999-9999" />
+            {feedbackCampo('telefone')}
             {botaoSalvarArea("dados-pessoais") }
           </section>
 
-          <FormacaoAluno id="formacao" formacao={perfil.formacao} acaoCorrecao={<SolicitarCorrecaoAcademica />} />
+          <FormacaoAluno id="formacao" formacao={{ ...perfil.formacao, instituicao: institucional?.instituicao ?? perfil.formacao.instituicao }} acaoCorrecao={<SolicitarCorrecaoAcademica />} />
+          {!fichaAprovada && <>
           <section id="dados-complementares" className="candidatura-card">
             <h2>Dados para matrícula de estágio</h2>
             <p>Seus dados institucionais são apresentados acima. Preencha as informações pessoais que faltam.</p>
@@ -215,7 +244,6 @@ export default function PerfilAluno() {
               ['filiacao', 'Filiação'], ['estado_civil', 'Estado civil'], ['sexo', 'Sexo'], ['identidade', 'Identidade nº'],
               ['orgao_expedidor', 'Órgão expedidor'], ['telefone_fixo', 'Telefone fixo'],
               ['tipo_curso', 'Tipo de curso (para preenchimento da ficha)'], ['serie_modulo_periodo', dadosFicha.tipo_curso === 'Técnico' ? 'Ano do curso' : 'Semestre do curso'], ['turno', 'Turno'],
-              ['integralizou', 'Integralizou a carga horária do curso?'], ['semestre_integralizacao', 'Semestre/ano de integralização'],
             ].map(([campo, rotulo]) => campoFicha(campo, rotulo, "ficha"))}
             {botaoSalvarArea("dados-complementares") }
           </section>
@@ -227,17 +255,30 @@ export default function PerfilAluno() {
             ].map(([campo, rotulo]) => campoFicha(campo, rotulo, "ficha"))}
             {botaoSalvarArea("endereco") }
           </section>
+          </>}
           <section id="ficha-matricula" className="candidatura-card">
             <h2>Ficha de matrícula de estágio</h2>
-            <p>Situação: {({ PENDENTE: 'Pendente', EM_ANALISE: 'Em análise', DEFERIDO: 'Aprovada', NECESSITA_AJUSTES: 'Necessita de correções' })[ficha?.status] || 'Não enviada'}</p>
-            {ficha?.observacoes && <p>Observações: {ficha.observacoes}</p>}
-            <button type="button" className="botao-acao-contorno me-2" disabled={gerandoPrevia} onClick={visualizarFicha}>{gerandoPrevia ? 'Gerando prévia…' : 'Visualizar documento'}</button>
-            <button type="button" className="botao-sage-verde" onClick={() => baixarFicha()}>Baixar ficha gerada em PDF</button>{' '}
-            {ficha && <button type="button" className="botao-acao-contorno" onClick={() => baixarFicha(false)}>Baixar arquivo enviado</button>}
-            <label htmlFor="ficha-arquivo">Enviar ficha preenchida ou assinada (PDF, até 10 MB)</label>
-            <input id="ficha-arquivo" type="file" accept="application/pdf" className="form-control" onChange={enviarFicha} disabled={['EM_ANALISE', 'DEFERIDO'].includes(ficha?.status)} />
-            {ficha?.status === 'PENDENTE' && <button type="button" className="botao-sage-verde mt-2" onClick={encaminharFicha}>Encaminhar ao diretor</button>}
-            {statusFicha && <p role="status">{statusFicha}</p>}
+            <div className={`alert ${fichaAprovada ? 'alert-success' : ficha?.status === 'NECESSITA_AJUSTES' ? 'alert-warning' : 'alert-light'}`} role="status">
+              <strong>Situação:</strong> {({ PENDENTE: 'Aguardando encaminhamento', EM_ANALISE: 'Em análise', DEFERIDO: 'Aprovada', NECESSITA_AJUSTES: 'Devolvida para correção' })[ficha?.status] || 'Não enviada'}
+              {ficha?.status === 'NECESSITA_AJUSTES' && <>
+                <p className="mt-2 mb-1"><strong>O que corrigir:</strong> {ficha.observacoes}</p>
+                <p className="mb-0">Faça as alterações, escolha o PDF corrigido e encaminhe novamente ao diretor.</p>
+              </>}
+            </div>
+            <div className="d-flex gap-2 flex-wrap">
+              {ficha && <button type="button" className="botao-acao-contorno" disabled={gerandoPrevia} onClick={() => visualizarFicha(false)}>Visualizar documento</button>}
+              <button type="button" className="botao-sage-verde" disabled={gerandoPrevia} onClick={() => visualizarFicha(true)}>{gerandoPrevia ? 'Carregando…' : 'Gerar PDF'}</button>
+            </div>
+            {podeAnexarFicha && <>
+              <label htmlFor="ficha-arquivo">Enviar documento (PDF, até 10 MB)</label>
+              <input id="ficha-arquivo" type="file" accept="application/pdf" className="form-control" disabled={enviandoFicha}
+                onChange={(evento) => { setArquivoFicha(evento.target.files?.[0] || null); evento.target.value = ''; }} />
+              {arquivoFicha && <p className="mt-2">{arquivoFicha.name}</p>}
+              {(arquivoFicha || ficha?.status === 'PENDENTE') && <button type="button" className="botao-sage-verde mt-2" disabled={enviandoFicha} onClick={encaminharFicha}>
+                {enviandoFicha ? 'Encaminhando…' : 'Encaminhar ao diretor'}
+              </button>}
+            </>}
+            {statusFicha && <p className="mt-2" role="status">{statusFicha}</p>}
           </section>
           <section id="habilidades" className="candidatura-card" aria-labelledby="perfil-habilidades-titulo">
             <h2 id="perfil-habilidades-titulo"><Sparkles size={21} aria-hidden="true" /> Habilidades</h2>
@@ -262,7 +303,7 @@ export default function PerfilAluno() {
               onChange={(evento) => { setPerfil({ ...perfil, experiencia: evento.target.value }); setSalvo(false); }}
               placeholder="Inclua estágios, projetos acadêmicos, monitorias, trabalhos voluntários ou outras experiências. Este campo é opcional." />
             <label htmlFor="perfil-anexos">Arquivos anexados</label>
-            <input id="perfil-anexos" className="form-control" type="file" multiple accept=".pdf,.png,.jpg,.jpeg" onChange={anexar} disabled={anexando} aria-describedby="perfil-anexos-ajuda" />
+            <input id="perfil-anexos" className={`form-control${erroAnexo ? ' is-invalid' : ''}`} aria-invalid={Boolean(erroAnexo)} type="file" multiple accept=".pdf,.png,.jpg,.jpeg" onChange={anexar} disabled={anexando} aria-describedby="perfil-anexos-ajuda" />
             <p id="perfil-anexos-ajuda" className="mt-2">Anexe certificados e comprovantes. Até 5 arquivos PDF, PNG ou JPG de 5 MB cada. Salve o perfil para confirmar as alterações.</p>
             {anexando && <p role="status">Preparando anexos…</p>}
             {erroAnexo && <p className="text-danger" role="alert">{erroAnexo}</p>}
@@ -280,7 +321,8 @@ export default function PerfilAluno() {
       </main>
       <Modal show={Boolean(previa)} onHide={() => setPrevia('')} size="xl" centered aria-labelledby="previa-ficha-titulo">
         <Modal.Header closeButton><Modal.Title id="previa-ficha-titulo">Prévia da ficha de matrícula</Modal.Title></Modal.Header>
-        <Modal.Body><p>A prévia usa os dados atuais do formulário. Salve o perfil para confirmar as alterações.</p>{previa && <iframe title="Ficha de matrícula em PDF" src={previa} style={{ width: '100%', height: '70vh', border: 0 }} />}</Modal.Body>
+        <Modal.Body>{previa && <iframe title="Ficha de matrícula em PDF" src={previa} style={{ width: '100%', height: '70vh', border: 0 }} />}</Modal.Body>
+        <Modal.Footer>{previa && <a className="botao-sage-verde" href={previa} download="ficha-matricula-estagio.pdf">Baixar PDF</a>}</Modal.Footer>
       </Modal>
       <Footer />
     </div>
