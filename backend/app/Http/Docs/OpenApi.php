@@ -11,6 +11,12 @@ use OpenApi\Attributes as OA;
 )]
 #[OA\Server(url: '/', description: 'Servidor que hospeda esta documentação')]
 #[OA\Tag(name: 'Autenticação', description: 'Login, consulta da conta autenticada e revogação do token atual.')]
+#[OA\Tag(name: 'Empresas', description: 'Cadastro externo e acompanhamento pela própria empresa.')]
+#[OA\Tag(name: 'Convênios', description: 'Consulta, análise e renovação de convênios de estágio.')]
+#[OA\Tag(name: 'Vagas da empresa', description: 'Rascunho, gestão e publicação de vagas da própria empresa.')]
+#[OA\Tag(name: 'Vitrine de vagas', description: 'Consulta pública de vagas com inscrições abertas.')]
+#[OA\Tag(name: 'Candidaturas', description: 'Inscrição do aluno e consulta ao próprio histórico.')]
+#[OA\Tag(name: 'Triagem de candidatos', description: 'Consulta e avaliação de candidatos às vagas da própria empresa.')]
 #[OA\SecurityScheme(
     securityScheme: 'bearerAuth',
     type: 'http',

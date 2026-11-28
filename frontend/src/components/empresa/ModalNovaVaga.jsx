@@ -1,31 +1,36 @@
 import React, { useState } from 'react';
-import { X, Calendar, Check } from 'lucide-react';
+import { X, Check } from 'lucide-react';
 import { Row, Col } from 'react-bootstrap';
+import { mensagemApi, modalidades, tiposEstagio } from '../../services/vagas.js';
 import './ModalNovaVaga.css';
 
-function ModalNovaVaga({ aberto, aoFechar, aoPublicar }) {
-  const [titulo, setTitulo] = useState('');
-  const [localizacao, setLocalizacao] = useState('');
-  const [tipoContrato, setTipoContrato] = useState('Estágio não obrigatório');
-  const [modalidade, setModalidade] = useState('Presencial');
-  const [area, setArea] = useState('');
-  const [cargaHoraria, setCargaHoraria] = useState('');
-  const [bolsaAuxilio, setBolsaAuxilio] = useState('');
-  const [periodoInicio, setPeriodoInicio] = useState('');
-  const [periodoFim, setPeriodoFim] = useState('');
-  const [vagasDisponiveis, setVagasDisponiveis] = useState('');
-  const [descricao, setDescricao] = useState('');
+const nomesBeneficios = {
+  valeTransporte: 'Vale-transporte', seguroVida: 'Seguro de vida',
+  certificadoConclusao: 'Certificado de conclusão', recessoRemunerado: 'Recesso remunerado', assistenciaMedica: 'Assistência médica',
+};
 
-  const [competencias, setCompetencias] = useState(['Python', 'Django', 'Git', 'SQL']);
+function ModalNovaVaga({ aberto, aoFechar, aoSalvar, vaga, cursos }) {
+  const [titulo, setTitulo] = useState(vaga?.titulo ?? '');
+  const [localizacao, setLocalizacao] = useState(vaga?.localizacao ?? '');
+  const [tipoContrato, setTipoContrato] = useState(vaga?.tipo_estagio ?? 'nao_obrigatorio');
+  const [modalidade, setModalidade] = useState(vaga?.modalidade ?? 'presencial');
+  const [area, setArea] = useState(vaga?.area ?? '');
+  const [cargaHoraria, setCargaHoraria] = useState(vaga?.carga_horaria_semanal ?? '');
+  const [bolsaAuxilio, setBolsaAuxilio] = useState(vaga?.bolsa?.replace('.', ',') ?? '');
+  const [cursoId, setCursoId] = useState(vaga?.curso_id ?? '');
+  const [horario, setHorario] = useState(vaga?.horario ?? '');
+  const [vagasDisponiveis, setVagasDisponiveis] = useState(vaga?.quantidade ?? '');
+  const [curriculoObrigatorio, setCurriculoObrigatorio] = useState(vaga?.curriculo_obrigatorio ?? false);
+  const [descricao, setDescricao] = useState(vaga?.descricao ?? '');
+  const [erro, setErro] = useState('');
+  const [salvando, setSalvando] = useState(false);
+
+  const [competencias, setCompetencias] = useState(vaga?.requisitos ?? []);
   const [novaCompetencia, setNovaCompetencia] = useState('');
 
-  const [beneficios, setBeneficios] = useState({
-    valeTransporte: true,
-    seguroVida: true,
-    certificadoConclusao: true,
-    recessoRemunerado: false,
-    assistenciaMedica: false,
-  });
+  const [beneficios, setBeneficios] = useState(() => Object.fromEntries(
+    Object.entries(nomesBeneficios).map(([chave, nome]) => [chave, vaga?.beneficios.includes(nome) ?? false]),
+  ));
 
   if (!aberto) return null;
 
@@ -48,50 +53,58 @@ function ModalNovaVaga({ aberto, aoFechar, aoPublicar }) {
     setCompetencias(competencias.filter((c) => c !== tag));
   };
 
-  const lidarComPublicar = (e) => {
+  const lidarComSalvar = async (e) => {
     e.preventDefault();
-    if (!titulo.trim()) {
-      alert('Por favor, informe o título da vaga.');
-      return;
-    }
-
-    const novaVaga = {
-      id: Date.now(),
+    if (salvando) return;
+    const valorBolsa = bolsaAuxilio.trim();
+    const bolsa = valorBolsa ? Number(valorBolsa.includes(',') ? valorBolsa.replaceAll('.', '').replace(',', '.') : valorBolsa) : null;
+    if (bolsa !== null && (!Number.isFinite(bolsa) || bolsa < 0)) { setErro('Informe uma bolsa válida.'); return; }
+    const requisitos = [...competencias];
+    if (novaCompetencia.trim() && !requisitos.includes(novaCompetencia.trim())) requisitos.push(novaCompetencia.trim());
+    if (!requisitos.length) { setErro('Informe pelo menos um requisito ou competência.'); return; }
+    const outrosBeneficios = (vaga?.beneficios ?? []).filter((nome) => !Object.values(nomesBeneficios).includes(nome));
+    const campos = {
       titulo: titulo.trim(),
-      area: area.trim() || 'Tecnologia',
-      localizacao: localizacao.trim() || 'Almenara - MG',
-      tipoContrato,
+      area: area.trim(),
+      localizacao: localizacao.trim(),
+      tipo_estagio: tipoContrato,
       modalidade,
-      cargaHoraria: cargaHoraria.trim() || '30h semanais',
-      bolsaAuxilio: bolsaAuxilio.trim() || '1.200,00',
-      periodoInicio,
-      periodoFim,
-      vagasDisponiveis: vagasDisponiveis.trim() || '1',
-      descricao,
-      competencias,
-      beneficios,
-      inscritos: 0,
-      status: 'Ativa',
-      dataPublicacao: new Date().toLocaleDateString('pt-BR'),
-      ativa: true,
+      carga_horaria_semanal: Number(cargaHoraria),
+      bolsa,
+      horario: horario.trim() || null,
+      quantidade: Number(vagasDisponiveis),
+      descricao: descricao.trim(),
+      requisitos,
+      beneficios: [...outrosBeneficios, ...Object.entries(nomesBeneficios).filter(([chave]) => beneficios[chave]).map(([, nome]) => nome)],
     };
-
-    aoPublicar(novaVaga);
-    aoFechar();
+    if (!vaga || Number(cursoId) !== vaga.curso_id) campos.curso_id = Number(cursoId);
+    if (!vaga) campos.curriculo_obrigatorio = curriculoObrigatorio;
+    setSalvando(true);
+    setErro('');
+    try {
+      await aoSalvar(campos);
+      aoFechar();
+    } catch (falha) {
+      setErro(mensagemApi(falha));
+    } finally {
+      setSalvando(false);
+    }
   };
+  const fechar = () => { if (!salvando) aoFechar(); };
 
   return (
-    <div className="modal-vaga-overlay" onClick={aoFechar} role="dialog" aria-modal="true">
+    <div className="modal-vaga-overlay" onClick={fechar} role="dialog" aria-modal="true" aria-labelledby="titulo-modal-vaga">
       <div className="modal-vaga-container" onClick={(e) => e.stopPropagation()}>
         <div className="modal-vaga-header">
           <div>
-            <h2 className="modal-vaga-title">Criar Nova Vaga</h2>
+            <h2 className="modal-vaga-title" id="titulo-modal-vaga">{vaga ? 'Editar Vaga' : 'Criar Nova Vaga'}</h2>
             <p className="modal-vaga-subtitle">Preencha os dados da vaga de estágio</p>
           </div>
           <button
             type="button"
             className="modal-vaga-close"
-            onClick={aoFechar}
+            onClick={fechar}
+            disabled={salvando}
             aria-label="Fechar diálogo"
           >
             <X size={18} />
@@ -99,12 +112,16 @@ function ModalNovaVaga({ aberto, aoFechar, aoPublicar }) {
         </div>
 
         <div className="modal-vaga-body">
-          <form onSubmit={lidarComPublicar}>
+          {erro && <p className="alert alert-danger" role="alert">{erro}</p>}
+          {cursos.erro && <p role="alert">{mensagemApi(cursos.erro)} <button type="button" className="btn btn-link" onClick={cursos.recarregar}>Recarregar cursos</button></p>}
+          <form id="form-vaga-empresa" onSubmit={lidarComSalvar}>
             <h3 className="secao-titulo">Informações Básicas</h3>
 
             <div className="mb-3">
-              <label className="form-label-custom">Título da Vaga</label>
+              <label className="form-label-custom" htmlFor="titulo-vaga">Título da Vaga</label>
               <input
+                id="titulo-vaga"
+                required minLength={3} maxLength={160}
                 type="text"
                 className="form-input-custom"
                 placeholder="ex: Desenvolvedor Backend"
@@ -116,8 +133,9 @@ function ModalNovaVaga({ aberto, aoFechar, aoPublicar }) {
 
             <Row className="g-3 mb-3">
               <Col xs={12} md={6}>
-                <label className="form-label-custom">Localização</label>
+                <label className="form-label-custom" htmlFor="localizacao-vaga">Localização</label>
                 <input
+                  id="localizacao-vaga" required maxLength={120}
                   type="text"
                   className="form-input-custom"
                   placeholder="ex: Almenara - MG"
@@ -132,8 +150,7 @@ function ModalNovaVaga({ aberto, aoFechar, aoPublicar }) {
                   value={tipoContrato}
                   onChange={(e) => setTipoContrato(e.target.value)}
                 >
-                  <option value="Estágio não obrigatório">Estágio não obrigatório</option>
-                  <option value="Estágio obrigatório">Estágio obrigatório</option>
+                  {Object.entries(tiposEstagio).map(([valor, nome]) => <option key={valor} value={valor}>{nome}</option>)}
                 </select>
               </Col>
             </Row>
@@ -146,14 +163,13 @@ function ModalNovaVaga({ aberto, aoFechar, aoPublicar }) {
                   value={modalidade}
                   onChange={(e) => setModalidade(e.target.value)}
                 >
-                  <option value="Presencial">Presencial</option>
-                  <option value="Remoto">Remoto</option>
-                  <option value="Híbrido">Híbrido</option>
+                  {Object.entries(modalidades).map(([valor, nome]) => <option key={valor} value={valor}>{nome}</option>)}
                 </select>
               </Col>
               <Col xs={12} md={6}>
-                <label className="form-label-custom">Área</label>
+                <label className="form-label-custom" htmlFor="area-vaga">Área</label>
                 <input
+                  id="area-vaga" required maxLength={100}
                   type="text"
                   className="form-input-custom"
                   placeholder="ex: Análise e Desenvolvimento de Sistemas"
@@ -165,11 +181,11 @@ function ModalNovaVaga({ aberto, aoFechar, aoPublicar }) {
 
             <Row className="g-3 mb-3">
               <Col xs={12} md={6}>
-                <label className="form-label-custom">Carga Horária</label>
+                <label className="form-label-custom" htmlFor="carga-vaga">Carga Horária Semanal</label>
                 <input
-                  type="text"
+                  id="carga-vaga" type="number" required min={1} max={40}
                   className="form-input-custom"
-                  placeholder="ex: 30h semanais"
+                  placeholder="ex: 30"
                   value={cargaHoraria}
                   onChange={(e) => setCargaHoraria(e.target.value)}
                 />
@@ -191,37 +207,24 @@ function ModalNovaVaga({ aberto, aoFechar, aoPublicar }) {
 
             <Row className="g-3 mb-3">
               <Col xs={12} md={6}>
-                <label className="form-label-custom">Período Início</label>
-                <div className="input-com-icone">
-                  <input
-                    type="text"
-                    className="form-input-custom"
-                    placeholder="dd/mm/aaaa"
-                    value={periodoInicio}
-                    onChange={(e) => setPeriodoInicio(e.target.value)}
-                  />
-                  <Calendar size={18} className="input-icone-direita" />
-                </div>
+                <label className="form-label-custom" htmlFor="curso-vaga">Curso</label>
+                <select id="curso-vaga" required className="form-input-custom" value={cursoId} onChange={(e) => setCursoId(e.target.value)}>
+                  <option value="">{cursos.carregando ? 'Carregando cursos…' : 'Selecione o curso'}</option>
+                  {vaga && !cursos.dados?.some((curso) => curso.id === vaga.curso_id) && <option value={vaga.curso_id}>{vaga.curso}</option>}
+                  {cursos.dados?.map(({ id, nome }) => <option key={id} value={id}>{nome}</option>)}
+                </select>
               </Col>
               <Col xs={12} md={6}>
-                <label className="form-label-custom">Período Fim</label>
-                <div className="input-com-icone">
-                  <input
-                    type="text"
-                    className="form-input-custom"
-                    placeholder="dd/mm/aaaa"
-                    value={periodoFim}
-                    onChange={(e) => setPeriodoFim(e.target.value)}
-                  />
-                  <Calendar size={18} className="input-icone-direita" />
-                </div>
+                <label className="form-label-custom" htmlFor="horario-vaga">Horário (opcional)</label>
+                <input id="horario-vaga" className="form-input-custom" maxLength={120} placeholder="ex: 14h às 18h"
+                  value={horario} onChange={(e) => setHorario(e.target.value)} />
               </Col>
             </Row>
 
             <div className="mb-4">
-              <label className="form-label-custom">Vagas Disponíveis</label>
+              <label className="form-label-custom" htmlFor="quantidade-vaga">Vagas Disponíveis</label>
               <input
-                type="text"
+                id="quantidade-vaga" type="number" required min={1} max={1000}
                 className="form-input-custom"
                 placeholder="ex: 3"
                 value={vagasDisponiveis}
@@ -232,6 +235,7 @@ function ModalNovaVaga({ aberto, aoFechar, aoPublicar }) {
             <h3 className="secao-titulo">Descrição das Atividades</h3>
             <div className="mb-4">
               <textarea
+                aria-label="Descrição das atividades" required maxLength={5000}
                 className="form-input-custom"
                 rows={3}
                 placeholder="Descreva as atividades que o estagiário irá realizar..."
@@ -241,7 +245,7 @@ function ModalNovaVaga({ aberto, aoFechar, aoPublicar }) {
             </div>
 
             <h3 className="secao-titulo">Requisitos & Competências</h3>
-            <div className="mb-4">
+            <div className="mb-3">
               <div className="tags-input-container">
                 {competencias.map((tag) => (
                   <span key={tag} className="tag-badge">
@@ -264,6 +268,16 @@ function ModalNovaVaga({ aberto, aoFechar, aoPublicar }) {
                   onChange={(e) => setNovaCompetencia(e.target.value)}
                   onKeyDown={adicionarCompetencia}
                 />
+              </div>
+            </div>
+
+            <div className="form-check mb-4">
+              <input id="curriculo-obrigatorio-vaga" type="checkbox" className="form-check-input"
+                checked={curriculoObrigatorio} disabled={Boolean(vaga || salvando)}
+                aria-describedby="curriculo-vaga-ajuda" onChange={(e) => setCurriculoObrigatorio(e.target.checked)} />
+              <label className="form-check-label" htmlFor="curriculo-obrigatorio-vaga">Exigir currículo em PDF</label>
+              <div id="curriculo-vaga-ajuda" className="form-text">
+                {vaga ? 'Esta opção foi definida na criação da vaga.' : 'Se desmarcado, o aluno poderá se candidatar sem anexar o currículo.'}
               </div>
             </div>
 
@@ -323,11 +337,11 @@ function ModalNovaVaga({ aberto, aoFechar, aoPublicar }) {
         </div>
 
         <div className="modal-vaga-footer">
-          <button type="button" className="btn-modal-cancelar" onClick={aoFechar}>
+          <button type="button" className="btn-modal-cancelar" disabled={salvando} onClick={fechar}>
             Cancelar
           </button>
-          <button type="button" className="btn-modal-publicar" onClick={lidarComPublicar}>
-            Publicar Vaga
+          <button type="submit" form="form-vaga-empresa" className="btn-modal-publicar" disabled={salvando || (!vaga && !cursos.dados?.length)}>
+            {salvando ? 'Salvando…' : vaga ? 'Salvar alterações' : 'Salvar rascunho'}
           </button>
         </div>
       </div>

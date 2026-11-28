@@ -59,10 +59,13 @@ class Backup extends Command
             if (! $zip->addFile($dump, basename($dump))) {
                 throw new \RuntimeException('Falha ao adicionar o banco ao backup.');
             }
-            $private = rtrim(config('filesystems.disks.local.root'), '/').'/documentos';
-            if (File::isDirectory($private)) {
+            foreach (['documentos', 'documentos_empresa', 'curriculos'] as $pasta) {
+                $private = rtrim(config('filesystems.disks.local.root'), '/\\').'/'.$pasta;
+                if (! File::isDirectory($private)) {
+                    continue;
+                }
                 foreach (File::allFiles($private) as $file) {
-                    if (! $zip->addFile($file->getPathname(), 'documentos/'.$file->getRelativePathname())) {
+                    if (! $zip->addFile($file->getPathname(), $pasta.'/'.str_replace('\\', '/', $file->getRelativePathname()))) {
                         throw new \RuntimeException('Falha ao adicionar documento ao backup.');
                     }
                 }

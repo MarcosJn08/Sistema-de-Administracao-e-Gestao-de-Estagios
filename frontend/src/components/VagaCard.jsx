@@ -44,11 +44,13 @@ function VagaCard({ vaga, onVerDetalhes, href, acaoExtra }) {
           <p>
             {vaga.curso} • {vaga.carga_horaria}
           </p>
-          <p>Bolsa: {formatarBolsa(vaga.valor_bolsa, textoBeneficios)}</p>
+          <p>Bolsa: {formatarBolsa(vaga.valor_bolsa, textoBeneficios || 'Não informada')}</p>
         </div>
-        <p className="vaga-prazo">
+        {vaga.data_limite ? <p className="vaga-prazo">
           Inscrições até <time dateTime={vaga.data_limite}>{formatarData(vaga.data_limite)}</time>
-        </p>
+        </p> : vaga.data_publicacao && <p className="vaga-prazo">
+          Publicada em <time dateTime={vaga.data_publicacao}>{formatarData(vaga.data_publicacao.slice(0, 10))}</time>
+        </p>}
         <div className="d-flex flex-wrap align-items-center justify-content-between gap-3 mt-auto">
         <button
           type="button"

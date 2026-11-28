@@ -1,0 +1,89 @@
+<?php
+
+namespace App\Http\Docs\Empresa;
+
+use App\Http\Requests\AtualizarEmpresaRequest;
+use App\Http\Requests\CadastroEmpresaRequest;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use OpenApi\Attributes as OA;
+
+trait EmpresaCadastroDocs
+{
+    #[OA\Post(
+        path: '/api/empresas/cadastro',
+        operationId: 'empresaCadastrar',
+        summary: 'Cadastrar empresa ou concedente pessoa física',
+        description: 'Cria a conta e envia a proposta para análise. PJ envia contrato social, certidão da Receita e comprovante de endereço; PF envia registro profissional e comprovante de endereço. O cadastro não libera a publicação de vagas até a homologação do convênio.',
+        security: [],
+        tags: ['Empresas'],
+        requestBody: new OA\RequestBody(required: true, content: new OA\MediaType(
+            mediaType: 'multipart/form-data', schema: new OA\Schema(ref: '#/components/schemas/EmpresaCadastroRequest')
+        )),
+        responses: [
+            new OA\Response(response: 201, description: 'Cadastro recebido para análise.', content: new OA\JsonContent(ref: '#/components/schemas/EmpresaCadastroResponse')),
+            new OA\Response(ref: '#/components/responses/Conflict', response: 409),
+            new OA\Response(ref: '#/components/responses/PayloadTooLarge', response: 413),
+            new OA\Response(ref: '#/components/responses/ValidationError', response: 422),
+            new OA\Response(ref: '#/components/responses/TooManyRequests', response: 429),
+        ]
+    )]
+    abstract public function store(CadastroEmpresaRequest $request): JsonResponse;
+
+    #[OA\Get(
+        path: '/api/empresas/me',
+        operationId: 'empresaConsultarCadastro',
+        summary: 'Consultar o cadastro da própria empresa',
+        security: [['bearerAuth' => []]],
+        tags: ['Empresas'],
+        responses: [
+            new OA\Response(response: 200, description: 'Cadastro e situação do convênio.', content: new OA\JsonContent(ref: '#/components/schemas/EmpresaCadastroResponse')),
+            new OA\Response(ref: '#/components/responses/Unauthorized', response: 401),
+            new OA\Response(ref: '#/components/responses/Forbidden', response: 403),
+            new OA\Response(ref: '#/components/responses/NotFound', response: 404),
+            new OA\Response(ref: '#/components/responses/TooManyRequests', response: 429),
+        ]
+    )]
+    abstract public function show(Request $request): JsonResponse;
+
+    #[OA\Put(
+        path: '/api/empresas/me',
+        operationId: 'empresaAtualizarCadastro',
+        summary: 'Atualizar os dados da própria empresa',
+        description: 'Envie somente os campos a atualizar. Tipo, documento fiscal, nome legal, senha e e-mail não são alterados nesta rota.',
+        security: [['bearerAuth' => []]],
+        tags: ['Empresas'],
+        requestBody: new OA\RequestBody(content: new OA\JsonContent(ref: '#/components/schemas/EmpresaDadosRequest')),
+        responses: [
+            new OA\Response(response: 200, description: 'Dados cadastrais atualizados.', content: new OA\JsonContent(ref: '#/components/schemas/EmpresaCadastroResponse')),
+            new OA\Response(ref: '#/components/responses/Unauthorized', response: 401),
+            new OA\Response(ref: '#/components/responses/Forbidden', response: 403),
+            new OA\Response(ref: '#/components/responses/NotFound', response: 404),
+            new OA\Response(ref: '#/components/responses/ValidationError', response: 422),
+            new OA\Response(ref: '#/components/responses/TooManyRequests', response: 429),
+        ]
+    )]
+    abstract public function update(AtualizarEmpresaRequest $request): JsonResponse;
+
+    #[OA\Post(
+        path: '/api/empresas/me/reenviar',
+        operationId: 'empresaReenviarProposta',
+        summary: 'Reenviar proposta após ajustes',
+        description: 'Disponível após a Direção solicitar ajustes. Confirme a declaração e anexe somente os arquivos que mudaram. As versões anteriores são preservadas.',
+        security: [['bearerAuth' => []]],
+        tags: ['Empresas'],
+        requestBody: new OA\RequestBody(required: true, content: new OA\MediaType(
+            mediaType: 'multipart/form-data', schema: new OA\Schema(ref: '#/components/schemas/EmpresaDocumentosUpload')
+        )),
+        responses: [
+            new OA\Response(response: 200, description: 'Proposta reenviada para análise.', content: new OA\JsonContent(ref: '#/components/schemas/EmpresaCadastroResponse')),
+            new OA\Response(ref: '#/components/responses/Unauthorized', response: 401),
+            new OA\Response(ref: '#/components/responses/Forbidden', response: 403),
+            new OA\Response(ref: '#/components/responses/NotFound', response: 404),
+            new OA\Response(ref: '#/components/responses/PayloadTooLarge', response: 413),
+            new OA\Response(ref: '#/components/responses/ValidationError', response: 422),
+            new OA\Response(ref: '#/components/responses/TooManyRequests', response: 429),
+        ]
+    )]
+    abstract public function reenviar(Request $request): JsonResponse;
+}

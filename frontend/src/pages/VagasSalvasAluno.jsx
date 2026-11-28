@@ -9,7 +9,8 @@ import VagaCard from '../components/VagaCard.jsx';
 import BotaoSalvarVaga from '../components/vagas/BotaoSalvarVaga.jsx';
 import ModalDetalhesVaga from '../components/vagas/ModalDetalhesVaga.jsx';
 import useVagasSalvas from '../hooks/useVagasSalvas.js';
-import dados from '../data/aluno.js';
+import useConsultaApi from '../hooks/useConsultaApi.js';
+import { apresentarVaga, mensagemApi } from '../services/vagas.js';
 import './VagasSalvasAluno.css';
 
 const normalizar = (valor) => String(valor || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -18,18 +19,23 @@ export default function VagasSalvasAluno() {
   const salvas = useVagasSalvas();
   const [busca, setBusca] = useState('');
   const [vagaSelecionada, setVagaSelecionada] = useState(null);
+  const detalhe = useConsultaApi(vagaSelecionada ? `/vagas/${vagaSelecionada.id}` : null, { publica: true });
   const navigate = useNavigate();
   const filtradas = salvas.filter((vaga) => normalizar(`${vaga.titulo} ${vaga.empresa}`).includes(normalizar(busca.trim())));
 
   return (
     <div className="vagas-salvas-pagina d-flex flex-column min-vh-100">
-      <Header usuario={dados.aluno} />
+      <Header />
       <main className="flex-grow-1 py-4">
         <Container className="vagas-salvas-container">
           <div className="vagas-salvas-cabecalho">
             <div><h1>Vagas salvas</h1><p>Guarde oportunidades para consultar e se candidatar depois.</p></div>
             <Botao tipo="botao-sage-verde" onClick={() => navigate('/sage/vagas')}>Explorar vagas</Botao>
           </div>
+          {detalhe.carregando && <p role="status">Carregando detalhes da vaga…</p>}
+          {detalhe.erro && <p className="alert alert-warning" role="alert">{detalhe.erro.status === 404 ? 'Esta vaga salva não está mais disponível.' : mensagemApi(detalhe.erro)}{' '}
+            <button type="button" className="btn btn-link" onClick={() => setVagaSelecionada(null)}>Fechar aviso</button>
+          </p>}
           {salvas.length > 0 && <>
             <div className="vagas-salvas-busca">
               <label className="visually-hidden" htmlFor="buscar-vagas-salvas">Buscar vagas salvas por título ou empresa</label>
@@ -51,7 +57,8 @@ export default function VagasSalvasAluno() {
           </section>}
         </Container>
       </main>
-      <ModalDetalhesVaga key={vagaSelecionada?.id || 'fechado'} aberto={Boolean(vagaSelecionada)} vaga={vagaSelecionada} aoFechar={() => setVagaSelecionada(null)} />
+      <ModalDetalhesVaga key={vagaSelecionada?.id || 'fechado'} aberto={Boolean(detalhe.dados)}
+        vaga={detalhe.dados ? apresentarVaga(detalhe.dados) : null} aoFechar={() => setVagaSelecionada(null)} />
       <Footer />
     </div>
   );

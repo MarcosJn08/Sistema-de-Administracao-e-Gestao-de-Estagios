@@ -4,10 +4,13 @@ namespace App\Models;
 
 use App\Enums\StatusTurma;
 use App\Enums\TurnoTurma;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class Turma extends Model
 {
+    use HasFactory;
+
     protected $fillable = ['curso_id', 'nome', 'ano', 'semestre', 'turno', 'status'];
 
     protected $casts = [

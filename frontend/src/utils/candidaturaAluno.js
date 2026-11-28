@@ -1,24 +1,9 @@
-import dados from '../data/aluno.js';
 import { consolidarHabilidades } from '../data/habilidades.js';
+import api from '../services/api.js';
 
-const prefixo = `sage:aluno:${dados.aluno.matricula}`;
-const chavePerfil = `${prefixo}:perfil`;
-const chaveCandidatura = (vagaId) => `${prefixo}:candidatura:${vagaId}`;
-const chaveRascunho = (vagaId) => `${prefixo}:carta:${vagaId}`;
-export const eventoCandidaturas = 'sage:candidaturas-atualizadas';
+const chavePerfil = (usuarioId) => `sage:usuario:${usuarioId}:perfil`;
+const chaveRascunho = (usuarioId, vagaId) => `sage:usuario:${usuarioId}:carta:${vagaId}`;
 export const eventoPerfilAluno = 'sage:perfil-aluno-atualizado';
-
-// Fonte acadêmica do protótipo. Na integração, deve vir do registro acadêmico,
-// nunca dos campos editáveis do perfil nem do armazenamento do navegador.
-export function carregarDadosAcademicos() {
-  return {
-    instituicao: 'IFNMG – Campus Almenara',
-    matricula: dados.aluno.matricula,
-    curso: dados.aluno.curso,
-    periodo: dados.aluno.periodo || '',
-    email: dados.aluno.email,
-  };
-}
 
 const texto = (valor) => typeof valor === 'string' ? valor.trim() : '';
 const fotoValida = (valor) => typeof valor === 'string' && valor.length <= 700000
@@ -42,19 +27,27 @@ function lerJson(chave) {
   }
 }
 
-export function carregarPerfilAluno() {
-  const salvo = lerJson(chavePerfil);
+export function carregarPerfilAluno(usuarioId) {
+  const salvo = usuarioId ? lerJson(chavePerfil(usuarioId)) : null;
+  return combinarPerfilAluno(null, salvo);
+}
+
+export function combinarPerfilAluno(dados, local) {
+  // O perfil deste navegador só preenche os campos antigos até o primeiro salvamento na conta.
+  const perfil = dados?.perfil ?? local;
   return {
-    formacao: carregarDadosAcademicos(),
-    ...dadosPessoais(salvo),
-    habilidades: Array.isArray(salvo?.habilidades) ? salvo.habilidades.filter((item) => typeof item === 'string') : [],
-    experiencia: typeof salvo?.experiencia === 'string' ? salvo.experiencia : '',
-    anexos: Array.isArray(salvo?.anexos) ? salvo.anexos.filter((item) => item && typeof item.id === 'string' && typeof item.nome === 'string') : [],
+    nome: dados?.nome,
+    formacao: dados?.formacao ?? {},
+    pendenteSincronizacao: Boolean(dados && !dados.perfil && (local?.foto || local?.telefone)),
+    ...dadosPessoais(perfil),
+    habilidades: Array.isArray(perfil?.habilidades) ? perfil.habilidades.filter((item) => typeof item === 'string') : [],
+    experiencia: texto(perfil?.experiencia),
+    anexos: Array.isArray(local?.anexos) ? local.anexos.filter((item) => item && typeof item.id === 'string' && typeof item.nome === 'string') : [],
   };
 }
 
-export function salvarPerfilAluno(perfil) {
-  const formacao = carregarDadosAcademicos();
+export async function salvarPerfilAluno(usuarioId, perfil) {
+  if (!usuarioId) throw new Error('Entre na sua conta para salvar o perfil.');
   const pessoais = dadosPessoais(perfil);
   if (pessoais.telefone && (!/^\+?[\d\s().-]{8,25}$/.test(pessoais.telefone)
     || !/^\d{10,15}$/.test(pessoais.telefone.replace(/\D/g, '')))) throw new Error('Informe um telefone válido, com DDD.');
@@ -62,45 +55,28 @@ export function salvarPerfilAluno(perfil) {
   if (pessoais.endereco.length > 300 || pessoais.resumo.length > 1000) throw new Error('O endereço deve ter até 300 caracteres e o resumo até 1.000.');
   if (perfil.foto && !fotoValida(perfil.foto)) throw new Error('A foto de perfil não é válida. Escolha outra imagem.');
   const habilidades = consolidarHabilidades(perfil.habilidades);
-  const atualizado = { formacao, ...pessoais, habilidades, experiencia: (perfil.experiencia || '').trim(), anexos: perfil.anexos || [] };
-  localStorage.setItem(chavePerfil, JSON.stringify(atualizado));
+  if (habilidades.length > 30 || habilidades.some((habilidade) => Array.from(habilidade).length > 160)) {
+    throw new Error('Informe até 30 habilidades de até 160 caracteres cada.');
+  }
+  const { data } = await api.patch('/aluno/perfil', { ...pessoais, habilidades, experiencia: texto(perfil.experiencia) });
+  const local = { anexos: perfil.anexos ?? [] };
+  localStorage.setItem(chavePerfil(usuarioId), JSON.stringify(local));
   window.dispatchEvent(new Event(eventoPerfilAluno));
-  return atualizado;
+  return combinarPerfilAluno(data.data, local);
 }
 
-export function carregarRascunho(vagaId) {
+export function carregarRascunho(usuarioId, vagaId) {
   try {
-    return sessionStorage.getItem(chaveRascunho(vagaId)) || '';
+    return sessionStorage.getItem(chaveRascunho(usuarioId, vagaId)) || '';
   } catch {
     return '';
   }
 }
 
-export function salvarRascunho(vagaId, carta) {
-  sessionStorage.setItem(chaveRascunho(vagaId), carta);
-}
-
-export function carregarCandidatura(vagaId) {
-  const candidatura = lerJson(chaveCandidatura(vagaId));
-  return candidatura?.vagaId === String(vagaId) && typeof candidatura.cartaApresentacao === 'string' ? candidatura : null;
-}
-
-export function listarCandidaturasAluno() {
-  try {
-    const inicioChave = `${prefixo}:candidatura:`;
-    const candidaturas = [];
-    for (let indice = 0; indice < localStorage.length; indice += 1) {
-      const chave = localStorage.key(indice);
-      if (!chave?.startsWith(inicioChave)) continue;
-      const candidatura = carregarCandidatura(chave.slice(inicioChave.length));
-      if (candidatura && typeof candidatura.vaga === 'string' && typeof candidatura.empresa === 'string'
-        && Number.isFinite(Date.parse(candidatura.dataInscricao))) candidaturas.push(candidatura);
-    }
-    return candidaturas.sort((a, b) => Date.parse(b.dataInscricao) - Date.parse(a.dataInscricao)
-      || a.vagaId.localeCompare(b.vagaId));
-  } catch {
-    return [];
-  }
+export function salvarRascunho(usuarioId, vagaId, carta) {
+  const chave = chaveRascunho(usuarioId, vagaId);
+  if (carta) sessionStorage.setItem(chave, carta);
+  else sessionStorage.removeItem(chave);
 }
 
 export function apresentarStatusCandidatura(status) {
@@ -109,31 +85,4 @@ export function apresentarStatusCandidatura(status) {
   if (['reprovado', 'reprovada'].includes(normalizado)) return { texto: 'Reprovada', variante: 'vermelho' };
   if (['em análise', 'em analise'].includes(normalizado)) return { texto: 'Em análise', variante: 'ambar' };
   return { texto: status || 'Enviada', variante: 'cinza' };
-}
-
-export function enviarCandidatura(vaga, cartaApresentacao) {
-  if (vaga.inscricoes_abertas === false || vaga.status === 'Encerrada') throw new Error('As inscrições desta vaga estão encerradas.');
-  const carta = cartaApresentacao.trim();
-  if (!carta) throw new Error('Escreva sua carta de apresentação antes de enviar.');
-  if (carta.length > 2000) throw new Error('A carta deve ter no máximo 2.000 caracteres.');
-  const existente = carregarCandidatura(vaga.id);
-  if (existente) return existente;
-  const perfil = carregarPerfilAluno();
-  const candidatura = {
-    vagaId: String(vaga.id),
-    vaga: vaga.titulo,
-    empresa: vaga.empresa,
-    aluno: { ...dados.aluno, telefone: perfil.telefone, foto: perfil.foto },
-    formacao: perfil.formacao,
-    habilidades: perfil.habilidades,
-    resumo: perfil.resumo,
-    experiencia: perfil.experiencia,
-    anexos: perfil.anexos,
-    cartaApresentacao: carta,
-    dataInscricao: new Date().toISOString(),
-    status: 'Em Análise',
-  };
-  localStorage.setItem(chaveCandidatura(vaga.id), JSON.stringify(candidatura));
-  window.dispatchEvent(new Event(eventoCandidaturas));
-  return candidatura;
 }

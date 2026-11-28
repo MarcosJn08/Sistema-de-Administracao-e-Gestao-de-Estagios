@@ -1,17 +1,19 @@
 import { useState } from 'react';
 import { Bookmark } from 'lucide-react';
 import useVagasSalvas from '../../hooks/useVagasSalvas.js';
+import useAuth from '../../hooks/useAuth.js';
 import { definirVagaSalva } from '../../utils/vagasSalvasAluno.js';
 import './BotaoSalvarVaga.css';
 
 export default function BotaoSalvarVaga({ vaga, mostrarRemover = false }) {
   const vagas = useVagasSalvas();
+  const { user } = useAuth();
   const salvo = vagas.some((item) => String(item.id) === String(vaga.id));
   const [erro, setErro] = useState('');
   function alternar(evento) {
     evento.stopPropagation();
     try {
-      definirVagaSalva(vaga, !salvo);
+      definirVagaSalva(user?.id, vaga, !salvo);
       setErro('');
     } catch {
       setErro('Não foi possível atualizar as vagas salvas. Verifique o armazenamento do navegador e tente novamente.');

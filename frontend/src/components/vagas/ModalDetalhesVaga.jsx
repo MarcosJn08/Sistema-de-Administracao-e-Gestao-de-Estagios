@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { carregarCandidatura } from '../../utils/candidaturaAluno.js';
+import { useInscricaoVaga } from '../../hooks/useCandidaturasAluno.js';
+import useAuth from '../../hooks/useAuth.js';
 import {
   X,
   MapPin,
@@ -22,40 +23,26 @@ import './ModalDetalhesVaga.css';
 
 function ModalDetalhesVaga({ aberto, vaga, aoFechar }) {
   const navigate = useNavigate();
-  const [candidatura] = useState(() => vaga ? carregarCandidatura(vaga.id) : null);
+  const { role } = useAuth();
+  const { candidatura, impedimento } = useInscricaoVaga(aberto ? vaga : null);
   const [copiado, setCopiado] = useState(false);
   const [erroCompartilhar, setErroCompartilhar] = useState('');
 
   if (!aberto || !vaga) return null;
 
-  const localizacao = vaga.localizacao || vaga.cidade || 'Almenara - MG';
-  const modalidade = vaga.modalidade || 'Presencial';
-  const cargaHoraria = vaga.carga_horaria || '30h semanais';
-  const bolsaAuxilio =
-    vaga.bolsa_auxilio ||
-    (typeof vaga.valor_bolsa === 'number'
-      ? `R$ ${vaga.valor_bolsa.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`
-      : 'R$ 1.200,00');
-  const tipoContrato = vaga.tipo || 'Estágio não obrigatório';
-  const area = vaga.area || vaga.curso || 'Análise e Desenvolvimento de Sistemas';
-  const periodo = vaga.periodo || '01/03/2026 a 01/09/2026';
-  const vagasDisponiveis = vaga.vagas_disponiveis || 3;
+  const localizacao = vaga.localizacao;
+  const modalidade = vaga.modalidade;
+  const cargaHoraria = vaga.horario ? `${vaga.carga_horaria} · ${vaga.horario}` : vaga.carga_horaria;
+  const bolsaAuxilio = vaga.bolsa_auxilio;
+  const tipoContrato = vaga.tipo;
+  const area = vaga.area;
+  const vagasDisponiveis = vaga.vagas_disponiveis;
   const status = vaga.status || (vaga.inscricoes_abertas ? 'Ativa' : 'Encerrada');
   const encerrada = vaga.inscricoes_abertas === false || status === 'Encerrada';
 
-  const descricao =
-    vaga.descricao ||
-    'O estagiário atuará diretamente na manutenção e evolução de nossas APIs e sistemas internos. Fará parte de um time ágil, participando de dailies e processos de code review, auxiliando na arquitetura de banco de dados e escrita de código otimizado em Python.';
-
-  const competencias =
-    vaga.competencias && Array.isArray(vaga.competencias) && vaga.competencias.length > 0
-      ? vaga.competencias
-      : ['Python', 'Django', 'Git', 'SQL', 'Trabalho em equipe', 'Comunicação'];
-
-  const beneficios =
-    vaga.beneficios && Array.isArray(vaga.beneficios) && vaga.beneficios.length > 0
-      ? vaga.beneficios
-      : ['Vale-transporte', 'Seguro de vida', 'Certificado de conclusão de estágio'];
+  const descricao = vaga.descricao;
+  const competencias = vaga.competencias ?? [];
+  const beneficios = vaga.beneficios ?? [];
 
   const lidarComCompartilhar = async () => {
     try {
@@ -70,7 +57,7 @@ function ModalDetalhesVaga({ aberto, vaga, aoFechar }) {
   };
 
   const lidarComCandidatar = () => {
-    navigate(`/sage/vagas/${vaga.id}/candidatura`);
+    navigate(candidatura ? `/sage/aluno/candidaturas/${vaga.id}` : `/sage/vagas/${vaga.id}/candidatura`);
   };
 
   const obterIconeBeneficio = (beneficio) => {
@@ -168,8 +155,8 @@ function ModalDetalhesVaga({ aberto, vaga, aoFechar }) {
                 <Calendar size={18} />
               </div>
               <div>
-                <span className="detalhes-info-label">Período:</span>
-                <span className="detalhes-info-valor">{periodo}</span>
+                <span className="detalhes-info-label">Curso:</span>
+                <span className="detalhes-info-valor">{vaga.curso}</span>
               </div>
             </div>
 
@@ -208,6 +195,7 @@ function ModalDetalhesVaga({ aberto, vaga, aoFechar }) {
 
           <h3 className="secao-titulo-detalhes">Benefícios</h3>
           <div className="beneficios-detalhes-container">
+            {!beneficios.length && <p className="mb-0">Nenhum benefício informado.</p>}
             {beneficios.map((ben, idx) => (
               <div key={idx} className="beneficio-badge-item">
                 <div className="beneficio-icone-quadrado">{obterIconeBeneficio(ben)}</div>
@@ -215,6 +203,7 @@ function ModalDetalhesVaga({ aberto, vaga, aoFechar }) {
               </div>
             ))}
           </div>
+          {impedimento && !candidatura && <p className="text-secondary mt-3 mb-0" role="status">{impedimento}</p>}
         </div>
 
         <div className="modal-detalhes-footer">
@@ -224,11 +213,11 @@ function ModalDetalhesVaga({ aberto, vaga, aoFechar }) {
           </button>
 
           <div className="modal-detalhes-acoes-direita">
-            <BotaoSalvarVaga vaga={vaga} />
+            {role === 'aluno' && <BotaoSalvarVaga vaga={vaga} />}
             <button
               type="button"
               className="btn-candidatar-vaga"
-              disabled={encerrada && !candidatura}
+              disabled={Boolean(encerrada || impedimento) && !candidatura}
               onClick={lidarComCandidatar}
             >
               {candidatura ? 'Ver candidatura' : encerrada ? 'Inscrições encerradas' : 'Candidatar-se'}

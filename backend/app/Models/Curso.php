@@ -3,10 +3,13 @@
 namespace App\Models;
 
 use App\Enums\StatusCurso;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class Curso extends Model
 {
+    use HasFactory;
+
     protected $fillable = ['nome', 'codigo', 'carga_horaria_estagio', 'status'];
 
     protected $casts = [

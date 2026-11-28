@@ -1,5 +1,9 @@
 # SAGE - Sistema de Administração e Gestão de Estágios
 
+## API da feature Empresa
+
+Veja o [guia de Empresa, convênios, vagas e candidaturas](docs/feature-empresa-backend.md) para gerar o Swagger e rodar os seeders e testes.
+
 ## Testar a recuperação de senha
 
 ### Teste manual com MySQL e Mailpit

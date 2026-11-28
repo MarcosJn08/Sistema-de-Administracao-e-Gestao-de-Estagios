@@ -12,17 +12,20 @@ import CardProgresso from '../components/aluno/CardProgresso.jsx';
 import CardEstagioAtual from '../components/aluno/CardEstagioAtual.jsx';
 import CardEstagio from '../components/Estagio/cardEstagios/CardEstagio.jsx';
 import dados from '../data/aluno.js';
-import { carregarPerfilAluno } from '../utils/candidaturaAluno.js';
+import useAuth from '../hooks/useAuth.js';
+import usePerfilAluno from '../hooks/usePerfilAluno.js';
 import '../App.css';
 import '../components/Estagio/cardEstagios/CardEstagio.css';
 import VagasSection from '../components/landing/VagasSection.jsx';
 import ModalDetalhesVaga from '../components/vagas/ModalDetalhesVaga.jsx';
+import { mensagemApi } from '../services/vagas.js';
 
 function DashboardAluno() {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [vagaSelecionada, setVagaSelecionada] = useState(null);
-  const [perfil] = useState(carregarPerfilAluno);
-  const candidaturas = useCandidaturasAluno();
+  const perfil = usePerfilAluno();
+  const candidaturas = useCandidaturasAluno({ per_page: 3 });
 
   const estagios = dados.meusEstagios || [];
 
@@ -36,16 +39,15 @@ function DashboardAluno() {
         pagina01="Dashboard"
         pagina02="Vagas"
         paginaAtiva="Dashboard"
-        usuario={dados.aluno}
       />
 
       <main className="flex-grow-1 py-4">
         <Container style={{ maxWidth: '1200px' }} className="px-3">
           <CardDadosAluno
-            nome={dados.aluno.nome}
-            curso={perfil.formacao.curso}
-            email={dados.aluno.email}
-            matricula={dados.aluno.matricula}
+            nome={perfil.nome ?? user.name}
+            curso={perfil.formacao.curso ?? '—'}
+            email={perfil.formacao.email ?? user.email}
+            matricula={perfil.formacao.matricula ?? user.matricula}
             aoEditarPerfil={() => navigate('/sage/aluno/perfil')}
           />
 
@@ -104,9 +106,10 @@ function DashboardAluno() {
                 Ver todas <ArrowRight size={16} aria-hidden="true" />
               </Button>
             </div>
-            <ListaCandidaturasAluno candidaturas={candidaturas.slice(0, 3)} />
+            {candidaturas.carregando ? <p role="status">Carregando candidaturas…</p> : candidaturas.erro
+              ? <p role="alert">{mensagemApi(candidaturas.erro)}</p> : <ListaCandidaturasAluno candidaturas={candidaturas.candidaturas} />}
           </section>
-          <VagasSection modoAluno cursoAluno={perfil.formacao.curso} onVerDetalhes={setVagaSelecionada} />
+          <VagasSection modoAluno cursoAluno={candidaturas.dados?.curso?.id} onVerDetalhes={setVagaSelecionada} />
         </Container>
       </main>
 
