@@ -50,7 +50,11 @@ function StatusBadge({ status, aberto, variante, variant, children, className })
       textoNormalizado.includes('indeferido') ||
       textoNormalizado.includes('reprovado') ||
       textoNormalizado.includes('cancelado') ||
-      textoNormalizado.includes('requer ajuste')
+      textoNormalizado.includes('requer ajuste') ||
+      textoNormalizado.includes('devolvido para correção') ||
+      textoNormalizado.includes('devolvida para correção') ||
+      textoNormalizado.includes('correção solicitada') ||
+      textoNormalizado.includes('ajustes solicitados')
     ) {
       return 'badge-status-vermelho';
     }

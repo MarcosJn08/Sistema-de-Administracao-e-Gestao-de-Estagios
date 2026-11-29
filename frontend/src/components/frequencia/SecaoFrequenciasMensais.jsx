@@ -94,7 +94,7 @@ export default function SecaoFrequenciasMensais({ estagioId, podeAprovar = false
     <div className="cartao-sage p-4 mb-4">
       <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
         <div>
-          <h2 className="cartao-sage-titulo mb-1">Folhas de Frequência Mensal (RN10)</h2>
+          <h2 className="cartao-sage-titulo mb-1">Folhas de Frequência Mensal</h2>
           <p className="text-secondary small mb-0">
             Validação periódica das folhas assinadas pelo estagiário e supervisor (máximo 6 meses retroativos).
           </p>

@@ -176,21 +176,6 @@ function PainelAlunosDiretor() {
   ];
   const limparFiltros = () => { setBusca(''); setCurso(''); setSituacao(''); setPaginaAtual(1); };
   const cadastrarAluno = async (dados) => {
-    if (!dados.nome || !dados.matricula || !dados.cpf || !dados.dataNascimento || !dados.email || !dados.telefone
-      || !dados.curso || !dados.semestre || !dados.periodoAno || !dados.turno || !dados.cep || !dados.logradouro
-      || !dados.numero || !dados.bairro || !dados.cidade || !dados.estado) {
-      throw new Error('Preencha os campos obrigatórios.');
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(dados.email)) {
-      throw new Error('Informe um e-mail válido.');
-    }
-    if (alunos.some((aluno) => aluno.matricula === dados.matricula)) {
-      throw new Error('Já existe um aluno com esta matrícula.');
-    }
-    if (alunos.some((aluno) => aluno.cpf === dados.cpf)) {
-      throw new Error('Já existe um aluno com este CPF.');
-    }
-
     const { data: resultado } = await api.post('/usuarios', {
       nome: dados.nome,
       email: dados.email,
@@ -200,6 +185,10 @@ function PainelAlunosDiretor() {
       cpf: dados.cpf,
       curso: dados.curso,
       telefone: dados.telefone,
+      dataNascimento: dados.dataNascimento,
+      semestre: dados.semestre,
+      periodoAno: dados.periodoAno,
+      turno: dados.turno,
     });
 
     const usuarioCriado = resultado?.data;
