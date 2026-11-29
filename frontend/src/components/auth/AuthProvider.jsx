@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { AuthContext } from '../../hooks/useAuth.js';
 import api, { configureApiAuth } from '../../services/api.js';
+
+import { definirAlunoAutenticado } from '../../utils/alunoAutenticado.js';
 
 const initialSession = { user: null, token: null, error: '', expiresAt: null };
 const sessionKey = 'sage-auth-session';
@@ -27,6 +29,7 @@ export default function AuthProvider({ children }) {
   const navigate = useNavigate();
 
   const updateSession = useCallback((nextSession) => {
+    definirAlunoAutenticado(nextSession.user);
     sessionRef.current = nextSession;
     setSession(nextSession);
     try {
@@ -52,7 +55,8 @@ export default function AuthProvider({ children }) {
     });
   }, [location.pathname, location.search, navigate, updateSession]);
 
-  useEffect(() => configureApiAuth({
+  // Registra o token antes das consultas iniciadas pelos efeitos das páginas após a navegação.
+  useLayoutEffect(() => configureApiAuth({
     getToken: () => sessionRef.current.token,
     onUnauthorized: expireSession,
   }), [expireSession]);
@@ -101,6 +105,20 @@ export default function AuthProvider({ children }) {
     return user;
   }, [updateSession]);
 
+  const loginComGoogleCallback = useCallback(async (code) => {
+    const { data: result } = await api.post('/auth/google/callback', { code }, {
+      skipAuth: true,
+      notifyUnauthorized: false,
+    });
+    const user = result.data;
+    updateSession({ user, token: result.token, error: '', expiresAt: result.expires_at });
+    return user;
+  }, [updateSession]);
+
+  const aplicarSessaoGoogle = useCallback((token, expiresAt, role) => {
+    updateSession({ user: { role }, token, error: '', expiresAt });
+  }, [updateSession]);
+
   const logout = useCallback(async () => {
     const token = sessionRef.current.token;
     try {
@@ -118,6 +136,8 @@ export default function AuthProvider({ children }) {
     isAuthenticated: Boolean(session.user && session.token),
     hasRole,
     login,
+    loginComGoogleCallback,
+    aplicarSessaoGoogle,
     logout,
     clearResetAccountSession,
   }), [session, hasRole, login, logout, clearResetAccountSession]);

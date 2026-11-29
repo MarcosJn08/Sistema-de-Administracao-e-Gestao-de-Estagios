@@ -17,6 +17,7 @@ class AlunoFactory extends Factory
             'turma_id' => Turma::factory(),
             'matricula' => fn (array $dados): string => User::query()->findOrFail($dados['usuario_id'])->matricula,
             'cpf' => fake()->unique()->numerify('###########'),
+            'telefone' => fake()->numerify('339########'),
         ];
     }
 }

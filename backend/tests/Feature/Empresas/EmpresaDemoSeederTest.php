@@ -17,6 +17,7 @@ use App\Models\User;
 use App\Models\Vaga;
 use Database\Seeders\AuthDemoSeeder;
 use Database\Seeders\CandidaturasEmpresaDemoSeeder;
+use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\EmpresaDemoSeeder;
 use Illuminate\Filesystem\LocalFilesystemAdapter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -31,6 +32,40 @@ use Tests\TestCase;
 class EmpresaDemoSeederTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_seed_padrao_local_vincula_a_empresa_legada_e_popula_a_gestao_de_vagas(): void
+    {
+        $this->discoDemo();
+        $this->seed(DatabaseSeeder::class);
+        $conta = User::query()->where('email', 'contato@techinovacoes.com.br')->sole();
+        $empresa = EmpresaConcedente::query()->where('cnpj', $conta->cnpj)->sole();
+        $this->assertNull($empresa->user_id);
+        $convenioLegado = $empresa->convenio()->create(['status' => StatusConvenio::PENDENTE_ANALISE]);
+
+        $this->app->instance('env', 'local');
+        $this->seed(DatabaseSeeder::class);
+
+        $empresa->refresh();
+        $this->assertSame($conta->id, $empresa->user_id);
+        $this->assertSame('Tech Inovações LTDA', $empresa->razao_social);
+        $this->assertSame($convenioLegado->id, $empresa->convenio->id);
+        $this->assertTrue($empresa->convenio->estaVigente());
+        $this->assertCount(3, $empresa->documentosCadastro);
+        $this->assertSame(4, $empresa->vagas()->count());
+        $vaga = $empresa->vagas()->publicadas()->sole();
+        $this->assertSame(3, $vaga->candidaturas()->count());
+
+        $empresa->vagas()->whereKey($vaga->id)->update(['titulo' => 'Título alterado localmente']);
+        $this->seed(DatabaseSeeder::class);
+        $this->assertSame('Título alterado localmente', $vaga->fresh()->titulo);
+        $this->assertSame(4, $empresa->vagas()->count());
+        $this->assertSame(3, $vaga->candidaturas()->count());
+        $this->assertDatabaseHas('empresas_concedentes', ['id' => $empresa->id, 'user_id' => $conta->id]);
+
+        $this->actingAs($conta, 'sanctum')->getJson('/api/empresa/vagas')->assertOk()
+            ->assertJsonPath('data.cadastro_vinculado', true)->assertJsonPath('data.pode_publicar', true)
+            ->assertJsonPath('data.total', 4);
+    }
 
     public function test_o_cenario_demo_aparece_na_vitrine_e_permite_baixar_os_pdfs_privados(): void
     {

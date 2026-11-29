@@ -4,6 +4,7 @@ import { FileText, GraduationCap, UserRound } from 'lucide-react';
 import StatusBadge from '../StatusBadge.jsx';
 import Button from '../Button/Button.jsx';
 import FormAcaoDiretor from './FormAcaoDiretor.jsx';
+import useDocumentosDiretor from '../../hooks/useDocumentosDiretor.js';
 import DocumentoAluno from './DocumentoAluno.jsx';
 import { baixarPreviaCertidao, podeHomologarHoras } from '../../utils/gestaoAluno.js';
 import './DetalhesAluno.css';
@@ -17,21 +18,26 @@ function Campo({ titulo, children, destaque = false }) {
   );
 }
 
-function DetalhesAluno({ aberto, aluno, aoFechar, perfil = 'professor', orientadores = [], aoAtualizar }) {
+function DetalhesAluno({ aberto, aluno, aoFechar, perfil = 'professor', aoAtualizar, aoVincularProfessor }) {
   const [acao, setAcao] = useState(null);
   const [mensagem, setMensagem] = useState('');
+  const consultarDocumentos = perfil === 'diretor' && aberto && Boolean(aluno?.alunoId);
+  const consulta = useDocumentosDiretor({ ativo: consultarDocumentos, alunoId: aluno?.alunoId });
   if (!aluno) return null;
 
   const diretor = perfil === 'diretor' && typeof aoAtualizar === 'function';
   const estagioEditavel = aluno.estagio && !['Encerrado', 'Concluído'].includes(aluno.situacao);
   const salvar = (alteracao) => {
+    if (!diretor) return aoAtualizar(alteracao);
     aoAtualizar(alteracao);
     if (alteracao.tipo === 'homologar') baixarPreviaCertidao(aluno);
     setAcao(null);
     setMensagem('Alteração registrada nesta sessão.');
   };
 
-  const { estagio, documentos = [], progresso = {} } = aluno;
+  const { progresso = {} } = aluno;
+  const documentos = consultarDocumentos ? consulta.documentos : aluno.documentos || [];
+  const estagio = aluno.estagio ?? aluno.estagioVinculado;
   const { horasConcluidas = 0, metaHoras = 0, horasEstagio = 0, horasProjeto = 0 } = progresso;
   const percentual = metaHoras > 0 ? Math.min(100, Math.max(0, Math.floor(horasConcluidas / metaHoras * 100))) : 0;
   const saldoRestante = Math.max(0, metaHoras - horasConcluidas);
@@ -52,12 +58,19 @@ function DetalhesAluno({ aberto, aluno, aoFechar, perfil = 'professor', orientad
           </div>
           {diretor && <div className="perfil-aluno-acoes perfil-aluno-acoes-globais">
             <button type="button" className="perfil-aluno-botao" onClick={() => { setAcao('cadastro'); setMensagem(''); }}>Editar Cadastro</button>
+            {aoVincularProfessor && (
+              <button type="button" className="perfil-aluno-botao" onClick={aoVincularProfessor}>
+                {estagio?.professorOrientador && estagio.professorOrientador !== 'Sem orientador'
+                  ? 'Gerenciar orientador'
+                  : 'Vincular orientador'}
+              </button>
+            )}
             <button type="button" className="perfil-aluno-botao perfil-aluno-botao-perigo" disabled={!estagioEditavel}
               onClick={() => { setAcao('encerrar'); setMensagem(''); }}>Encerrar Estágio</button>
           </div>}
         </div>
         {mensagem && <p className="perfil-aluno-sucesso" role="status">{mensagem}</p>}
-        {diretor && acao && <FormAcaoDiretor key={acao} acao={acao} aluno={aluno} orientadores={orientadores}
+        {diretor && acao && <FormAcaoDiretor key={acao} acao={acao} aluno={aluno}
           aoSalvar={salvar} aoCancelar={() => setAcao(null)} />}
 
         <div className="perfil-aluno-layout">
@@ -86,11 +99,7 @@ function DetalhesAluno({ aberto, aluno, aoFechar, perfil = 'professor', orientad
                   <Campo titulo="Empresa concedente:">{estagio.empresa}</Campo>
                   <Campo titulo="CNPJ:">{estagio.cnpj}</Campo>
                   <Campo titulo="Supervisor (empresa):">{estagio.supervisorEstagio}</Campo>
-                  <Campo titulo="Orientador designado:">
-                    <span>{estagio.professorOrientador || 'Não informado'}</span>
-                    {diretor && <button type="button" className="perfil-aluno-acao-inline" disabled={!estagioEditavel}
-                      onClick={() => setAcao('orientador')}>Alterar Orientador</button>}
-                  </Campo>
+                  <Campo titulo="Orientador designado:">{estagio.professorOrientador}</Campo>
                   <Campo titulo="Vigência do TCE:">
                     {estagio.dataInicio || estagio.dataFim
                       ? `${estagio.dataInicio || 'Não informada'} a ${estagio.dataFim || 'Não informada'}` : null}
@@ -140,14 +149,16 @@ function DetalhesAluno({ aberto, aluno, aoFechar, perfil = 'professor', orientad
           <section className="perfil-aluno-cartao perfil-aluno-documentos" aria-labelledby="perfil-aluno-documentos">
             <h3 id="perfil-aluno-documentos" className="perfil-aluno-titulo">Documentos</h3>
             <p className="perfil-aluno-subtitulo">Documentos e relatórios do aluno</p>
+            {consulta.erro && <p role="alert">{consulta.erro}</p>}
+            {consulta.carregando && <p role="status">Carregando documentos…</p>}
             {documentos.length > 0 ? (
               <ul className="perfil-aluno-documentos-lista">
                 {documentos.map((documento) => (
                   <DocumentoAluno key={documento.id} documento={documento} perfil={perfil}
-                    aoAtualizar={typeof aoAtualizar === 'function' ? salvar : undefined} />
+                    aoAtualizar={consultarDocumentos ? (alteracao) => consulta.avaliar(documento, alteracao.tipo === 'aprovar', alteracao.motivo) : typeof aoAtualizar === 'function' ? salvar : undefined} />
                 ))}
               </ul>
-            ) : (
+            ) : !consulta.carregando && !consulta.erro && (
               <div className="perfil-aluno-documentos-vazio">
                 <FileText size={30} strokeWidth={1.5} aria-hidden="true" />
                 <p>Nenhum documento ou relatório registrado.</p>

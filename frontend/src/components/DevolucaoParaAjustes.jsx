@@ -21,7 +21,7 @@ export default function DevolucaoParaAjustes({ resumo, status, opcoes, email, re
   return (
     <div className="devolucao-ajustes">
       <section className="devolucao-ajustes-cartao devolucao-ajustes-resumo" aria-label="Resumo sob análise">
-        <div className="devolucao-ajustes-resumo-topo"><h3>Resumo sob análise</h3><StatusBadge status={status} variante={status === 'Correção solicitada' || status === 'Ajustes solicitados' ? 'ambar' : undefined} /></div>
+        <div className="devolucao-ajustes-resumo-topo"><h3>Resumo sob análise</h3><StatusBadge status={status} /></div>
         <dl>{resumo.map(([rotulo, valor]) => <div key={rotulo}><dt>{rotulo}</dt><dd>{valor}</dd></div>)}</dl>
       </section>
       <Form onSubmit={confirmar}>

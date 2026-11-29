@@ -6,6 +6,7 @@ use App\Enums\UserRole;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Str;
@@ -16,6 +17,7 @@ class User extends Authenticatable
     use HasApiTokens;
     use HasFactory;
     use Notifiable;
+    use SoftDeletes;
 
     public const ROLES = ['aluno', 'professor', 'diretor', 'empresa'];
 
@@ -25,6 +27,7 @@ class User extends Authenticatable
         'nome',
         'name',
         'email',
+        'cpf',
         'password',
         'role',
         'perfil',
@@ -101,6 +104,13 @@ class User extends Authenticatable
     {
         return Attribute::make(
             set: fn (?string $value): ?string => $value === null ? null : Str::upper(str_replace(['.', '/', '-', ' '], '', $value)),
+        );
+    }
+
+    protected function cpf(): Attribute
+    {
+        return Attribute::make(
+            set: fn (?string $value): ?string => $value === null ? null : preg_replace('/\D/', '', $value),
         );
     }
 

@@ -14,10 +14,17 @@ class Turma extends Model
     protected $fillable = ['curso_id', 'nome', 'ano', 'semestre', 'turno', 'status'];
 
     protected $casts = [
-        'turno'  => TurnoTurma::class,
+        'turno' => TurnoTurma::class,
         'status' => StatusTurma::class,
     ];
 
-    public function curso()  { return $this->belongsTo(Curso::class); }
-    public function alunos() { return $this->hasMany(Aluno::class); }
+    public function curso()
+    {
+        return $this->belongsTo(Curso::class);
+    }
+
+    public function alunos()
+    {
+        return $this->hasMany(Aluno::class);
+    }
 }

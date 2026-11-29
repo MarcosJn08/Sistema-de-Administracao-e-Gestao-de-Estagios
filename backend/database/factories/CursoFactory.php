@@ -13,6 +13,7 @@ class CursoFactory extends Factory
     {
         return [
             'nome' => 'Curso de teste '.fake()->unique()->bothify('??-####'),
+            'codigo' => fake()->unique()->bothify('CUR-####??'),
             'carga_horaria_estagio' => 400,
             'status' => StatusCurso::ATIVO,
         ];

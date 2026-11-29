@@ -25,7 +25,7 @@ class ComplementoEstagioController extends Controller
 
         return DB::transaction(function () use ($estagio, $tipo, $data) {
             $estagio = Estagio::whereKey($estagio->id)->lockForUpdate()->firstOrFail();
-            if ($estagio->estaFinalizado() || ($tipo !== 'relatorio' && $estagio->status->value !== 'RASCUNHO')) {
+            if ($estagio->estaFinalizado() || ($tipo !== 'relatorio' && ! in_array($estagio->status->value, ['RASCUNHO', 'EM_ANALISE'], true))) {
                 throw ValidationException::withMessages(['estagio' => 'Este complemento não pode ser editado neste estado.']);
             }
             if ($tipo === 'relatorio' && $estagio->relatorio?->aprovado) {
@@ -42,6 +42,7 @@ class ComplementoEstagioController extends Controller
 
         return DB::transaction(function () use ($request, $estagio) {
             $estagio = Estagio::whereKey($estagio->id)->lockForUpdate()->firstOrFail();
+            Gate::authorize('review', $estagio);
             if ($estagio->status->value !== 'EM_ANDAMENTO') {
                 throw ValidationException::withMessages(['estagio' => 'O estágio deve estar em andamento.']);
             }
