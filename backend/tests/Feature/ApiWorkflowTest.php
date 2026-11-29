@@ -6,6 +6,7 @@ use App\Enums\StatusEstagio;
 use App\Enums\UserRole;
 use App\Events\EstagioCanceladoDesvioFuncaoEvent;
 use App\Models\Aluno;
+use App\Models\Convenio;
 use App\Models\Curso;
 use App\Models\EmpresaConcedente;
 use App\Models\Estagio;
@@ -47,6 +48,7 @@ class ApiWorkflowTest extends TestCase
         $aluno = Aluno::create(['usuario_id' => $this->alunoUser->id, 'turma_id' => $turma->id, 'matricula' => 'A1', 'cpf' => '12345678901']);
         $professor = ProfessorOrientador::create(['usuario_id' => $this->professorUser->id, 'siape_matricula' => 'P1', 'departamento_area' => 'TI', 'max_orientados' => 1]);
         $empresa = EmpresaConcedente::create(['cnpj' => '12345678000190', 'razao_social' => 'Empresa', 'endereco_completo' => 'Rua', 'representante_legal' => 'Responsável', 'status_convenio' => 'ATIVO']);
+        $empresa->convenio()->create(['status' => 'ATIVO', 'data_inicio' => Convenio::hoje()->subDay(), 'data_vencimento' => Convenio::hoje()->addYear()]);
         $supervisor = SupervisorEmpresa::create(['empresa_concedente_id' => $empresa->id, 'usuario_id' => $this->supervisorUser->id, 'nome' => 'Supervisor', 'cargo' => 'Supervisor', 'formacao' => 'TI', 'telefone' => '123', 'email' => 'supervisor@example.test']);
         $this->payload = ['aluno_id' => $aluno->id, 'empresa_concedente_id' => $empresa->id, 'professor_orientador_id' => $professor->id, 'supervisor_empresa_id' => $supervisor->id, 'modalidade' => 'ORIENTADO', 'data_inicio' => now()->subDays(10)->toDateString(), 'data_termino' => now()->addDays(10)->toDateString(), 'carga_horaria_diaria' => 6, 'carga_horaria_semanal' => 15, 'meta_horas_tce' => 200];
         $this->payload['cargo'] = 'Desenvolvimento';
@@ -207,7 +209,12 @@ class ApiWorkflowTest extends TestCase
         foreach ([UserRole::ALUNO, UserRole::PROFESSOR, UserRole::EMPRESA] as $role) {
             $outsider = Usuario::factory()->create(['perfil' => $role]);
             $this->actingAs($outsider, 'sanctum')->getJson('/api/estagios/'.$stage->id)->assertForbidden();
-            $this->getJson('/api/estagios')->assertOk()->assertJsonPath('meta.total', 0);
+            $listagem = $this->getJson('/api/estagios');
+            if ($role === UserRole::EMPRESA) {
+                $listagem->assertForbidden();
+            } else {
+                $listagem->assertOk()->assertJsonPath('meta.total', 0);
+            }
             $this->postJson('/api/estagios/'.$stage->id.'/documentos', [])->assertForbidden();
         }
     }
@@ -218,8 +225,10 @@ class ApiWorkflowTest extends TestCase
         $this->post('/api/estagios', $this->payload + ['status' => 'CONCLUIDO'])->assertUnprocessable();
         $this->post('/api/estagios', array_replace($this->payload, ['data_termino' => '2000-01-01']))->assertUnprocessable();
         EmpresaConcedente::first()->update(['status_convenio' => 'EXPIRADO']);
+        EmpresaConcedente::first()->convenio()->update(['status' => 'EXPIRADO']);
         $this->post('/api/estagios', $this->payload)->assertUnprocessable();
         EmpresaConcedente::first()->update(['status_convenio' => 'ATIVO']);
+        EmpresaConcedente::first()->convenio()->update(['status' => 'ATIVO']);
         $other = EmpresaConcedente::create(['cnpj' => '99999999000199', 'razao_social' => 'Outra', 'endereco_completo' => 'Rua', 'representante_legal' => 'Outro', 'status_convenio' => 'ATIVO']);
         $this->post('/api/estagios', array_replace($this->payload, ['empresa_concedente_id' => $other->id]))->assertUnprocessable();
     }

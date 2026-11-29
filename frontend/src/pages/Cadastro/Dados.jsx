@@ -19,6 +19,19 @@ import {
   validarCadastroEmpresa,
 } from '../../utils/cadastroEmpresa.js';
 
+const camposComplementares = {
+  numero: { titulo: 'Número', placeholder: 'Ex.: 120 ou S/N', maxLength: 30 },
+  bairro: { titulo: 'Bairro', placeholder: 'Ex.: Centro', maxLength: 100, autoComplete: 'section-concedente address-level3' },
+  complemento: { titulo: 'Complemento (opcional)', placeholder: 'Ex.: Sala 2', maxLength: 120, autoComplete: 'section-concedente address-line2', required: false },
+  cargoRepresentante: { titulo: 'Cargo do representante legal', placeholder: 'Ex.: Diretora administrativa', maxLength: 100, autoComplete: 'section-representante organization-title' },
+  fax: { titulo: 'Fax (opcional)', placeholder: '(00) 0000-0000', tipo: 'tel', required: false },
+  habilitacao: { titulo: 'Habilitação profissional', placeholder: 'Ex.: Engenharia civil', maxLength: 120 },
+  conselho: { titulo: 'Conselho de classe', placeholder: 'Ex.: CREA-MG', maxLength: 100 },
+  registro: { titulo: 'Número do registro', placeholder: 'Ex.: 123456/MG', maxLength: 100 },
+  periodoOferta: { titulo: 'Período do ano em que oferece estágio', placeholder: 'Ex.: De março a novembro', maxLength: 120 },
+  limiteEstagiarios: { titulo: 'Número de estagiários (até 10)', placeholder: 'Ex.: 2', tipo: 'number', min: 1, max: 10 },
+};
+
 function Campo({ nome, erro, children, className = '' }) {
   return (
     <div className={`campo-cadastro ${className}`.trim()}>
@@ -33,6 +46,7 @@ function Dados() {
   const [dados, setDados] = useState(() => obterCadastroEmpresa() ?? cadastroEmpresaVazio);
   const [tocados, setTocados] = useState({});
   const [tentouEnviar, setTentouEnviar] = useState(false);
+  const pessoaFisica = dados.tipo === 'fisica';
   const erros = validarCadastroEmpresa(dados);
   const erroVisivel = (campo) => (tentouEnviar || tocados[campo]) ? erros[campo] : '';
   const propriedadesCampo = (campo) => ({
@@ -67,31 +81,39 @@ function Dados() {
         <CardCadastro titulo="Dados da Empresa" subtitulo="Informações principais da empresa.">
           <Campo nome="tipo" className="campo-full">
             <Select id="tipo" titulo="Tipo de cadastro" value={dados.tipo}
-              onChange={(evento) => setDados((atuais) => ({ ...atuais, tipo: evento.target.value, cnpj: '' }))}>
+              onChange={(evento) => {
+                setDados((atuais) => ({ ...atuais, tipo: evento.target.value, cnpj: '' }));
+                setTocados((atuais) => ({ ...atuais, cnpj: false }));
+              }}>
               <option value="juridica">Pessoa jurídica</option>
               <option value="fisica">Pessoa física</option>
             </Select>
           </Campo>
           <Campo nome="razaoSocial" erro={erroVisivel('razaoSocial')}>
-            <Input id="razaoSocial" titulo={dados.tipo === 'fisica' ? 'Nome completo' : 'Razão social'} tipo="text"
-              maxLength={120} autoComplete="organization" {...propriedadesCampo('razaoSocial')} onChange={alterar('razaoSocial')} />
+            <Input id="razaoSocial" titulo={pessoaFisica ? 'Nome completo' : 'Razão social'}
+              placeholder={pessoaFisica ? 'Ex.: Maria Oliveira' : 'Ex.: Oliveira Tecnologia Ltda.'}
+              maxLength={120} autoComplete={pessoaFisica ? 'section-concedente name' : 'section-concedente organization'}
+              {...propriedadesCampo('razaoSocial')} onChange={alterar('razaoSocial')} />
           </Campo>
           {dados.tipo === 'juridica' && <Campo nome="nomeEmpresa">
-            <Input id="nomeEmpresa" titulo="Nome fantasia (opcional)" tipo="text" placeholder="Ex.: Shelby"
+            <Input id="nomeEmpresa" titulo="Nome fantasia (opcional)" tipo="text" placeholder="Ex.: Oliveira Tecnologia"
               maxLength={100} {...propriedadesCampo('nomeEmpresa')} onChange={alterar('nomeEmpresa')} />
           </Campo>}
           <Campo nome="cnpj" erro={erroVisivel('cnpj')}>
-            <Input id="cnpj" titulo={dados.tipo === 'fisica' ? 'CPF' : 'CNPJ'} tipo="text" inputMode={dados.tipo === 'fisica' ? 'numeric' : 'text'}
-              maxLength={18} autoComplete="off" {...propriedadesCampo('cnpj')}
-              onChange={alterar('cnpj', dados.tipo === 'fisica' ? mascararCpf : mascararCnpj)} />
+            <Input id="cnpj" titulo={pessoaFisica ? 'CPF' : 'CNPJ'}
+              placeholder={pessoaFisica ? '000.000.000-00' : '00.000.000/0000-00'} inputMode={pessoaFisica ? 'numeric' : 'text'}
+              autoComplete="off" spellCheck={false} {...propriedadesCampo('cnpj')}
+              onChange={alterar('cnpj', pessoaFisica ? mascararCpf : mascararCnpj)} />
           </Campo>
           {dados.tipo === 'juridica' && <>
             <Campo nome="representante" erro={erroVisivel('representante')}>
-              <Input id="representante" titulo="Representante legal" maxLength={120}
+              <Input id="representante" titulo="Representante legal" placeholder="Ex.: Ana Oliveira"
+                maxLength={120} autoComplete="section-representante name"
                 {...propriedadesCampo('representante')} onChange={alterar('representante')} />
             </Campo>
             <Campo nome="cpfRepresentante" erro={erroVisivel('cpfRepresentante')}>
-              <Input id="cpfRepresentante" titulo="CPF do representante legal" inputMode="numeric" maxLength={14}
+              <Input id="cpfRepresentante" titulo="CPF do representante legal" placeholder="000.000.000-00"
+                inputMode="numeric" autoComplete="off"
                 {...propriedadesCampo('cpfRepresentante')} onChange={alterar('cpfRepresentante', mascararCpf)} />
             </Campo>
           </>}
@@ -100,18 +122,20 @@ function Dados() {
               maxLength={100} {...propriedadesCampo('ramoAtividade')} onChange={alterar('ramoAtividade')} />
           </Campo>
           <Campo nome="endereco" erro={erroVisivel('endereco')} className="campo-full">
-            <Input id="endereco" titulo="Rua / Avenida / Praça" maxLength={255} autoComplete="street-address"
+            <Input id="endereco" titulo="Rua / Avenida / Praça" placeholder="Ex.: Rua das Flores"
+              maxLength={255} autoComplete="section-concedente address-line1"
               {...propriedadesCampo('endereco')} onChange={alterar('endereco')} />
           </Campo>
           {['numero', 'bairro', ...(dados.tipo === 'juridica' ? ['complemento', 'cargoRepresentante'] : ['fax', 'habilitacao', 'conselho', 'registro', 'periodoOferta', 'limiteEstagiarios'])].map((campo) => (
             <Campo key={campo} nome={campo} erro={erroVisivel(campo)}>
-              <Input id={campo} titulo={({ numero: 'Número', bairro: 'Bairro', complemento: 'Complemento', cargoRepresentante: 'Cargo do representante legal', fax: 'Fax (opcional)', habilitacao: 'Habilitação profissional', conselho: 'Conselho de classe', registro: 'Número do registro', periodoOferta: 'Período do ano em que oferece estágio', limiteEstagiarios: 'Número de estagiários (até 10)' })[campo]}
-                tipo={campo === 'limiteEstagiarios' ? 'number' : 'text'} min={campo === 'limiteEstagiarios' ? 1 : undefined} max={campo === 'limiteEstagiarios' ? 10 : undefined}
-                {...propriedadesCampo(campo)} required={campo !== 'fax' && campo !== 'complemento'} onChange={alterar(campo)} />
+              <Input id={campo} {...propriedadesCampo(campo)} {...camposComplementares[campo]}
+                onChange={alterar(campo, campo === 'fax' ? mascararTelefone : undefined)} />
             </Campo>
           ))}
           <Campo nome="identidadeResponsavel" erro={erroVisivel('identidadeResponsavel')}>
-            <Input id="identidadeResponsavel" titulo="Identidade do responsável legal" {...propriedadesCampo('identidadeResponsavel')} onChange={alterar('identidadeResponsavel')} />
+            <Input id="identidadeResponsavel" titulo="Identidade do responsável legal"
+              placeholder="Informe o número do documento" maxLength={40}
+              {...propriedadesCampo('identidadeResponsavel')} onChange={alterar('identidadeResponsavel')} />
           </Campo>
           {dados.tipo === 'fisica' && <div className="campo-cadastro campo-full">
             <label htmlFor="cursos">Cursos para os quais poderá oferecer estágio</label>
@@ -121,8 +145,9 @@ function Dados() {
             {['remuneracao', 'alimentacao', 'hospedagem', 'transporte'].map((beneficio) => <label key={beneficio} className="d-inline-block me-3"><input type="checkbox" checked={Boolean(dados[beneficio])} onChange={(evento) => atualizar(beneficio, evento.target.checked)} /> {beneficio[0].toUpperCase() + beneficio.slice(1)}</label>)}
           </div>}
           <Campo nome="emailEmpresa" erro={erroVisivel('emailEmpresa')} className="campo-full">
-            <Input id="emailEmpresa" titulo="E-mail institucional" tipo="email" placeholder="contato@empresa.com.br"
-              maxLength={160} autoComplete="email" {...propriedadesCampo('emailEmpresa')} onChange={alterar('emailEmpresa')} />
+            <Input id="emailEmpresa" titulo={pessoaFisica ? 'E-mail de contato' : 'E-mail institucional'}
+              tipo="email" placeholder={pessoaFisica ? 'nome@exemplo.com' : 'contato@empresa.com.br'}
+              maxLength={160} autoComplete="section-concedente email" {...propriedadesCampo('emailEmpresa')} onChange={alterar('emailEmpresa')} />
           </Campo>
           <Campo nome="senha" erro={erroVisivel('senha')} className="campo-full">
             <Input id="senha" titulo="Senha" tipo="password" placeholder="Mínimo de 8 caracteres"
@@ -131,21 +156,21 @@ function Dados() {
           </Campo>
           <Campo nome="cep" erro={erroVisivel('cep')}>
             <Input id="cep" titulo="CEP" tipo="text" placeholder="00000-000" inputMode="numeric"
-              maxLength={9} autoComplete="postal-code" {...propriedadesCampo('cep')} onChange={alterar('cep', mascararCep)} />
+              autoComplete="section-concedente postal-code" {...propriedadesCampo('cep')} onChange={alterar('cep', mascararCep)} />
           </Campo>
           <Campo nome="cidade" erro={erroVisivel('cidade')}>
             <Input id="cidade" titulo="Cidade" tipo="text" placeholder="Ex.: Almenara"
-              maxLength={80} autoComplete="address-level2" {...propriedadesCampo('cidade')} onChange={alterar('cidade')} />
+              maxLength={80} autoComplete="section-concedente address-level2" {...propriedadesCampo('cidade')} onChange={alterar('cidade')} />
           </Campo>
           <Campo nome="uf" erro={erroVisivel('uf')}>
-            <Select id="uf" titulo="UF" autoComplete="address-level1" {...propriedadesCampo('uf')} onChange={alterar('uf')}>
-              <option value="">Selecione</option>
+            <Select id="uf" titulo="UF" autoComplete="section-concedente address-level1" {...propriedadesCampo('uf')} onChange={alterar('uf')}>
+              <option value="">Selecione o estado</option>
               {['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO'].map((uf) => <option key={uf} value={uf}>{uf}</option>)}
             </Select>
           </Campo>
           <Campo nome="telefone" erro={erroVisivel('telefone')}>
-            <Input id="telefone" titulo="Telefone" tipo="tel" placeholder="(00) 00000-0000" inputMode="tel"
-              maxLength={15} autoComplete="tel" {...propriedadesCampo('telefone')} onChange={alterar('telefone', mascararTelefone)} />
+            <Input id="telefone" titulo="Telefone com DDD" tipo="tel" placeholder="(00) 00000-0000"
+              autoComplete="section-concedente tel-national" {...propriedadesCampo('telefone')} onChange={alterar('telefone', mascararTelefone)} />
           </Campo>
           <Campo nome="dataInicio" erro={erroVisivel('dataInicio')}>
             <Input id="dataInicio" titulo="Início pretendido do convênio" tipo="date" min={new Date().toLocaleDateString('en-CA')}
@@ -160,15 +185,15 @@ function Dados() {
         <CardCadastro titulo="Dados do Supervisor de Estágio" subtitulo="Responsável pelo acompanhamento do estágio.">
           <Campo nome="nomeSupervisor" erro={erroVisivel('nomeSupervisor')}>
             <Input id="nomeSupervisor" titulo="Nome completo" tipo="text" placeholder="Ex.: Marcos Silva"
-              maxLength={120} autoComplete="name" {...propriedadesCampo('nomeSupervisor')} onChange={alterar('nomeSupervisor')} />
+              maxLength={120} autoComplete="section-supervisor name" {...propriedadesCampo('nomeSupervisor')} onChange={alterar('nomeSupervisor')} />
           </Campo>
           <Campo nome="cargoSupervisor" erro={erroVisivel('cargoSupervisor')}>
             <Input id="cargoSupervisor" titulo="Cargo" tipo="text" placeholder="Ex.: Analista de sistemas"
-              maxLength={100} autoComplete="organization-title" {...propriedadesCampo('cargoSupervisor')} onChange={alterar('cargoSupervisor')} />
+              maxLength={100} autoComplete="section-supervisor organization-title" {...propriedadesCampo('cargoSupervisor')} onChange={alterar('cargoSupervisor')} />
           </Campo>
           <Campo nome="emailSupervisor" erro={erroVisivel('emailSupervisor')} className="campo-full">
             <Input id="emailSupervisor" titulo="E-mail" tipo="email" placeholder="supervisor@empresa.com.br"
-              maxLength={160} {...propriedadesCampo('emailSupervisor')} onChange={alterar('emailSupervisor')} />
+              maxLength={160} autoComplete="section-supervisor email" {...propriedadesCampo('emailSupervisor')} onChange={alterar('emailSupervisor')} />
           </Campo>
         </CardCadastro>
 

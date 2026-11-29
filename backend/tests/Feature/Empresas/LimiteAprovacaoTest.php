@@ -20,7 +20,7 @@ class LimiteAprovacaoTest extends CasoEmpresa
     public function test_bloqueia_nova_aprovacao_acima_do_limite_e_libera_ao_reverter_decisao(StatusCandidatura $status): void
     {
         Storage::fake('local');
-        $empresa = $this->empresa();
+        $empresa = $this->empresaVigente();
         $curso = $this->curso();
         $vaga = $this->vaga($empresa, $curso, dados: ['quantidade' => 1]);
         $primeiro = $this->candidatura($vaga, $this->aluno($curso));
@@ -43,7 +43,7 @@ class LimiteAprovacaoTest extends CasoEmpresa
     public function test_quantidade_nao_pode_ser_reduzida_abaixo_das_aprovacoes_da_mesma_vaga(): void
     {
         Storage::fake('local');
-        $empresa = $this->empresa();
+        $empresa = $this->empresaVigente();
         $curso = $this->curso();
         $vaga = $this->vaga($empresa, $curso, dados: ['quantidade' => 3]);
         $outra = $this->vaga($empresa, $curso, dados: ['quantidade' => 2]);
@@ -66,7 +66,7 @@ class LimiteAprovacaoTest extends CasoEmpresa
     public function test_vagas_com_limites_separados_nao_compartilham_as_aprovacoes(): void
     {
         Storage::fake('local');
-        $empresa = $this->empresa();
+        $empresa = $this->empresaVigente();
         $curso = $this->curso();
         $vagaCheia = $this->vaga($empresa, $curso, dados: ['quantidade' => 1]);
         $outra = $this->vaga($empresa, $curso, dados: ['quantidade' => 1]);

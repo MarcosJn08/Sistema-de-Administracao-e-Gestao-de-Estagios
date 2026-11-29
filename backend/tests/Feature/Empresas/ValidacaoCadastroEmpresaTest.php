@@ -137,7 +137,7 @@ class ValidacaoCadastroEmpresaTest extends CasoEmpresa
         $this->assertSame($tipo === 'juridica' ? $normalizado : null, $empresa->user->cnpj);
         $this->assertTrue(Hash::check($senhaLimite, $empresa->user->password));
         $this->assertNotSame($senhaLimite, $empresa->user->password);
-        $this->assertCount($tipo === 'juridica' ? 3 : 2, $empresa->documentosCadastro);
+        $this->assertCount($tipo === 'juridica' ? 5 : 4, $empresa->documentosCadastro);
         foreach ($empresa->documentosCadastro as $arquivo) {
             $bytes = Storage::disk('local')->get($arquivo->path);
             $this->assertStringStartsWith("documentos_empresa/{$id}/", $arquivo->path);
@@ -212,11 +212,20 @@ class ValidacaoCadastroEmpresaTest extends CasoEmpresa
             'ramo_atividade' => 'Tecnologia', 'email' => 'EMPRESA@CADASTRO.EXAMPLE',
             'password' => 'SenhaDaEmpresa2026', 'telefone' => '(33) 99999-0000', 'endereco' => 'Rua Norte, 10',
             'cidade' => 'Almenara', 'estado' => 'mg', 'cep' => '39900-000', 'declaracao' => '1',
+            'numero' => '10', 'bairro' => 'Centro', 'identidade_responsavel' => 'MG123456',
+            'remuneracao' => false, 'alimentacao' => false, 'hospedagem' => false, 'transporte' => false,
+            'inicio_pretendido' => now()->addDay()->toDateString(), 'fim_pretendido' => now()->addYear()->toDateString(),
+            'solicitacao_assinada' => $this->pdf('solicitacao.pdf'),
+            'salubridade_assinada' => $this->pdf('salubridade.pdf'),
             'comprovante_endereco' => $this->pdf('endereco.pdf'),
             ...($tipo === 'juridica' ? [
-                'representante_legal' => 'Pessoa Teste', 'cpf_representante' => '529.982.247-25',
+                'representante_legal' => 'Pessoa Teste', 'cpf_representante' => '529.982.247-25', 'cargo_representante' => 'Diretor',
                 'contrato_social' => $this->pdf('contrato.pdf'), 'certidao_receita' => $this->pdf('certidao.pdf'),
-            ] : ['registro_profissional' => $this->pdf('identificacao.pdf')]),
+            ] : [
+                'registro_profissional' => $this->pdf('identificacao.pdf'),
+                'habilitacao' => 'Informática', 'conselho_fiscalizacao' => 'Conselho Teste', 'numero_registro' => '12345',
+                'cursos_ofertados' => ['Técnico em Informática'], 'limite_estagiarios' => 1, 'periodo_oferta' => 'Semestral',
+            ]),
         ];
     }
 

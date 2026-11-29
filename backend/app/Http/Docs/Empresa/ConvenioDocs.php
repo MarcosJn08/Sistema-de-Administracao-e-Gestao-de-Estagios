@@ -38,7 +38,7 @@ trait ConvenioDocs
         path: '/api/convenios/{convenio}',
         operationId: 'conveniosConsultar',
         summary: 'Consultar o convênio, documentos e histórico',
-        description: 'Acesso da Direção ou da empresa titular.',
+        description: 'Exige autenticação. A Direção pode consultar qualquer convênio; a empresa titular pode consultar somente o próprio, inclusive enquanto está pendente, devolvido, rejeitado ou expirado. Retorna o status efetivo, os documentos disponíveis e o histórico com pareceres. Outra empresa recebe 404. Para descobrir o identificador do próprio convênio, consulte GET /api/empresas/me.',
         security: [['bearerAuth' => []]],
         tags: ['Convênios'],
         parameters: [new OA\Parameter(ref: '#/components/parameters/ConvenioId')],

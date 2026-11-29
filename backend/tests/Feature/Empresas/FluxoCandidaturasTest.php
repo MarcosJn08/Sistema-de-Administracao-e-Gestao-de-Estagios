@@ -179,7 +179,7 @@ class FluxoCandidaturasTest extends CasoEmpresa
         StatusCandidatura $origem,
         StatusCandidatura $destino,
     ): void {
-        $empresa = $this->empresa();
+        $empresa = $this->empresaVigente();
         $curso = $this->curso();
         $vaga = $this->vaga($empresa, $curso, StatusVaga::ENCERRADA);
         $aluno = $this->aluno($curso);
@@ -203,7 +203,7 @@ class FluxoCandidaturasTest extends CasoEmpresa
 
     public function test_pagina_da_triagem_preserva_metricas_e_nao_mistura_candidatos_de_outra_vaga(): void
     {
-        $empresa = $this->empresa();
+        $empresa = $this->empresaVigente();
         $curso = $this->curso();
         $vaga = $this->vaga($empresa, $curso);
         $outra = $this->vaga($empresa, $curso);
@@ -250,7 +250,7 @@ class FluxoCandidaturasTest extends CasoEmpresa
 
     public function test_curriculo_e_entregue_como_anexo_privado_e_nao_expoe_arquivo_ausente(): void
     {
-        $empresa = $this->empresa();
+        $empresa = $this->empresaVigente();
         $curso = $this->curso();
         $candidatura = $this->candidatura($this->vaga($empresa, $curso), $this->aluno($curso));
         $this->autenticar($empresa->user);

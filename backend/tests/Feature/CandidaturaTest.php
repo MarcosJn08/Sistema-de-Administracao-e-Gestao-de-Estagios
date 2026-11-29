@@ -99,10 +99,10 @@ class CandidaturaTest extends TestCase
 
         $this->getJson("$detalhe/curriculo")->assertForbidden();
         $this->autenticar(User::factory()->empresa()->create());
-        $this->getJson($lista)->assertNotFound();
-        $this->getJson($detalhe)->assertNotFound();
-        $this->getJson("$detalhe/curriculo")->assertNotFound();
-        $this->patchJson($status, ['status' => 'aprovado'])->assertNotFound();
+        $this->getJson($lista)->assertForbidden();
+        $this->getJson($detalhe)->assertForbidden();
+        $this->getJson("$detalhe/curriculo")->assertForbidden();
+        $this->patchJson($status, ['status' => 'aprovado'])->assertForbidden();
 
         $this->autenticar($vaga->empresa->user);
         $this->getJson("$lista?busca=Nome&status=em_analise")->assertOk()
