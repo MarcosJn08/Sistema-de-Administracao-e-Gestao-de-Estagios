@@ -21,6 +21,7 @@ const normalizar = (valor) => String(valor ?? '').normalize('NFD').replace(/[\u0
 
 const STATUS_DOCUMENTO = {
   PENDENTE: 'Pendente',
+  AGUARDANDO_ORIENTADOR: 'Aguardando orientador',
   EM_ANALISE: 'Em análise',
   DEFERIDO: 'Deferido',
   NECESSITA_AJUSTES: 'Requer ajuste',
@@ -58,12 +59,14 @@ function prepararVinculo(discente, estagio) {
     },
     documentos: estagio.documentos.map((documento) => ({
       id: documento.id,
+      tipo: documento.tipo,
       nome: TIPO_DOCUMENTO[documento.tipo] ?? documento.tipo,
       status: STATUS_DOCUMENTO[documento.status] ?? documento.status,
       data: dataBrasileira(documento.data_envio),
       justificativa: documento.observacoes,
       estagioId: estagio.id,
       temArquivo: documento.tem_arquivo,
+      temArquivoOrientador: documento.tem_arquivo_orientador,
       podeAvaliar: documento.pode_avaliar,
     })),
   };

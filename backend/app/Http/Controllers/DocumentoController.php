@@ -34,7 +34,7 @@ class DocumentoController extends Controller
             $catalogo[] = [
                 'tipo' => $tipo, 'nome' => $nome, 'documento' => $documento,
                 'editavel' => $this->modelos->podeEditar($request->user(), $estagio, $tipo)
-                    && !in_array($documento?->status, [StatusDocumento::EM_ANALISE, StatusDocumento::DEFERIDO], true),
+                    && !in_array($documento?->status, [StatusDocumento::AGUARDANDO_ORIENTADOR, StatusDocumento::EM_ANALISE, StatusDocumento::DEFERIDO], true),
             ];
         }
 
@@ -94,7 +94,7 @@ class DocumentoController extends Controller
     {
         Gate::authorize('view', $estagio);
         abort_unless($this->modelos->podeEditar($request->user(), $estagio, $tipo), 403, 'Este documento ainda não pode ser editado por você.');
-        abort_if($estagio->documentos()->where('tipo', $tipo)->whereIn('status', ['EM_ANALISE', 'DEFERIDO'])->exists(), 422, 'Já existe uma versão em análise ou aprovada.');
+        abort_if($estagio->documentos()->where('tipo', $tipo)->whereIn('status', ['AGUARDANDO_ORIENTADOR', 'EM_ANALISE', 'DEFERIDO'])->exists(), 422, 'Já existe uma versão em análise ou aprovada.');
     }
 
     public function anexar(Request $request, Estagio $estagio): JsonResponse
@@ -110,10 +110,14 @@ class DocumentoController extends Controller
             $this->autorizarEdicao($request, $estagio, $documento->tipo->value);
             abort_unless($documento->status === StatusDocumento::PENDENTE && $documento->enviado_por === $request->user()->id
                 && $estagio->documentos()->where('tipo', $documento->tipo->value)->latest('id')->value('id') === $documento->id, 422);
-            $documento->update(['status' => StatusDocumento::EM_ANALISE]);
+            $orientadorPrimeiro = in_array($documento->tipo, [TipoDocumento::TCE, TipoDocumento::PLANO_ATIVIDADES], true);
+            if ($orientadorPrimeiro && ! $estagio->professor_orientador_id) {
+                throw ValidationException::withMessages(['orientador' => 'Vincule um professor orientador antes de encaminhar o documento.']);
+            }
+            $documento->update(['status' => $orientadorPrimeiro ? StatusDocumento::AGUARDANDO_ORIENTADOR : StatusDocumento::EM_ANALISE]);
             $this->historico($documento, $request->user()->id);
 
-            return $this->successResponse($documento, 'Documento encaminhado ao diretor.');
+            return $this->successResponse($documento, $orientadorPrimeiro ? 'Documento encaminhado ao professor orientador.' : 'Documento encaminhado ao diretor.');
         });
     }
 
@@ -123,6 +127,7 @@ class DocumentoController extends Controller
         $filtros = $request->validate(['aluno_id' => 'sometimes|integer|min:1']);
         $documentos = Documento::query()
             ->where(fn ($query) => $query->whereNotNull('estagio_id')->orWhereNotNull('aluno_id'))
+            ->where('status', '!=', StatusDocumento::AGUARDANDO_ORIENTADOR->value)
             ->when(isset($filtros['aluno_id']), fn ($query) => $query->where(function ($query) use ($filtros) {
                 $query->whereHas('estagio', fn ($estagio) => $estagio->where('aluno_id', $filtros['aluno_id']))
                     ->orWhere(fn ($ficha) => $ficha->whereNull('estagio_id')->where('aluno_id', $filtros['aluno_id']));
@@ -184,11 +189,15 @@ class DocumentoController extends Controller
                 } elseif ($estagio->estaFinalizado()) {
                     throw ValidationException::withMessages(['estagio' => 'Estágio finalizado não aceita documentos.']);
                 }
-                if ($estagio->documentos()->where('tipo', $data['tipo'])->whereIn('status', ['EM_ANALISE', 'DEFERIDO'])->exists()) {
+                if ($estagio->documentos()->where('tipo', $data['tipo'])->whereIn('status', ['AGUARDANDO_ORIENTADOR', 'EM_ANALISE', 'DEFERIDO'])->exists()) {
                     throw ValidationException::withMessages(['tipo' => 'Já existe documento deste tipo em análise ou deferido.']);
                 }
                 $documento = new Documento;
-                $documento->forceFill(['estagio_id' => $estagio->id, 'tipo' => $data['tipo'], 'status' => $rascunho ? StatusDocumento::PENDENTE : StatusDocumento::EM_ANALISE,
+                $orientadorPrimeiro = in_array($data['tipo'], ['TCE', 'PLANO_ATIVIDADES'], true);
+                if (! $rascunho && $orientadorPrimeiro && ! $estagio->professor_orientador_id) {
+                    throw ValidationException::withMessages(['orientador' => 'Vincule um professor orientador antes de enviar o documento.']);
+                }
+                $documento->forceFill(['estagio_id' => $estagio->id, 'tipo' => $data['tipo'], 'status' => $rascunho ? StatusDocumento::PENDENTE : ($orientadorPrimeiro ? StatusDocumento::AGUARDANDO_ORIENTADOR : StatusDocumento::EM_ANALISE),
                     'arquivo_path' => $path, 'arquivo_nome' => 'documento.pdf', 'arquivo_mime' => $file->getMimeType(), 'arquivo_tamanho' => $file->getSize(), 'enviado_por' => $request->user()->id])->save();
                 $this->historico($documento, $request->user()->id);
 
@@ -215,8 +224,19 @@ class DocumentoController extends Controller
             $estagio = Estagio::whereKey($estagio->id)->lockForUpdate()->firstOrFail();
             Gate::authorize('review', $estagio);
             $documento = Documento::whereKey($documento->id)->lockForUpdate()->firstOrFail();
-            if (($estagio->estaFinalizado() && !str_starts_with($documento->tipo->value, 'AVALIACAO_')) || $documento->status !== StatusDocumento::EM_ANALISE || ! $documento->arquivo_path) {
+            $orientadorPrimeiro = in_array($documento->tipo, [TipoDocumento::TCE, TipoDocumento::PLANO_ATIVIDADES], true);
+            $professor = $request->user()->temPerfil('PROFESSOR');
+            if (($estagio->estaFinalizado() && !str_starts_with($documento->tipo->value, 'AVALIACAO_'))
+                || $documento->status !== ($professor && $orientadorPrimeiro ? StatusDocumento::AGUARDANDO_ORIENTADOR : StatusDocumento::EM_ANALISE)
+                || ! $documento->arquivo_path || ($orientadorPrimeiro && ! $professor && ! $request->user()->temPerfil('DIRETOR'))) {
                 throw ValidationException::withMessages(['status' => 'Documento não pode ser analisado neste estado.']);
+            }
+            if ($professor && $orientadorPrimeiro && $data['status'] === 'DEFERIDO') {
+                if (! $documento->arquivo_orientador_path) {
+                    throw ValidationException::withMessages(['arquivo' => 'Anexe um PDF revisado antes de aprovar o documento.']);
+                }
+                $data['status'] = StatusDocumento::EM_ANALISE;
+                $data['observacoes'] = null;
             }
             $documento->forceFill($data + ['analisado_por' => $request->user()->id, 'analisado_em' => now()])->save();
             $this->historico($documento, $request->user()->id);
@@ -228,6 +248,36 @@ class DocumentoController extends Controller
     private function historico(Documento $documento, int $autor): void
     {
         DB::table('historico_documentos')->insert(['documento_id' => $documento->id, 'usuario_id' => $autor, 'status' => $documento->status->value, 'observacoes' => $documento->observacoes, 'created_at' => now()]);
+    }
+
+    public function atualizarArquivoOrientador(Request $request, Estagio $estagio, Documento $documento): JsonResponse
+    {
+        abort_unless($request->user()->temPerfil('PROFESSOR'), 403);
+        Gate::authorize('review', $estagio);
+        abort_unless($documento->estagio_id === $estagio->id, 404);
+        $request->validate(['arquivo' => 'required|file|mimes:pdf|max:10240']);
+        $path = $request->file('arquivo')->store('documentos/orientador', 'local');
+        abort_unless($path, 500, 'Não foi possível salvar o PDF.');
+        try {
+            $anterior = DB::transaction(function () use ($estagio, $documento, $path) {
+                $estagio = Estagio::whereKey($estagio->id)->lockForUpdate()->firstOrFail();
+                Gate::authorize('review', $estagio);
+                $documento = $estagio->documentos()->lockForUpdate()->findOrFail($documento->id);
+                abort_unless(in_array($documento->tipo, [TipoDocumento::TCE, TipoDocumento::PLANO_ATIVIDADES], true)
+                    && $documento->status === StatusDocumento::AGUARDANDO_ORIENTADOR && $documento->arquivo_path
+                    && ! $estagio->estaFinalizado(), 422, 'O documento não está disponível para atualização.');
+                $anterior = $documento->arquivo_orientador_path;
+                $documento->forceFill(['arquivo_orientador_path' => $path])->save();
+
+                return $anterior;
+            });
+        } catch (\Throwable $erro) {
+            Storage::disk('local')->delete($path);
+            throw $erro;
+        }
+        if ($anterior) Storage::disk('local')->delete($anterior);
+
+        return $this->successResponse(null, 'PDF do orientador atualizado.');
     }
 
     public function atualizarArquivoDirecao(Request $request, Estagio $estagio, Documento $documento): JsonResponse

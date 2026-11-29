@@ -73,7 +73,15 @@ class ApiWorkflowTest extends TestCase
         $this->putJson($base.'/complementos/plano', ['objetivos' => 'Aprender', 'atividades_previstas' => 'Programar', 'cronograma' => 'Semanal'])->assertOk();
         foreach (['TCE', 'PLANO_ATIVIDADES', 'FICHA_MATRICULA'] as $tipo) {
             $documento = $this->actingAs($this->alunoUser, 'sanctum')->postJson($base.'/documentos', ['tipo' => $tipo, 'arquivo' => UploadedFile::fake()->create('arquivo.pdf', 10, 'application/pdf')])->assertCreated()->assertJsonMissingPath('data.arquivo_path')->json('data.id');
+            if (in_array($tipo, ['TCE', 'PLANO_ATIVIDADES'], true)) {
+                $this->actingAs($this->professorUser, 'sanctum')->postJson($base.'/documentos/'.$documento.'/arquivo-orientador', [
+                    'arquivo' => UploadedFile::fake()->create('revisado.pdf', 10, 'application/pdf'),
+                ])->assertOk();
+            }
             $this->actingAs($this->professorUser, 'sanctum')->patchJson($base.'/documentos/'.$documento.'/analise', ['status' => 'DEFERIDO'])->assertOk();
+            if (in_array($tipo, ['TCE', 'PLANO_ATIVIDADES'], true)) {
+                $this->actingAs($this->diretor, 'sanctum')->patchJson($base.'/documentos/'.$documento.'/analise', ['status' => 'DEFERIDO'])->assertOk();
+            }
         }
     }
 
@@ -100,7 +108,18 @@ class ApiWorkflowTest extends TestCase
             'tipo' => 'PLANO_ATIVIDADES', 'arquivo' => UploadedFile::fake()->create('plano.pdf', 10, 'application/pdf'),
         ])->assertCreated()->assertJsonPath('data.status', 'PENDENTE')->json('data.id');
         $this->getJson($base.'/catalogo-documentos')->assertJsonPath('data.0.documento.id', $id);
-        $this->postJson($base.'/documentos/'.$id.'/encaminhar')->assertOk()->assertJsonPath('data.status', 'EM_ANALISE');
+        $this->postJson($base.'/documentos/'.$id.'/encaminhar')->assertOk()->assertJsonPath('data.status', 'AGUARDANDO_ORIENTADOR');
+        $this->actingAs($this->diretor, 'sanctum')->patchJson($base.'/documentos/'.$id.'/analise', ['status' => 'DEFERIDO'])->assertUnprocessable();
+        $uploadOrientador = $base.'/documentos/'.$id.'/arquivo-orientador';
+        $this->postJson($uploadOrientador, ['arquivo' => UploadedFile::fake()->create('revisado.pdf', 10, 'application/pdf')])->assertForbidden();
+        $this->actingAs($this->professorUser, 'sanctum')->patchJson($base.'/documentos/'.$id.'/analise', ['status' => 'DEFERIDO'])
+            ->assertUnprocessable()->assertJsonValidationErrors('arquivo');
+        $this->actingAs($this->professorUser, 'sanctum')->postJson($uploadOrientador, [
+            'arquivo' => UploadedFile::fake()->create('revisado.pdf', 10, 'application/pdf'),
+        ])->assertOk();
+        $this->assertNotNull(\App\Models\Documento::findOrFail($id)->arquivo_orientador_path);
+        $this->actingAs($this->professorUser, 'sanctum')->patchJson($base.'/documentos/'.$id.'/analise', ['status' => 'DEFERIDO'])->assertOk()->assertJsonPath('data.status', 'EM_ANALISE');
+        $this->postJson($uploadOrientador, ['arquivo' => UploadedFile::fake()->create('tarde.pdf', 10, 'application/pdf')])->assertUnprocessable();
         $uploadDirecao = $base.'/documentos/'.$id.'/arquivo-direcao';
         $this->postJson($uploadDirecao, ['arquivo' => UploadedFile::fake()->create('revisado.pdf', 10, 'application/pdf')])->assertForbidden();
         $this->actingAs($this->professorUser, 'sanctum')->postJson($uploadDirecao, ['arquivo' => UploadedFile::fake()->create('revisado.pdf', 10, 'application/pdf')])->assertForbidden();
@@ -145,7 +164,7 @@ class ApiWorkflowTest extends TestCase
         $this->patchJson($base.'/status', ['status' => 'EM_ANDAMENTO'])->assertUnprocessable();
         $this->assertDatabaseHas('historico_estagios', ['estagio_id' => $stage->id, 'status_novo' => 'CONCLUIDO', 'usuario_id' => $this->diretor->id]);
         $this->assertDatabaseHas('diarios_frequencia', ['id' => $frequency, 'assinado_por' => $this->supervisorUser->id]);
-        $this->assertDatabaseCount('historico_documentos', 6);
+        $this->assertDatabaseCount('historico_documentos', 8);
     }
 
     public function test_login_logout_and_revoked_token(): void
@@ -222,9 +241,11 @@ class ApiWorkflowTest extends TestCase
         $stage = $this->stage();
         $base = '/api/estagios/'.$stage->id;
         $id = $this->actingAs($this->alunoUser, 'sanctum')->postJson($base.'/documentos', ['tipo' => 'TCE', 'arquivo' => UploadedFile::fake()->create('tce.pdf', 5, 'application/pdf')])->assertCreated()->json('data.id');
+        $this->assertDatabaseHas('documentos', ['id' => $id, 'status' => 'AGUARDANDO_ORIENTADOR']);
         $this->patchJson($base.'/documentos/'.$id.'/analise', ['status' => 'DEFERIDO'])->assertForbidden();
         $this->actingAs($this->professorUser, 'sanctum')->patchJson($base.'/documentos/'.$id.'/analise', ['status' => 'NECESSITA_AJUSTES'])->assertUnprocessable();
         $this->patchJson($base.'/documentos/'.$id.'/analise', ['status' => 'NECESSITA_AJUSTES', 'observacoes' => 'Corrigir datas'])->assertOk();
+        $this->actingAs($this->diretor, 'sanctum')->patchJson($base.'/documentos/'.$id.'/analise', ['status' => 'DEFERIDO'])->assertUnprocessable();
         $this->actingAs($this->alunoUser, 'sanctum')->postJson($base.'/documentos', ['tipo' => 'TCE', 'arquivo' => UploadedFile::fake()->create('tce.pdf', 5, 'application/pdf')])->assertCreated();
         $this->getJson($base.'/documentos/'.$id.'/download')->assertOk();
         $outsider = Usuario::factory()->create();

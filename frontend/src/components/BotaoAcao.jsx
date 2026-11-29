@@ -10,10 +10,11 @@ const ICONES = {
   pdf: Download,
   anexar: Upload,
   enviar: Send,
+  encaminhar: Send,
   preencher: SquarePen,
 };
 
-const TRECHOS_COM_ICONE = ['anexar', 'editar', 'visualizar', 'ver todas', 'pdf', 'enviar', 'preencher'];
+const TRECHOS_COM_ICONE = ['anexar', 'editar', 'visualizar', 'ver todas', 'pdf', 'enviar', 'encaminhar', 'preencher'];
 
 function varianteDaAcao(texto) {
   if (texto === 'analisar') return 'primario';
@@ -21,7 +22,7 @@ function varianteDaAcao(texto) {
   if (texto.includes('anexar')) return 'azul';
   if (texto.includes('pdf')) return 'ambar';
   if (texto.includes('preencher')) return 'verde';
-  if (texto.includes('enviar')) return 'roxo';
+  if (texto.includes('enviar') || texto.includes('encaminhar')) return 'roxo';
   return 'azul';
 }
 
