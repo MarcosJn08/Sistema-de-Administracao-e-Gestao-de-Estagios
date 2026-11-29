@@ -51,7 +51,7 @@ export default function ModalAnaliseDocumento({ documento, visualizacao = false,
             <section className="analise-documento-cartao" aria-labelledby="solicitacao-documento-titulo">
               <div className="analise-documento-cartao-topo">
                 <h3 id="solicitacao-documento-titulo">Dados da solicitação</h3>
-                <StatusBadge status={documento.status} variante={documento.status === 'Expirado' ? 'vermelho' : documento.status === 'Correção solicitada' ? 'ambar' : undefined} />
+                <StatusBadge status={documento.status} variante={documento.status === 'Expirado' ? 'vermelho' : undefined} />
               </div>
               <dl>{[
                 ['Aluno', documento.aluno], ['Matrícula', documento.matricula], ['Curso', documento.curso],

@@ -12,6 +12,8 @@ class Aluno extends Model
 {
     use HasFactory;
 
+    public const INSTITUICAO = 'IFNMG - Campus Almenara';
+
     private const SOMAS_HORAS_CURRICULARES = [
         'horas_diario_creditadas' => ['diariosComCredito', 'horas_diarias'],
         'horas_campo_creditadas' => ['frequenciasCampoComCredito', 'horas_cumpridas'],
@@ -25,7 +27,10 @@ class Aluno extends Model
         'cpf',
         'telefone',
         'curso_nome',
+        'dados_perfil',
     ];
+
+    protected $casts = ['dados_perfil' => 'array'];
 
     public function usuario()
     {
@@ -42,7 +47,6 @@ class Aluno extends Model
         return $this->hasMany(Estagio::class);
     }
 
-    // Atalho para o curso, passando pela turma
     public function curso()
     {
         return $this->hasOneThrough(Curso::class, Turma::class, 'id', 'id', 'turma_id', 'curso_id');

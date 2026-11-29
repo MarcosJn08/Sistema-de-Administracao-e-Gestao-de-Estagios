@@ -152,7 +152,6 @@ class FrequenciaMensalService
 
     private function bloquearEstagioAtivo(int $estagioId): Estagio
     {
-        // Mesma trava e mesma ordem do cancelamento: estágio antes de qualquer mudança na folha.
         $estagio = Estagio::query()->lockForUpdate()->findOrFail($estagioId);
         if ($estagio->status !== StatusEstagio::EM_ANDAMENTO) {
             throw ValidationException::withMessages([

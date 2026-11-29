@@ -8,7 +8,7 @@ import Button from '../components/Button/Button.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import CardDadosEstagio from '../components/Estagio/CardDadosEstagio.jsx';
 import CardProgresso from '../components/aluno/CardProgresso.jsx';
-import CardDocumentos from '../components/aluno/CardDocumentos.jsx';
+import DocumentosEstagio from '../components/documento/DocumentosEstagio.jsx';
 import SecaoFrequenciasMensais from '../components/frequencia/SecaoFrequenciasMensais.jsx';
 import useAuth from '../hooks/useAuth.js';
 import api from '../services/api.js';
@@ -76,8 +76,11 @@ export default function TelaEstagio() {
   const estagio = respostaAtual ? estado.contrato : null;
   const documentos = (estagio?.documentos || []).map(documento => ({
     id: documento.id,
+    tipo: documento.tipo,
     nome: tiposDocumento[documento.tipo] || documento.tipo,
-    descricao: documento.observacoes || 'Documento vinculado ao contrato de estágio.',
+    descricao: documento.status === 'NECESSITA_AJUSTES' && documento.observacoes
+      ? `O que corrigir: ${documento.observacoes}`
+      : documento.observacoes || 'Documento vinculado ao contrato de estágio.',
     status: estadosDocumento[documento.status] || documento.status,
     data: formatarData(documento.created_at),
     acoes: ['Baixar PDF'],
@@ -130,12 +133,7 @@ export default function TelaEstagio() {
                   />}
               </Col>
               <Col xs={12} lg={8}>
-                <CardDocumentos titulo="Documentos do estágio" documentos={documentos}
-                  exibirData acoesSomenteIcones aoClicarAcao={baixarDocumento} />
-              </Col>
-            </Row>
-
-            <section className="cartao-sage mt-4">
+            <section className="cartao-sage">
               <h2 className="cartao-sage-titulo">Plano de atividades</h2>
               {estagio.plano ? <dl>
                 <dt>Objetivos</dt><dd>{estagio.plano.objetivos}</dd>
@@ -143,6 +141,12 @@ export default function TelaEstagio() {
                 <dt>Cronograma</dt><dd>{estagio.plano.cronograma}</dd>
               </dl> : <p className="text-secondary mb-0">Plano ainda não cadastrado.</p>}
             </section>
+              </Col>
+            </Row>
+            <div className="detalhes-estagio-documentos mt-4">
+              <DocumentosEstagio key={estagio.id} estagioId={estagio.id} aoBaixarOutro={baixarDocumento}
+                outrosDocumentos={documentos.filter((doc) => !['TCE', 'PLANO_ATIVIDADES', 'AVALIACAO_ALUNO', 'AVALIACAO_EMPRESA'].includes(doc.tipo))} />
+            </div>
             {estagio.encerrado_em && <Alert variant="secondary">
               Encerrado em {new Date(estagio.encerrado_em).toLocaleString('pt-BR')}: {estagio.motivo_encerramento}
             </Alert>}

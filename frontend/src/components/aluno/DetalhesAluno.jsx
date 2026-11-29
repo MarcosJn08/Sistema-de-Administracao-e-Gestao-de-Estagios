@@ -4,6 +4,7 @@ import { FileText, GraduationCap, UserRound } from 'lucide-react';
 import StatusBadge from '../StatusBadge.jsx';
 import Button from '../Button/Button.jsx';
 import FormAcaoDiretor from './FormAcaoDiretor.jsx';
+import useDocumentosDiretor from '../../hooks/useDocumentosDiretor.js';
 import DocumentoAluno from './DocumentoAluno.jsx';
 import { baixarPreviaCertidao, finalizarEstagio, podeHomologarHoras, situacoesEstagio } from '../../utils/gestaoAluno.js';
 import './DetalhesAluno.css';
@@ -28,6 +29,8 @@ function DetalhesAluno({
   const [mensagem, setMensagem] = useState('');
   const [salvando, setSalvando] = useState(false);
   const [estagioFinalizado, setEstagioFinalizado] = useState(null);
+  const consultarDocumentos = perfil === 'diretor' && aberto && Boolean(aluno?.alunoId);
+  const consulta = useDocumentosDiretor({ ativo: consultarDocumentos, alunoId: aluno?.alunoId });
   if (!aluno) return null;
 
   const estagioAtual = aluno.estagio ?? aluno.estagioVinculado;
@@ -82,7 +85,8 @@ function DetalhesAluno({
     }
   };
 
-  const { documentos = [], progresso = {} } = aluno;
+  const { progresso = {} } = aluno;
+  const documentos = consultarDocumentos ? consulta.documentos : aluno.documentos || [];
   const { metaHoras = 0, horasEstagio = 0, horasProjeto = 0 } = progresso;
   const horasConcluidas = estagioFinalizado && estagioFinalizado.id === estagio?.id && estagioAtual?.status !== estagioFinalizado.status
     ? (estagioFinalizado.horasCurriculares ?? 0) : (progresso.horasConcluidas ?? 0);
@@ -221,14 +225,16 @@ function DetalhesAluno({
           <section className="perfil-aluno-cartao perfil-aluno-documentos" aria-labelledby="perfil-aluno-documentos">
             <h3 id="perfil-aluno-documentos" className="perfil-aluno-titulo">Documentos</h3>
             <p className="perfil-aluno-subtitulo">Documentos e relatórios do aluno</p>
+            {consulta.erro && <p role="alert">{consulta.erro}</p>}
+            {consulta.carregando && <p role="status">Carregando documentos…</p>}
             {documentos.length > 0 ? (
               <ul className="perfil-aluno-documentos-lista">
                 {documentos.map((documento) => (
                   <DocumentoAluno key={documento.id} documento={documento} perfil={perfil}
-                    aoAtualizar={typeof aoAtualizar === 'function' ? salvar : undefined} />
+                    aoAtualizar={consultarDocumentos ? (alteracao) => consulta.avaliar(documento, alteracao.tipo === 'aprovar', alteracao.motivo) : typeof aoAtualizar === 'function' ? salvar : undefined} />
                 ))}
               </ul>
-            ) : (
+            ) : !consulta.carregando && !consulta.erro && (
               <div className="perfil-aluno-documentos-vazio">
                 <FileText size={30} strokeWidth={1.5} aria-hidden="true" />
                 <p>Nenhum documento ou relatório registrado.</p>

@@ -27,7 +27,6 @@ class NotificacoesCancelamentoEstagioService
                 }
 
                 $estagio = Estagio::with('aluno.usuario')->findOrFail($estagioId);
-                // Se a fila falhar, não marque como processada. Com a fila padrão, o job e a marca usam a mesma transação.
                 $estagio->aluno->usuario?->notify((new EstagioCanceladoDesvioFuncaoNotification($estagioId))->beforeCommit());
                 $pendencia->update(['processado_em' => now()]);
 

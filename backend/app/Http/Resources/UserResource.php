@@ -27,7 +27,8 @@ class UserResource extends JsonResource
             'matricula' => $this->when($role === 'aluno', $aluno?->matricula ?? $this->matricula),
             'formacao' => $this->when($role === 'aluno', [
                 'matricula' => $aluno?->matricula ?? $this->matricula,
-                'curso' => $curso?->nome,
+                'curso' => $curso?->nome ?? $aluno?->curso_nome,
+                'instituicao' => \App\Models\Aluno::INSTITUICAO,
                 'periodo' => $turma?->nome,
                 'email' => $this->email,
             ]),

@@ -15,3 +15,7 @@
 @media (max-width: 575.98px) {
   .modal-cadastro-aluno-formulario { grid-template-columns: minmax(0, 1fr); }
 }
+
+.modal-cadastro-aluno-formulario .campo-aluno-invalido {
+  border-color: var(--bs-danger, #dc3545);
+}
