@@ -174,5 +174,7 @@ Pelas telas integradas: `/sage/empresa` → **Nova Vaga** → **Salvar rascunho*
 
 Na segunda etapa do cadastro, a concedente gera a minuta da solicitação, visualiza ou baixa o PDF e anexa a versão assinada junto com os comprovantes exigidos. O número mostrado na confirmação é o ID do convênio retornado pela API; o cadastro segue pendente de análise. O sistema não verifica a autenticidade da assinatura nem homologa o convênio automaticamente.
 
+Na interface da Direção, abra **Empresas → Avaliar proposta** para consultar a solicitação e seus anexos e registrar a decisão. Em **Ver detalhes**, consulte o histórico. O diretor também pode editar o número do processo e renovar um convênio homologado mediante envio do termo de renovação em PDF.
+
 - `POST /api/empresas/cadastro/previa`: retorna a minuta em PDF sem criar registros e sem receber a senha.
 - `POST /api/empresas/cadastro`: recebe a solicitação em `solicitacao_assinada` (PDF de até 5 MB), junto aos demais anexos. Para aceitar o máximo combinado dos quatro arquivos no PHP, configure `upload_max_filesize` para pelo menos `5M` e `post_max_size` acima de `20M`.
