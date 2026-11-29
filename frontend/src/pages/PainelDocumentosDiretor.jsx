@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Col, Container, Modal, Row, Table } from 'react-bootstrap';
+import { Alert, Col, Container, Row, Table } from 'react-bootstrap';
 import { AlarmClock, CheckCircle2, Eye, FilePenLine, FileSearch, RotateCcw, Search, TriangleAlert } from 'lucide-react';
 import Header from '../components/Header.jsx';
 import Footer from '../components/Footer.jsx';
@@ -9,8 +9,7 @@ import Select from '../components/Select.jsx';
 import Button from "../components/Button/Button.jsx";
 import StatusBadge from '../components/StatusBadge.jsx';
 import Paginacao from '../components/Paginacao.jsx';
-import SecretariaFicha from '../components/documento/SecretariaFicha.jsx';
-import DocumentoAluno from '../components/aluno/DocumentoAluno.jsx';
+import ModalAnaliseDocumento from '../components/documento/ModalAnaliseDocumento.jsx';
 import useDocumentosDiretor from '../hooks/useDocumentosDiretor.js';
 import '../App.css';
 import './PainelDocumentosDiretor.css';
@@ -18,27 +17,8 @@ import './PainelDocumentosDiretor.css';
 const ITENS_POR_PAGINA = 10;
 const normalizar = (valor) => String(valor ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
-function AnaliseDocumento({ documento, avaliar }) {
-  const [versao, setVersao] = useState(0);
-  const ficha = documento.tipo === 'FICHA_MATRICULA' && documento.estagioId == null;
-  const mostrarPdfDirecao = ficha && (documento.tem_arquivo_direcao || versao > 0);
-  const exibido = mostrarPdfDirecao ? {
-    ...documento,
-    download: `${documento.download}?direcao=1`,
-    temArquivo: true,
-  } : documento;
-
-  return <>
-    {ficha && <SecretariaFicha ficha={documento} aoAtualizarArquivo={() => setVersao((atual) => atual + 1)} />}
-    <ul className="perfil-aluno-documentos-lista">
-      <DocumentoAluno key={versao} documento={exibido} perfil="diretor" abrirPrevia
-        aoAtualizar={(acao) => avaliar(documento, acao.tipo === 'aprovar', acao.motivo)} />
-    </ul>
-  </>;
-}
-
 export default function PainelDocumentosDiretor() {
-  const { documentos, avaliar, erro, carregando } = useDocumentosDiretor();
+  const { documentos, avaliar, recarregar, erro, carregando } = useDocumentosDiretor();
   const opcoes = (valores) => [...new Set(valores)].sort().map((valor) => ({ valor, rotulo: valor }));
   const [busca, setBusca] = useState('');
   const [status, setStatus] = useState('');
@@ -46,6 +26,12 @@ export default function PainelDocumentosDiretor() {
   const [pagina, setPagina] = useState(1);
   const [selecionado, setSelecionado] = useState(null);
   const documentoSelecionado = documentos.find((documento) => documento.id === selecionado);
+  const indicadores = [
+    { titulo: 'Documentos totais', valor: documentos.length, texto: 'Enviados no sistema', icone: <FilePenLine size={23} />, variante: 'azul' },
+    { titulo: 'Pendentes de análise', valor: documentos.filter((item) => ['Pendente', 'Em análise'].includes(item.status)).length, texto: 'Aguardando validação', icone: <AlarmClock size={23} />, variante: 'ambar' },
+    { titulo: 'Aprovados', valor: documentos.filter((item) => item.status === 'Deferido').length, texto: 'Prontos ou vigentes', icone: <CheckCircle2 size={23} />, variante: 'verde' },
+    { titulo: 'Vencidos / requerem ajuste', valor: documentos.filter((item) => ['Expirado', 'Correção solicitada'].includes(item.status)).length, texto: 'Exigem correção ou reenvio', icone: <TriangleAlert size={23} />, variante: 'vermelho' },
+  ];
   const termo = normalizar(busca);
   const filtrados = documentos.filter((documento) => (!status || documento.status === status)
     && (!tipo || documento.nome === tipo)
@@ -53,12 +39,6 @@ export default function PainelDocumentosDiretor() {
   const totalPaginas = Math.max(1, Math.ceil(filtrados.length / ITENS_POR_PAGINA));
   const paginaAtual = Math.min(pagina, totalPaginas);
   const inicio = (paginaAtual - 1) * ITENS_POR_PAGINA;
-  const indicadores = [
-    { titulo: 'Documentos totais', valor: documentos.length, texto: 'Enviados no sistema', icone: <FilePenLine size={23} />, variante: 'azul' },
-    { titulo: 'Pendentes de análise', valor: documentos.filter((item) => ['Pendente', 'Em análise'].includes(item.status)).length, texto: 'Aguardando validação', icone: <AlarmClock size={23} />, variante: 'ambar' },
-    { titulo: 'Aprovados', valor: documentos.filter((item) => item.status === 'Deferido').length, texto: 'Prontos ou vigentes', icone: <CheckCircle2 size={23} />, variante: 'verde' },
-    { titulo: 'Vencidos / requerem ajuste', valor: documentos.filter((item) => ['Expirado', 'Correção solicitada'].includes(item.status)).length, texto: 'Exigem correção ou reenvio', icone: <TriangleAlert size={23} />, variante: 'vermelho' },
-  ];
   const limparFiltros = () => { setBusca(''); setStatus(''); setTipo(''); setPagina(1); };
   return (
     <div className="painel-documentos d-flex flex-column min-vh-100">
@@ -116,12 +96,8 @@ export default function PainelDocumentosDiretor() {
           </section>
         </Container>
       </main>
-      {documentoSelecionado && <Modal show centered scrollable size="xl" onHide={() => setSelecionado(null)}>
-        <Modal.Header closeButton><Modal.Title>Documento de {documentoSelecionado.aluno}</Modal.Title></Modal.Header>
-        <Modal.Body>
-          <AnaliseDocumento key={documentoSelecionado.id} documento={documentoSelecionado} avaliar={avaliar} />
-        </Modal.Body>
-      </Modal>}
+      {documentoSelecionado && <ModalAnaliseDocumento key={documentoSelecionado.id} documento={documentoSelecionado}
+        aoAvaliar={avaliar} aoRecarregar={recarregar} aoFechar={() => setSelecionado(null)} />}
       <Footer />
     </div>
   );
