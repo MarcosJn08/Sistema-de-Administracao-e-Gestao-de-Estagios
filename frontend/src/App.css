@@ -1156,6 +1156,16 @@ button.sage-text-link,
   transform: translateY(-1px);
 }
 
+.botao-acao-pilula:disabled,
+.botao-acao-pilula:disabled:hover {
+  background-color: #e5e7eb;
+  color: #6b7280;
+  cursor: not-allowed;
+  filter: none;
+  transform: none;
+  box-shadow: none;
+}
+
 .botao-acao-azul,
 .btn-action-blue {
   background-color: #dbeafe;

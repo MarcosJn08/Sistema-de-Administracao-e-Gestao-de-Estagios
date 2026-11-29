@@ -120,7 +120,7 @@ function DashboardAluno() {
             <ul className="perfil-checklist-etapas">{checklist.etapas.map((etapa, indice) => {
               const titulo = ({ 'dados-complementares': 'Dados para matrícula de estágio', endereco: 'Endereço residencial', 'dados-academicos': 'Dados acadêmicos', 'ficha-matricula': 'Ficha de matrícula' })[etapa.id];
               const conteudo = <><span className="perfil-checklist-numero">{etapa.concluida ? <Check size={17} aria-hidden="true" /> : indice + 1}</span><span className="perfil-checklist-etapa-texto"><strong>{titulo}</strong><span>{etapa.concluida ? 'Concluído' : 'Preencher etapa'}</span></span>{!etapa.concluida && <ArrowRight size={17} aria-hidden="true" />}</>;
-              return <li key={etapa.id} className={etapa.concluida ? 'concluida' : ''}>{etapa.concluida ? <div>{conteudo}</div> : <Link to={`/sage/aluno/perfil#${['dados-pessoais', 'dados-academicos'].includes(etapa.id) ? 'dados-complementares' : etapa.id}`}>{conteudo}</Link>}</li>;
+              return <li key={etapa.id} className={etapa.concluida ? 'concluida' : ''}><Link to={`/sage/aluno/perfil#${etapa.id === 'dados-academicos' ? 'formacao' : etapa.id}`}>{conteudo}</Link></li>;
             })}</ul>
           </section>}
 

@@ -159,6 +159,7 @@
   width: 100%;
   margin-bottom: 0;
 }
+.detalhes-estagio-documentos .cartao-sage { width: 100%; }
 
 @media (max-width: 991.98px) {
   .estagios-aluno-grid {
@@ -180,13 +181,14 @@
 }
 
 .detalhes-estagio-conteudo {
-  align-items: flex-start;
+  align-items: stretch;
 }
 
 .detalhes-estagio-conteudo > [class*='col-'] {
   flex-direction: column;
   min-width: 0;
 }
+.detalhes-estagio-conteudo > [class*='col-'] > .cartao-sage { flex: 1; }
 
 .detalhes-estagio-conteudo .tabela-sage th,
 .detalhes-estagio-conteudo .tabela-sage td {

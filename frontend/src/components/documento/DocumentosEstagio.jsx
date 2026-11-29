@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Alert, Modal } from 'react-bootstrap';
 import CardDocumentos from '../aluno/CardDocumentos.jsx';
+import ToastAlerta from '../ToastAlerta.jsx';
 import api from '../../services/api.js';
 
 const status = {
@@ -20,6 +21,7 @@ export default function DocumentosEstagio({ estagioId, outrosDocumentos = [], ao
   const [editor, setEditor] = useState(null);
   const [previa, setPrevia] = useState('');
   const [versao, setVersao] = useState(0);
+  const [confirmacao, setConfirmacao] = useState(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -47,7 +49,7 @@ export default function DocumentosEstagio({ estagioId, outrosDocumentos = [], ao
   const atualizar = () => setVersao((atual) => atual + 1);
 
   async function abrirPdf(item, acao) {
-    const url = acao === 'versao'
+    const url = item.documento
       ? `${base}/documentos/${item.documento.id}/download`
       : `${modelo(item)}?pdf=1`;
     const { data } = await api.get(url, { responseType: 'blob' });
@@ -82,15 +84,19 @@ export default function DocumentosEstagio({ estagioId, outrosDocumentos = [], ao
   const linhas = lista.map((item) => ({
     id: item.documento?.id ?? item.tipo,
     nome: item.nome,
-    descricao: item.documento?.observacoes || (!item.editavel && !item.documento && item.tipo === 'AVALIACAO_ALUNO'
+    descricao: item.documento?.status === 'NECESSITA_AJUSTES' && item.documento.observacoes
+      ? `O que corrigir: ${item.documento.observacoes}`
+      : item.documento?.observacoes || (!item.editavel && !item.documento && item.tipo === 'AVALIACAO_ALUNO'
       ? 'Preenchimento disponível após cumprir a carga horária obrigatória.'
       : 'Documento vinculado ao estágio.'),
     status: status[item.documento?.status] || 'Pendente de preenchimento',
     data: item.documento?.created_at && new Date(item.documento.created_at).toLocaleDateString('pt-BR'),
-    acoes: ['Visualizar minuta', 'Baixar PDF',
-      ...(item.documento ? ['Visualizar anexo'] : []),
-      ...(item.editavel ? ['Preencher campos', 'Anexar arquivo PDF'] : []),
-      ...(item.editavel && item.documento?.status === 'PENDENTE' ? ['Enviar ao diretor'] : [])],
+    acoes: ['Visualizar', 'Baixar PDF', 'Preencher campos', 'Anexar arquivo PDF', 'Enviar ao diretor'],
+    acoesDesabilitadas: {
+      'Preencher campos': !item.editavel || item.tipo === 'PLANO_ATIVIDADES',
+      'Anexar arquivo PDF': !item.editavel,
+      'Enviar ao diretor': !item.editavel || item.documento?.status !== 'PENDENTE',
+    },
     item,
   }));
 
@@ -105,8 +111,8 @@ export default function DocumentosEstagio({ estagioId, outrosDocumentos = [], ao
         case 'Enviar ao diretor':
           await api.post(`${base}/documentos/${item.documento.id}/encaminhar`);
           atualizar();
+          setConfirmacao({ id: Date.now(), mensagem: `${item.nome} enviado ao diretor com sucesso.` });
           break;
-        case 'Visualizar anexo': await abrirPdf(item, 'versao'); break;
         case 'Baixar PDF': await abrirPdf(item, 'baixar'); break;
         default: await abrirPdf(item, 'ver');
       }
@@ -114,8 +120,10 @@ export default function DocumentosEstagio({ estagioId, outrosDocumentos = [], ao
   }
 
   return <>
+    <ToastAlerta key={confirmacao?.id} mensagem={confirmacao?.mensagem} aoFechar={() => setConfirmacao(null)} />
     {erro && !editor && !anexo && <Alert variant="danger">{erro}</Alert>}
     <CardDocumentos titulo="Documentos do estágio" documentos={[...linhas, ...outrosDocumentos]}
+      ocultarId
       exibirData acoesSomenteIcones aoClicarAcao={acionar} />
     {anexo && <Modal show onHide={() => setAnexo(null)} centered>
       <Modal.Header closeButton><Modal.Title>Anexar PDF</Modal.Title></Modal.Header>
@@ -129,6 +137,7 @@ export default function DocumentosEstagio({ estagioId, outrosDocumentos = [], ao
             await api.post(`${base}/documentos/arquivo`, dados);
             setAnexo(null);
             atualizar();
+            setConfirmacao({ id: Date.now(), mensagem: `PDF de ${anexo.nome} salvo com sucesso. Use “Enviar ao diretor” para encaminhá-lo.` });
           });
         }}>
           <label className="d-block mb-3">{anexo.nome}

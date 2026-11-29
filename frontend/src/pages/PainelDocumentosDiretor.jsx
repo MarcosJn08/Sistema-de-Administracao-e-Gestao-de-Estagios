@@ -99,7 +99,7 @@ export default function PainelDocumentosDiretor() {
                     {documento.nome}
                   </button></td>
                   <td>{documento.empresa || '—'}</td><td className="text-nowrap">{documento.data}</td>
-                  <td><StatusBadge status={documento.status} variante={documento.status === 'Expirado' ? 'vermelho' : documento.status === 'Correção solicitada' ? 'ambar' : undefined} /></td>
+                  <td><StatusBadge status={documento.status} variante={documento.status === 'Expirado' ? 'vermelho' : undefined} /></td>
                   <td><div className="painel-documentos-acoes">
                     <Button tipo="botao-acao-contorno" onClick={() => setSelecionado(documento.id)}>
                       <Eye size={16} aria-hidden="true" /> {documento.podeAvaliar ? 'Analisar' : 'Ver detalhes'}

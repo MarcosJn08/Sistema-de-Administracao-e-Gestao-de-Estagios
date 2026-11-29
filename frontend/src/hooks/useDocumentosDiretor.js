@@ -29,7 +29,9 @@ export default function useDocumentosDiretor({ ativo = true, alunoId } = {}) {
     return {
       ...doc, integrado: true, status: situacoes[doc.status] || doc.status,
       estagioId: doc.estagio_id, podeAvaliar: doc.pode_analisar, temArquivo: doc.tem_arquivo,
-      descricao: doc.observacoes, data: doc.created_at ? new Date(doc.created_at).toLocaleDateString('pt-BR') : '',
+      descricao: doc.status === 'NECESSITA_AJUSTES' ? null : doc.observacoes,
+      justificativa: doc.status === 'NECESSITA_AJUSTES' ? doc.observacoes : null,
+      data: doc.created_at ? new Date(doc.created_at).toLocaleDateString('pt-BR') : '',
       download: doc.estagio_id == null ? `${base}/arquivo` : `${base}/download`,
       analise: doc.estagio_id == null ? base : `${base}/analise`,
     };
