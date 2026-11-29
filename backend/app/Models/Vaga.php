@@ -22,6 +22,7 @@ class Vaga extends Model
     protected $fillable = [
         'empresa_id', 'curso_id', 'titulo', 'area', 'modalidade', 'tipo_estagio', 'localizacao',
         'bolsa', 'carga_horaria_semanal', 'horario', 'quantidade', 'descricao', 'requisitos', 'beneficios', 'curriculo_obrigatorio',
+        'status', 'data_publicacao',
     ];
 
     protected $attributes = ['status' => 'rascunho', 'curriculo_obrigatorio' => false];

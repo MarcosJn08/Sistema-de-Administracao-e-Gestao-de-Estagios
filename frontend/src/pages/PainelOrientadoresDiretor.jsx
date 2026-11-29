@@ -12,7 +12,7 @@ import Paginacao from '../components/Paginacao.jsx';
 import ModalProfessor from '../components/orientador/ModalProfessor.jsx';
 import ModalVinculoOrientador from '../components/orientador/ModalVinculoOrientador.jsx';
 import useConsultaApi from '../hooks/useConsultaApi.js';
-import { departamentos as departamentosCadastro } from '../data/orientadores.js';
+import { departamentosPadrao as departamentosCadastro } from '../constants/gestaoAcademica.js';
 import api from '../services/api.js';
 import { listarVinculosOrientacao, vinculoPodeSerAlterado } from '../utils/vinculosOrientacao.js';
 import '../App.css';
