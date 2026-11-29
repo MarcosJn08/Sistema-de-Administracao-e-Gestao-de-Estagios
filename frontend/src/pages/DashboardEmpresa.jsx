@@ -34,9 +34,7 @@ function DashboardEmpresa() {
 
   const lidarComAlternarStatus = async (vaga, status) => {
     if (ocupado) return;
-    const confirmacao = status === 'encerrada' ? 'Encerrar esta vaga definitivamente?'
-      : status === 'ativa' && vaga.status === 'rascunho' ? 'Publicar esta vaga? Ela ficará visível na vitrine e poderá receber candidaturas.'
-        : null;
+    const confirmacao = status === 'encerrada' ? 'Encerrar esta vaga definitivamente?' : null;
     if (confirmacao && !window.confirm(confirmacao)) return;
     setOcupado(true);
     setErro('');
