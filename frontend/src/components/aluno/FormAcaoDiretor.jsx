@@ -12,8 +12,9 @@ const confirmacoes = {
   homologar: 'Confirmar e baixar prévia',
 };
 
-export default function FormAcaoDiretor({ acao, aluno, estagio, salvando, aoSalvar, aoCancelar }) {
+export default function FormAcaoDiretor({ acao, aluno, estagio, salvando, aoSalvar, aoCancelar, cursos = [], turmas = [] }) {
   const [erro, setErro] = useState('');
+  const [cursoId, setCursoId] = useState(() => String(aluno.cursoId ?? cursos.find((curso) => curso.nome === aluno.curso)?.id ?? ''));
   const tituloRef = useRef(null);
   const cancelando = acao === 'cancelar-desvio-funcao';
   const encerrando = acao === 'encerrar';
@@ -38,6 +39,18 @@ export default function FormAcaoDiretor({ acao, aluno, estagio, salvando, aoSalv
         ].map(([campo, rotulo, tipo, obrigatorio]) => (
           <label key={campo}>{rotulo}<input name={campo} type={tipo} defaultValue={aluno[campo] || ''} required={obrigatorio} /></label>
         ))}
+        <label>Curso
+          <select name="curso_id" value={cursoId} required onChange={(evento) => setCursoId(evento.target.value)}>
+            <option value="">Selecione o curso</option>
+            {cursos.map((curso) => <option key={curso.id} value={curso.id}>{curso.nome}</option>)}
+          </select>
+        </label>
+        <label>Turma
+          <select name="turma_id" key={cursoId} defaultValue={String(aluno.cursoId) === cursoId ? aluno.turmaId ?? '' : ''} required disabled={!cursoId}>
+            <option value="">Selecione a turma</option>
+            {turmas.filter((turma) => String(turma.curso_id) === cursoId).map((turma) => <option key={turma.id} value={turma.id}>{turma.nome} · {turma.ano}/{turma.semestre}</option>)}
+          </select>
+        </label>
       </div>}
       {acao === 'horas' && <>
         <p>Ensino Médio Integrado: até 40h de pesquisa/extensão. Informe o total validado; ele substitui o total atual de {aluno.progresso.horasProjeto}h.</p>

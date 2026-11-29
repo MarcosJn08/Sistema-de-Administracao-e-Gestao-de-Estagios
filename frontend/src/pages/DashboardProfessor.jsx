@@ -10,6 +10,7 @@ import StatusBadge from '../components/StatusBadge.jsx';
 import Button from "../components/Button/Button.jsx";
 import Paginacao from '../components/Paginacao.jsx';
 import DetalhesAluno from '../components/aluno/DetalhesAluno.jsx';
+import PedidosOrientacaoProfessor from '../components/orientador/PedidosOrientacaoProfessor.jsx';
 import useConsultaApi from '../hooks/useConsultaApi.js';
 import api from '../services/api.js';
 import { situacoesEstagio } from '../utils/gestaoAluno.js';
@@ -126,6 +127,7 @@ export default function DashboardProfessor() {
             <h1 className="dashboard-professor-titulo">Gerenciar alunos</h1>
             <p className="text-secondary mb-0">Acompanhe os estágios vinculados à sua orientação</p>
           </div>
+          <PedidosOrientacaoProfessor aoAceitar={recarregar} />
           {carregando && <p role="status">Carregando seus discentes…</p>}
           {erro && <Alert variant="danger" role="alert">{erro} <Button onClick={recarregar}>Tentar novamente</Button></Alert>}
           {dados && <>

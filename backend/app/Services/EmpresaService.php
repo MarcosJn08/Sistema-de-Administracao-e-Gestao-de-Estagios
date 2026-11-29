@@ -40,6 +40,15 @@ class EmpresaService
                 'cpf_representante' => $fisica ? $dados['cnpj_cpf'] : $dados['cpf_representante'],
                 'status_convenio' => StatusConvenio::PENDENTE_ANALISE,
             ]);
+            if (isset($dados['supervisor_email'])) {
+                $empresa->supervisores()->create([
+                    'nome' => $dados['supervisor_nome'],
+                    'cargo' => $dados['supervisor_cargo'],
+                    'formacao' => $dados['supervisor_formacao'],
+                    'telefone' => $dados['supervisor_telefone'],
+                    'email' => $dados['supervisor_email'],
+                ]);
+            }
 
             $convenio = $empresa->convenio()->create();
             $ids = $this->salvarDocumentos($empresa, $dados, $paths);

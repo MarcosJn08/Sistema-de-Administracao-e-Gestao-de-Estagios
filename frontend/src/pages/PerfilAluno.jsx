@@ -154,7 +154,7 @@ function PerfilAluno({ user, perfilInicial }) {
     try {
       const campos = area === 'endereco'
         ? ['logradouro', 'numero', 'complemento', 'bairro', 'cidade', 'uf', 'cep']
-        : ['naturalidade', 'uf_naturalidade', 'data_nascimento', 'filiacao', 'estado_civil', 'sexo', 'identidade', 'orgao_expedidor', 'telefone', 'telefone_fixo', 'tipo_curso', 'serie_modulo_periodo', 'turno'];
+        : ['naturalidade', 'uf_naturalidade', 'data_nascimento', 'filiacao', 'estado_civil', 'sexo', 'identidade', 'orgao_expedidor', 'telefone', 'telefone_fixo'];
       const dados = Object.fromEntries(campos.map((campo) => [campo, dadosFicha[campo] || null]));
       const erros = validarCamposAluno(dados);
       if (Object.keys(erros).length) {
@@ -328,8 +328,8 @@ function PerfilAluno({ user, perfilInicial }) {
               ['naturalidade', 'Naturalidade'], ['uf_naturalidade', 'UF de nascimento'], ['data_nascimento', 'Data de nascimento'],
               ['filiacao', 'Filiação'], ['estado_civil', 'Estado civil'], ['sexo', 'Sexo'], ['identidade', 'Identidade nº'],
               ['orgao_expedidor', 'Órgão expedidor'], ['telefone', 'Telefone para a ficha'], ['telefone_fixo', 'Telefone fixo'],
-              ['tipo_curso', 'Tipo de curso (para preenchimento da ficha)'], ['serie_modulo_periodo', dadosFicha.tipo_curso === 'Técnico' ? 'Ano do curso' : 'Semestre do curso'], ['turno', 'Turno'],
             ].map(([campo, rotulo]) => campoFicha(campo, rotulo, "ficha"))}</fieldset>
+            <p className="mt-3 mb-0">Curso: {dadosFicha.tipo_curso || 'Não informado'} · Semestre: {dadosFicha.serie_modulo_periodo || 'Não informado'} · Turno: {dadosFicha.turno || 'Não informado'}. Para corrigir esses dados, procure o Núcleo de Estágio.</p>
             {!fichaAprovada && botaoSalvarArea('dados-complementares')}
           </section>
           </>)}

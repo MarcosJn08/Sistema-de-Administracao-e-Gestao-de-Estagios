@@ -79,9 +79,12 @@ abstract class CasoEmpresa extends TestCase
         $usuario = User::factory()->create(['name' => $nome]);
         $turma = $curso->turmas()->firstOrCreate(['nome' => 'Turma 1', 'ano' => 2026, 'semestre' => 1], ['turno' => 'noturno']);
 
-        return $usuario->aluno()->create([
+        $aluno = $usuario->aluno()->create([
             'turma_id' => $turma->id, 'matricula' => $usuario->matricula, 'cpf' => fake()->unique()->numerify('###########'),
         ]);
+        $aluno->forceFill(['dados_perfil' => array_fill_keys(array_merge(...array_values(\App\Services\PerfilAlunoService::CAMPOS)), 'Teste')])->save();
+        $aluno->hasMany(\App\Models\Documento::class)->create(['tipo' => 'FICHA_MATRICULA', 'status' => 'DEFERIDO']);
+        return $aluno;
     }
 
     protected function dadosVaga(Curso $curso): array
@@ -90,7 +93,9 @@ abstract class CasoEmpresa extends TestCase
             'curso_id' => $curso->id, 'titulo' => 'Desenvolvimento Web', 'area' => 'Tecnologia',
             'modalidade' => 'hibrido', 'tipo_estagio' => 'nao_obrigatorio', 'localizacao' => 'Almenara - MG',
             'bolsa' => '987.50', 'carga_horaria_semanal' => 20, 'horario' => '14h às 18h', 'quantidade' => 2,
-            'descricao' => 'Apoio ao desenvolvimento web.', 'requisitos' => ['PHP', 'SQL'], 'beneficios' => ['Seguro de vida'],
+            'descricao' => 'Apoio ao desenvolvimento web.', 'atividades_principais' => 'Desenvolver sistemas web.',
+            'numero_apolice' => 'AP-123', 'nome_seguradora' => 'Seguradora Teste',
+            'requisitos' => ['PHP', 'SQL'], 'beneficios' => ['Seguro de vida'],
         ];
     }
 

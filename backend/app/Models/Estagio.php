@@ -11,7 +11,7 @@ class Estagio extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['aluno_id', 'empresa_concedente_id', 'professor_orientador_id',
+    protected $fillable = ['aluno_id', 'empresa_concedente_id', 'candidatura_id', 'professor_orientador_id',
         'supervisor_empresa_id', 'modalidade', 'data_inicio', 'data_termino',
         'carga_horaria_diaria', 'bolsa_auxilio', 'status', 'cargo', 'curso_id', 'carga_horaria_semanal', 'meta_horas_tce', 'encerrado_em', 'motivo_encerramento'];
 
@@ -30,6 +30,11 @@ class Estagio extends Model
     public function curso()
     {
         return $this->belongsTo(Curso::class);
+    }
+
+    public function candidatura()
+    {
+        return $this->belongsTo(Candidatura::class);
     }
 
     public function aluno()

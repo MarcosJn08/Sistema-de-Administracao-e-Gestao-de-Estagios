@@ -14,6 +14,9 @@ class ComplementoEstagioController extends Controller
     public function save(Request $request, Estagio $estagio, string $tipo): JsonResponse
     {
         Gate::authorize('submit', $estagio);
+        if ($estagio->candidatura_id && ! $estagio->professor_orientador_id) {
+            throw ValidationException::withMessages(['orientador' => 'Aguarde o aceite de um professor orientador antes de preparar os documentos.']);
+        }
         $rules = match ($tipo) {
             'apolice' => ['numero_apolice' => 'required|string|max:255', 'nome_seguradora' => 'required|string|max:255'],
             'plano' => ['objetivos' => 'required|string|max:10000', 'atividades_previstas' => 'required|string|max:10000', 'cronograma' => 'required|string|max:10000'],

@@ -39,7 +39,11 @@ class FichaMatriculaController extends Controller
         return response()->json(['data' => [
             'institucional' => ['nome' => $aluno->usuario->nome, 'email' => $aluno->usuario->email, 'cpf' => $aluno->cpf, 'matricula' => $aluno->matricula,
                 'instituicao' => \App\Models\Aluno::INSTITUICAO, 'curso' => $aluno->turma?->curso?->nome ?? $aluno->curso_nome, 'turma' => $aluno->turma?->nome],
-            'perfil' => $aluno->dados_perfil ?? [], 'checklist' => $this->service->checklist($aluno), 'ficha' => $this->ficha($aluno),
+            'perfil' => array_merge($aluno->dados_perfil ?? [], [
+                'tipo_curso' => $aluno->turma?->curso?->modalidade === 'superior' ? 'Superior' : ($aluno->turma?->curso?->modalidade ? 'Técnico' : null),
+                'serie_modulo_periodo' => (string) (($aluno->dados_perfil ?? [])['serie_modulo_periodo'] ?? $aluno->turma?->semestre ?? ''),
+                'turno' => ($aluno->dados_perfil ?? [])['turno'] ?? ucfirst($aluno->turma?->turno?->value ?? ''),
+            ]), 'checklist' => $this->service->checklist($aluno), 'ficha' => $this->ficha($aluno),
         ]])->header('Cache-Control', 'private, no-store');
     }
 
@@ -75,7 +79,7 @@ class FichaMatriculaController extends Controller
         $rules['identidade'] = ['sometimes', 'nullable', 'regex:/^[0-9Xx.\-]{1,20}$/'];
         $rules['numero'] = ['sometimes', 'nullable', 'regex:/^[0-9a-zA-Z\/ -]{1,15}$/'];
         $rules['orgao_expedidor'] = ['sometimes', 'nullable', 'regex:/^[a-zA-Z\/ -]{1,20}$/'];
-        foreach (['formacao', 'curso', 'turma_id', 'matricula', 'cpf', 'email', 'nome', 'usuario_id'] as $campo) $rules[$campo] = ['prohibited'];
+        foreach (['formacao', 'curso', 'turma_id', 'matricula', 'cpf', 'email', 'nome', 'usuario_id', 'tipo_curso', 'serie_modulo_periodo', 'turno'] as $campo) $rules[$campo] = ['prohibited'];
         return $request->validate($rules);
     }
 
@@ -83,6 +87,9 @@ class FichaMatriculaController extends Controller
     {
         $aluno = $this->aluno($request);
         $dados = $aluno->dados_perfil ?? [];
+        $dados['tipo_curso'] = $aluno->turma?->curso?->modalidade === 'superior' ? 'Superior' : ($aluno->turma?->curso?->modalidade ? 'Técnico' : null);
+        $dados['serie_modulo_periodo'] ??= $aluno->turma?->semestre;
+        $dados['turno'] ??= ucfirst($aluno->turma?->turno?->value ?? '');
         if ($request->isMethod('post')) $dados = array_merge($dados, $this->validarDados($request));
         return $this->renderFicha($aluno, $dados, $this->ficha($aluno)?->secretaria ?? []);
     }

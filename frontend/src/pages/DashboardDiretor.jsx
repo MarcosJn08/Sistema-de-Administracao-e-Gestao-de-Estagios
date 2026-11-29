@@ -16,8 +16,7 @@ import ModalGerenciarCursos from '../components/curso/ModalGerenciarCursos.jsx';
 import ToastAlerta from '../components/ToastAlerta.jsx';
 import dados from '../data/diretor.js';
 import documentosIniciais from '../data/documentos.js';
-import alunosIniciais, { cursos } from '../data/alunos.js';
-import orientadoresIniciais, { departamentos, statusOrientador } from '../data/orientadores.js';
+import { departamentos, statusOrientador } from '../data/orientadores.js';
 import { avaliarDocumento } from '../utils/gestaoDocumento.js';
 import api from '../services/api.js';
 import '../App.css';
@@ -28,6 +27,9 @@ function DashboardDiretor() {
   const navigate = useNavigate();
   const [documentos, setDocumentos] = useState(documentosIniciais);
   const [alunos, setAlunos] = useState([]);
+  const [cursos, setCursos] = useState([]);
+  const [turmas, setTurmas] = useState([]);
+  const [erroAcademico, setErroAcademico] = useState('');
   const [orientadores, setOrientadores] = useState([]);
   const [documentoSelecionado, setDocumentoSelecionado] = useState(null);
   const [cadastroAlunoAberto, setCadastroAlunoAberto] = useState(false);
@@ -37,6 +39,15 @@ function DashboardDiretor() {
 
   useEffect(() => {
     let ativo = true;
+    Promise.all([
+      api.get('/cursos', { params: { status: 'ativo', per_page: 100 } }),
+      api.get('/turmas', { params: { per_page: 100 } }),
+    ]).then(([resCursos, resTurmas]) => {
+      if (!ativo) return;
+      setCursos(resCursos.data.data ?? []);
+      setTurmas((resTurmas.data.data?.data ?? []).filter((turma) => turma.status === 'ativa'));
+      setErroAcademico('');
+    }).catch(() => { if (ativo) setErroAcademico('Não foi possível carregar os cursos e turmas. Recarregue a página.'); });
     api.get('/usuarios', { params: { perfil: 'ALUNO', per_page: 100 } })
       .then((res) => {
         if (!ativo) return;
@@ -48,7 +59,7 @@ function DashboardDiretor() {
           cpf: u.cpf || 'Não informado',
           email: u.email,
           telefone: u.telefone || '(38) 99999-0000',
-          curso: u.curso || cursos[0],
+          curso: u.curso || 'Não informado',
           semestre: 1,
           situacao: 'Sem estágio',
           progresso: { horasConcluidas: 0, metaHoras: 200, horasEstagio: 0, horasProjeto: 0 },
@@ -122,14 +133,20 @@ function DashboardDiretor() {
       perfil: 'ALUNO',
       matricula: novoAluno.matricula,
       cpf: novoAluno.cpf,
-      curso: novoAluno.curso,
+      curso_id: Number(novoAluno.curso_id),
+      turma_id: Number(novoAluno.turma_id),
       telefone: novoAluno.telefone,
+      dataNascimento: novoAluno.dataNascimento,
+      semestre: novoAluno.semestre,
+      periodoAno: novoAluno.periodoAno,
+      turno: novoAluno.turno,
     });
 
     const usuarioCriado = resultado?.data;
 
     setAlunos((atuais) => [{
       ...novoAluno,
+      curso: cursos.find((item) => item.id === Number(novoAluno.curso_id))?.nome ?? '',
       id: usuarioCriado?.id ?? `aluno-${Date.now()}`,
       situacao: 'Sem estágio',
       progresso: { horasConcluidas: 0, metaHoras: 200, horasEstagio: 0, horasProjeto: 0 },
@@ -268,7 +285,7 @@ function DashboardDiretor() {
       {documentoAberto && <ModalAnaliseDocumento key={`${documentoAberto.id}-${documentoSelecionado.visualizacao}`} documento={documentoAberto}
         visualizacao={documentoSelecionado.visualizacao} aoFechar={() => setDocumentoSelecionado(null)} aoAvaliar={salvarAvaliacao} />}
       <ModalCadastroAluno key={cadastroAlunoAberto ? 'cadastro-aluno-aberto' : 'cadastro-aluno-fechado'} aberto={cadastroAlunoAberto}
-        cursos={cursos} aoCadastrar={cadastrarAluno} aoFechar={() => setCadastroAlunoAberto(false)} />
+        cursos={cursos} turmas={turmas} erroAcademico={erroAcademico} aoCadastrar={cadastrarAluno} aoFechar={() => setCadastroAlunoAberto(false)} />
       <ModalProfessor key={cadastroProfessorAberto ? 'cadastro-professor-aberto' : 'cadastro-professor-fechado'} aberto={cadastroProfessorAberto}
         departamentos={departamentos} statusDisponiveis={statusOrientador} aoSalvar={salvarProfessor}
         aoFechar={() => setCadastroProfessorAberto(false)} />

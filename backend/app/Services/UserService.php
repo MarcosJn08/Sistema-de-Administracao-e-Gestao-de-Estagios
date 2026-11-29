@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Aluno;
+use App\Models\Turma;
 use App\Models\ProfessorOrientador;
 use App\Models\Usuario;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -57,14 +58,15 @@ class UserService
             $perfil = strtoupper((string) ($usuario->perfil instanceof \BackedEnum ? $usuario->perfil->value : ($usuario->perfil ?? $usuario->role)));
 
             if ($perfil === 'ALUNO') {
+                $turma = Turma::with('curso')->findOrFail($dados['turma_id']);
                 Aluno::updateOrCreate(
                     ['usuario_id' => $usuario->id],
                     [
                         'matricula'  => $usuario->matricula ?? ('M' . $usuario->id),
                         'cpf'        => $usuario->cpf ?? ('000000000' . str_pad((string) $usuario->id, 2, '0', STR_PAD_LEFT)),
-                        'turma_id'   => $dados['turma_id'] ?? null,
+                        'turma_id'   => $turma->id,
                         'telefone'   => $dados['telefone'] ?? null,
-                        'curso_nome' => $dados['curso'] ?? $dados['curso_nome'] ?? null,
+                        'curso_nome' => $turma->curso->nome,
                         'dados_perfil' => array_filter([
                             'data_nascimento' => $dados['dataNascimento'] ?? null,
                             'serie_modulo_periodo' => isset($dados['semestre']) ? (string) $dados['semestre'] : null,
@@ -139,11 +141,13 @@ class UserService
                     ProfessorOrientador::updateOrCreate(['usuario_id' => $usuario->id], $camposProfessor);
                 }
             } elseif ($perfil === 'ALUNO') {
+                $turma = isset($dados['turma_id']) ? Turma::with('curso')->findOrFail($dados['turma_id']) : null;
                 $camposAluno = array_filter([
                     'matricula'  => $usuario->matricula,
                     'cpf'        => $usuario->cpf,
                     'telefone'   => $dados['telefone'] ?? null,
-                    'curso_nome' => $dados['curso'] ?? $dados['curso_nome'] ?? null,
+                    'turma_id' => $turma?->id,
+                    'curso_nome' => $turma?->curso->nome ?? $dados['curso'] ?? $dados['curso_nome'] ?? null,
                 ], fn ($val) => $val !== null);
 
                 if (! empty($camposAluno)) {

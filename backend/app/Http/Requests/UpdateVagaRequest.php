@@ -18,6 +18,9 @@ class UpdateVagaRequest extends StoreVagaRequest
             parent::rules(),
         );
         $rules['curriculo_obrigatorio'] = ['missing'];
+        foreach (['nome', 'cargo', 'formacao', 'telefone', 'email'] as $campo) {
+            $rules['supervisor.'.$campo] = parent::rules()['supervisor.'.$campo];
+        }
 
         return $rules;
     }

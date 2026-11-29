@@ -7,7 +7,7 @@ import api from '../../services/api.js';
 const status = {
   AGUARDANDO_ORIENTADOR: 'Aguardando análise do orientador',
   EM_ANALISE: 'Enviado ao diretor · Em análise',
-  DEFERIDO: 'Aprovado',
+  DEFERIDO: 'Concluído',
   NECESSITA_AJUSTES: 'Devolvido para correção',
   PENDENTE: 'Pronto para envio',
   EXPIRADO: 'Expirado',
@@ -87,16 +87,16 @@ export default function DocumentosEstagio({ estagioId, outrosDocumentos = [], ao
     nome: item.nome,
     descricao: item.documento?.status === 'NECESSITA_AJUSTES' && item.documento.observacoes
       ? `O que corrigir: ${item.documento.observacoes}`
-      : item.documento?.observacoes || (!item.editavel && !item.documento && item.tipo === 'AVALIACAO_ALUNO'
-      ? 'Preenchimento disponível após cumprir a carga horária obrigatória.'
-      : 'Documento vinculado ao estágio.'),
-    status: status[item.documento?.status] || 'Pendente de preenchimento',
+      : item.documento?.observacoes || 'Documento vinculado ao estágio.',
+    status: item.etapa === 'aluno' && item.documento?.status === 'PENDENTE' ? 'Aguardando aluno'
+      : item.etapa === 'empresa' && item.documento?.status === 'PENDENTE' ? 'Aguardando empresa'
+        : status[item.documento?.status] || 'Pendente de preenchimento',
     data: item.documento?.created_at && new Date(item.documento.created_at).toLocaleDateString('pt-BR'),
     acoes: ['Visualizar', 'Baixar PDF', 'Preencher campos', 'Anexar arquivo PDF', 'Encaminhar para análise'],
     acoesDesabilitadas: {
       'Preencher campos': !item.editavel || item.tipo === 'PLANO_ATIVIDADES',
       'Anexar arquivo PDF': !item.editavel,
-      'Encaminhar para análise': !item.editavel || item.documento?.status !== 'PENDENTE',
+      'Encaminhar para análise': !item.editavel || !item.pode_encaminhar || !['PENDENTE', 'NECESSITA_AJUSTES'].includes(item.documento?.status) || !item.documento?.arquivo_nome,
     },
     item,
   }));

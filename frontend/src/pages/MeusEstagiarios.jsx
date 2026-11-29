@@ -21,7 +21,7 @@ import api from '../services/api.js';
 import Paginacao from '../components/Paginacao.jsx';
 import './MeusEstagiarios.css';
 
-const estados = { RASCUNHO: 'Rascunho', EM_ANALISE: 'Em análise', EM_ANDAMENTO: 'Em andamento', CONCLUIDO: 'Concluído', ENCERRADO: 'Encerrado', CANCELADO_DESVIO_FUNCAO: 'Cancelado por desvio de função' };
+const estados = { RASCUNHO: 'Em preparação', EM_ANALISE: 'Em análise', EM_ANDAMENTO: 'Em andamento', CONCLUIDO: 'Concluído', ENCERRADO: 'Encerrado', CANCELADO_DESVIO_FUNCAO: 'Cancelado por desvio de função' };
 const data = (valor) => valor ? new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC' }).format(new Date(`${valor}T00:00:00Z`)) : 'Não informado';
 
 const adaptar = c => ({
@@ -62,10 +62,11 @@ function MeusEstagiarios() {
       }
     }
     carregar();
-    return () => controller.abort();
-  }, [tentativa]);
+    window.addEventListener('focus', carregar);
+    return () => { controller.abort(); window.removeEventListener('focus', carregar); };
+  }, [tentativa, user?.id]);
   const [busca, setBusca] = useState('');
-  const [filtroStatus, setFiltroStatus] = useState('Ativos');
+  const [filtroStatus, setFiltroStatus] = useState('Todos');
   const [paginaAtual, setPaginaAtual] = useState(1);
   const navigate = useNavigate();
   const { id: idRota } = useParams();
@@ -178,7 +179,7 @@ function MeusEstagiarios() {
           <div className="meus-estagiarios-header">
             <h1 className="meus-estagiarios-title">Meus Estagiários</h1>
             <p className="meus-estagiarios-subtitle">
-              Gerencie os estagiários ativos na sua empresa
+              Acompanhe os candidatos aprovados em integração e os estagiários ativos da sua empresa
             </p>
           </div>
 
@@ -247,10 +248,10 @@ function MeusEstagiarios() {
                   }}
                   id="select-status-filtro"
                 >
+                  <option value="Todos">Status: Todos</option>
                   <option value="Ativos">Status: Ativos</option>
                   <option value="Em Integração">Status: Em Integração</option>
                   <option value="Encerrado">Status: Encerrado</option>
-                  <option value="Todos">Status: Todos</option>
                 </select>
                 <ChevronDown size={16} className="icone-select-estagiario" />
               </div>
@@ -325,8 +326,8 @@ function MeusEstagiarios() {
     <h2>{c.cargo || 'Contrato de estágio'}</h2><p>{estados[c.status] || c.status}</p>
     <dl className="row">
       {Object.entries({ Aluno: c.aluno.nome, Matrícula: c.aluno.matricula, Curso: c.curso?.nome,
-        Empresa: c.empresa.razao_social, CNPJ: c.empresa.cnpj, Supervisor: c.supervisor.nome,
-        Orientador: c.orientador.nome, Início: data(c.data_inicio), Término: data(c.data_termino),
+        Empresa: c.empresa.razao_social, CNPJ: c.empresa.cnpj, Supervisor: c.supervisor?.nome || 'Não informado',
+        Orientador: c.orientador?.nome || 'Não informado', Início: data(c.data_inicio), Término: data(c.data_termino),
         Modalidade: c.modalidade, 'Horas por semana': c.carga_horaria_semanal,
         'Teto de horas do TCE': c.meta_horas_tce, 'Horas assinadas': c.horas_cumpridas,
         'Horas restantes do TCE': c.horas_restantes_tce, 'Apólice de seguro': c.apolice?.numero_apolice,
@@ -341,9 +342,9 @@ function MeusEstagiarios() {
     <DocumentosEstagio key={c.id} estagioId={c.id} />
     {c.documentos.length ? <ul>{c.documentos.map((d) => <li key={d.id}>{d.tipo} — {d.status} <button type="button" className="btn btn-link" onClick={() => baixar(d)}>Baixar PDF</button></li>)}</ul> : <p>Nenhum documento cadastrado.</p>}
 
-    <div className="mt-4">
+    {c.status === 'EM_ANDAMENTO' && <div className="mt-4">
       <SecaoFrequenciasMensais estagioId={c.id} podeAprovar={ehOrientadorOuDiretor} podeEnviar={true} />
-    </div>
+    </div>}
   </>}
         </Modal.Body>
       </Modal>

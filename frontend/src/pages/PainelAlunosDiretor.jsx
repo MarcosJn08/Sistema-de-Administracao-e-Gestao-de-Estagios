@@ -71,6 +71,8 @@ function PainelAlunosDiretor() {
   const [vinculoAberto, setVinculoAberto] = useState(false);
   const [toast, setToast] = useState({ mensagem: '', tipo: 'sucesso' });
   const [cursos, setCursos] = useState([]);
+  const [turmas, setTurmas] = useState([]);
+  const [erroAcademico, setErroAcademico] = useState('');
   const { dados: dadosOrientacao, carregando: carregandoVinculos, erro: erroVinculos, recarregar: recarregarVinculos } =
     useConsultaApi('/orientadores');
 
@@ -86,12 +88,14 @@ function PainelAlunosDiretor() {
   }, [dadosOrientacao]);
 
   useEffect(() => {
-    api.get('/cursos', { params: { status: 'ativo', per_page: 100 } })
-      .then((res) => {
-        const nomes = (res?.data?.data || res?.data || []).map((c) => c.nome);
-        setCursos(nomes);
-      })
-      .catch(() => {});
+    Promise.all([
+      api.get('/cursos', { params: { status: 'ativo', per_page: 100 } }),
+      api.get('/turmas', { params: { per_page: 100 } }),
+    ]).then(([resCursos, resTurmas]) => {
+      setCursos(resCursos.data.data ?? []);
+      setTurmas((resTurmas.data.data?.data ?? []).filter((turma) => turma.status === 'ativa'));
+      setErroAcademico('');
+    }).catch(() => setErroAcademico('Não foi possível carregar os cursos e turmas. Recarregue a página.'));
   }, []);
 
   useEffect(() => {
@@ -104,12 +108,15 @@ function PainelAlunosDiretor() {
           id: u.id,
           alunoId: u.aluno_id,
           nome: u.nome,
-          matricula: u.matricula || '---',
-          cpf: u.cpf || 'Não informado',
+          matricula: u.matricula || '',
+          cpf: u.cpf || '',
           email: u.email,
-          telefone: u.telefone || '(38) 99999-0000',
+          telefone: u.telefone || '',
           curso: u.curso || '',
-          semestre: 1,
+          cursoId: u.curso_id,
+          turmaId: u.turma_id,
+          turma: u.turma,
+          semestre: u.semestre,
           situacao: 'Sem estágio',
           progresso: { horasConcluidas: 0, metaHoras: 200, horasEstagio: 0, horasProjeto: 0 },
           estagio: null,
@@ -126,7 +133,22 @@ function PainelAlunosDiretor() {
   const vinculosDoAluno = vinculosPorAluno.get(alunoEmEdicao?.alunoId) ?? [];
   const alunoSelecionado = alunoEmEdicao && exibirEstagioDoAluno(alunoEmEdicao, vinculosDoAluno, estagioSelecionadoId);
   const estagiosDoAluno = vinculosDoAluno.filter(vinculoPodeSerAlterado);
-  const atualizarAluno = (acao) => {
+  const atualizarAluno = async (acao) => {
+    if (acao.tipo === 'cadastro') {
+      const { data } = await api.patch(`/usuarios/${alunoEmEdicao.id}`, {
+        nome: acao.nome, matricula: acao.matricula, email: acao.email,
+        ...(acao.cpf?.trim() ? { cpf: acao.cpf } : {}),
+        ...(acao.telefone?.trim() ? { telefone: acao.telefone } : {}),
+        curso_id: Number(acao.curso_id), turma_id: Number(acao.turma_id),
+      });
+      const usuario = data.data;
+      setAlunos((atuais) => atuais.map((aluno) => aluno.id === alunoEmEdicao.id ? {
+        ...aluno, nome: usuario.nome, matricula: usuario.matricula, email: usuario.email,
+        cpf: usuario.cpf, telefone: usuario.telefone, curso: usuario.curso,
+        cursoId: usuario.curso_id, turmaId: usuario.turma_id, turma: usuario.turma,
+      } : aluno));
+      return;
+    }
     const atualizado = aplicarAcaoAluno(alunoEmEdicao, acao, { perfil: dadosDiretor.diretor.role, alunos });
     setAlunos((atuais) => atuais.map((aluno) => aluno.id === atualizado.id ? atualizado : aluno));
   };
@@ -191,7 +213,8 @@ function PainelAlunosDiretor() {
       perfil: 'ALUNO',
       matricula: dados.matricula,
       cpf: dados.cpf,
-      curso: dados.curso,
+      curso_id: Number(dados.curso_id),
+      turma_id: Number(dados.turma_id),
       telefone: dados.telefone,
       dataNascimento: dados.dataNascimento,
       semestre: dados.semestre,
@@ -203,6 +226,7 @@ function PainelAlunosDiretor() {
 
     setAlunos((atuais) => [{
       ...dados,
+      curso: cursos.find((item) => item.id === Number(dados.curso_id))?.nome ?? '',
       id: usuarioCriado?.id ?? `aluno-${Date.now()}`,
       alunoId: usuarioCriado?.aluno_id,
       situacao: 'Sem estágio',
@@ -256,7 +280,7 @@ function PainelAlunosDiretor() {
               </Col>
               <Col xs={12} md={6} lg={4}>
                 <Select id="curso-alunos" titulo="Curso" value={curso} onChange={(evento) => { setCurso(evento.target.value); setPaginaAtual(1); }}
-                  className="mb-0" opcoes={[{ valor: '', rotulo: 'Todos os Cursos' }, ...cursos]} />
+                  className="mb-0" opcoes={[{ valor: '', rotulo: 'Todos os Cursos' }, ...cursos.map((item) => item.nome)]} />
               </Col>
               <Col xs={12} md={6} lg={3}>
                 <Select id="situacao-alunos" titulo="Situação do Estágio" value={situacao}
@@ -326,13 +350,13 @@ function PainelAlunosDiretor() {
           aoSalvar={vinculoSalvo} aoDesvincular={desvincularOrientador} aoFechar={() => setVinculoAberto(false)} />
       ) : (
         <DetalhesAluno key={alunoSelecionadoId} aberto aluno={alunoSelecionado} perfil={dadosDiretor.diretor.role}
-          aoAtualizar={atualizarAluno} aoVincularProfessor={() => setVinculoAberto(true)}
+          aoAtualizar={atualizarAluno} cursos={cursos} turmas={turmas} aoVincularProfessor={() => setVinculoAberto(true)}
           contratos={vinculosDoAluno.map(({ estagio }) => estagio)} contratoSelecionadoId={estagioSelecionadoId}
           aoSelecionarContrato={setEstagioSelecionadoId} carregandoContratos={carregandoVinculos}
           aoFechar={fecharDetalhes} aoFinalizarEstagio={registrarFinalizacao} />
       ))}
       <ModalCadastroAluno key={cadastroAberto ? 'cadastro-aberto' : 'cadastro-fechado'} aberto={cadastroAberto}
-        cursos={cursos} aoCadastrar={cadastrarAluno} aoFechar={() => setCadastroAberto(false)} />
+        cursos={cursos} turmas={turmas} erroAcademico={erroAcademico} aoCadastrar={cadastrarAluno} aoFechar={() => setCadastroAberto(false)} />
       <ToastAlerta mensagem={toast.mensagem} tipo={toast.tipo} aoFechar={() => setToast({ mensagem: '', tipo: 'sucesso' })} />
       <Footer />
     </div>

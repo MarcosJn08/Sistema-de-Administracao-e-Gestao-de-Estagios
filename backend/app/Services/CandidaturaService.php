@@ -74,6 +74,7 @@ class CandidaturaService
             ->with(['vaga.empresa.convenio', 'vaga.curso', 'anexos', 'aluno.turma.curso'])
             ->when(isset($filtros['vaga_id']), fn (Builder $q) => $q->where('vaga_id', $filtros['vaga_id']))
             ->when(isset($filtros['status']), fn (Builder $q) => $q->where('status', $filtros['status']))
+            ->when($filtros['excluir_aprovadas'] ?? false, fn (Builder $q) => $q->where('status', '!=', StatusCandidatura::APROVADO))
             ->when(isset($filtros['busca']), fn (Builder $q) => $q->whereHas('vaga', fn (Builder $vaga) => VagaService::buscar($vaga, $filtros['busca'])))
             ->latest('data_candidatura')->latest('id');
     }

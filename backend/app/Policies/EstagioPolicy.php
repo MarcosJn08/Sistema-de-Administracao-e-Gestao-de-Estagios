@@ -20,7 +20,9 @@ class EstagioPolicy
 
     public function update(User $usuario, Estagio $estagio): bool
     {
-        return $usuario->temPerfil(UserRole::DIRETOR);
+        return $usuario->temPerfil(UserRole::DIRETOR)
+            || ($estagio->status === \App\Enums\StatusEstagio::RASCUNHO
+                && $usuario->temPerfil(UserRole::EMPRESA) && $estagio->empresa?->user_id === $usuario->id);
     }
 
     public function view(User $usuario, Estagio $estagio): bool
@@ -28,7 +30,8 @@ class EstagioPolicy
         return $usuario->temPerfil(UserRole::DIRETOR)
             || ($usuario->temPerfil(UserRole::ALUNO) && $estagio->aluno->usuario_id === $usuario->id)
             || ($usuario->temPerfil(UserRole::PROFESSOR) && $estagio->orientador?->usuario_id === $usuario->id)
-            || ($usuario->temPerfil(UserRole::EMPRESA) && $estagio->supervisor->usuario_id === $usuario->id);
+            || ($usuario->temPerfil(UserRole::EMPRESA) && ($estagio->empresa?->user_id === $usuario->id
+                || $estagio->supervisor?->usuario_id === $usuario->id));
     }
 
     public function submit(User $usuario, Estagio $estagio): bool

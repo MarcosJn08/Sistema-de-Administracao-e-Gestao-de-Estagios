@@ -22,6 +22,8 @@ class Vaga extends Model
     protected $fillable = [
         'empresa_id', 'curso_id', 'titulo', 'area', 'modalidade', 'tipo_estagio', 'localizacao',
         'bolsa', 'carga_horaria_semanal', 'horario', 'quantidade', 'descricao', 'requisitos', 'beneficios', 'curriculo_obrigatorio',
+        'supervisor_empresa_id', 'data_inicio_prevista', 'data_termino_prevista', 'carga_horaria_diaria', 'meta_horas_tce', 'modalidade_estagio',
+        'atividades_principais', 'numero_apolice', 'nome_seguradora',
     ];
 
     protected $attributes = ['status' => 'rascunho', 'curriculo_obrigatorio' => false];
@@ -33,6 +35,8 @@ class Vaga extends Model
         'beneficios' => 'array',
         'curriculo_obrigatorio' => 'boolean',
         'data_publicacao' => 'immutable_datetime',
+        'data_inicio_prevista' => 'date:Y-m-d',
+        'data_termino_prevista' => 'date:Y-m-d',
     ];
 
     public function empresa(): BelongsTo
@@ -43,6 +47,11 @@ class Vaga extends Model
     public function curso(): BelongsTo
     {
         return $this->belongsTo(Curso::class);
+    }
+
+    public function supervisor(): BelongsTo
+    {
+        return $this->belongsTo(SupervisorEmpresa::class, 'supervisor_empresa_id');
     }
 
     public function candidaturas(): HasMany
