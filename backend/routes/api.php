@@ -20,6 +20,7 @@ use App\Http\Controllers\CadastroController;
 use App\Http\Controllers\ComplementoEstagioController;
 use App\Http\Controllers\ContratoEstagioController;
 use App\Http\Controllers\DocumentoController;
+use App\Http\Controllers\EncerramentoEstagioController;
 use App\Http\Controllers\EstagioController;
 use App\Http\Controllers\FrequenciaController;
 use App\Http\Controllers\OrientadorEstagioController;
@@ -52,6 +53,7 @@ Route::prefix('auth')->name('auth.')->group(function (): void {
 });
 
 Route::post('/empresas/cadastro', [EmpresaCadastroController::class, 'store'])->middleware('throttle:empresa-cadastro');
+Route::post('/empresas/cadastro/previa', [EmpresaCadastroController::class, 'previaConvenio'])->middleware('throttle:10,1');
 
 Route::middleware('throttle:api')->group(function (): void {
     Route::get('/vagas', [VagaAlunoController::class, 'index']);
@@ -136,6 +138,8 @@ Route::middleware(['auth:sanctum', 'ativo', 'throttle:api'])->group(function () 
 
     Route::apiResource('estagios', ContratoEstagioController::class)->only(['index', 'store', 'show', 'update']);
     Route::patch('/estagios/{estagio}/status', [EstagioController::class, 'status']);
+    Route::post('/estagios/{estagio}/cancelar-desvio-funcao', [EncerramentoEstagioController::class, 'cancelarDesvioFuncao'])->whereNumber('estagio');
+    Route::post('/estagios/{estagio}/encerrar', [EncerramentoEstagioController::class, 'encerrar'])->whereNumber('estagio');
     Route::get('/diretor/documentos-estagio', [DocumentoController::class, 'recebidos']);
     Route::get('/estagios/{estagio}/catalogo-documentos', [DocumentoController::class, 'catalogo']);
     Route::match(['get', 'patch'], '/estagios/{estagio}/modelos-documentos/{tipo}', [DocumentoController::class, 'modelo']);
@@ -144,6 +148,7 @@ Route::middleware(['auth:sanctum', 'ativo', 'throttle:api'])->group(function () 
     Route::get('/estagios/{estagio}/documentos', [DocumentoController::class, 'index']);
     Route::post('/estagios/{estagio}/documentos', [DocumentoController::class, 'store']);
     Route::post('/estagios/{estagio}/documentos/{documento}/arquivo-direcao', [DocumentoController::class, 'atualizarArquivoDirecao']);
+    Route::post('/estagios/{estagio}/documentos/{documento}/arquivo-orientador', [DocumentoController::class, 'atualizarArquivoOrientador']);
     Route::patch('/estagios/{estagio}/documentos/{documento}/analise', [DocumentoController::class, 'review']);
     Route::get('/estagios/{estagio}/documentos/{documento}/historico', [DocumentoController::class, 'history']);
     Route::get('/estagios/{estagio}/documentos/{documento}/download', [DocumentoController::class, 'download']);

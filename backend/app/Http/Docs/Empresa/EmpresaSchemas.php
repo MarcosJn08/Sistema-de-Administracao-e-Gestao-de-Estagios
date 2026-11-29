@@ -27,6 +27,7 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'contrato_social', description: 'Apenas para pessoa jurídica.', type: 'string', format: 'binary'),
         new OA\Property(property: 'certidao_receita', description: 'Apenas para pessoa jurídica.', type: 'string', format: 'binary'),
         new OA\Property(property: 'registro_profissional', description: 'Apenas para pessoa física.', type: 'string', format: 'binary'),
+        new OA\Property(property: 'solicitacao_assinada', description: 'Solicitação de convênio assinada, em PDF de até 5 MB.', type: 'string', format: 'binary'),
         new OA\Property(property: 'comprovante_endereco', type: 'string', format: 'binary'),
     ],
     type: 'object',

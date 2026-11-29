@@ -45,6 +45,7 @@ class CadastroEmpresaRequest extends DadosEmpresaRequest
             'certidao_receita' => $pessoaFisica ? ['prohibited'] : [$necessidade, ...$arquivo],
             'registro_profissional' => $pessoaFisica ? [$necessidade, ...$arquivo] : ['prohibited'],
             'comprovante_endereco' => [$necessidade, ...$arquivo],
+            'solicitacao_assinada' => ['sometimes', 'required', 'file', 'max:5120', 'mimetypes:application/pdf', 'extensions:pdf'],
         ];
     }
 
@@ -67,6 +68,7 @@ class CadastroEmpresaRequest extends DadosEmpresaRequest
             'certidao_receita' => 'a certidão da Receita',
             'registro_profissional' => 'o documento profissional',
             'comprovante_endereco' => 'o comprovante de endereço',
+            'solicitacao_assinada' => 'a solicitação assinada',
         ];
     }
 }

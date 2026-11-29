@@ -25,6 +25,41 @@ class EmpresaCadastroTest extends TestCase
         Storage::fake('local');
     }
 
+    public function test_gera_previa_sem_cadastrar_e_envia_a_solicitacao_assinada_para_analise(): void
+    {
+        $dados = $this->dados();
+        $camposPdf = array_diff_key($dados, array_flip(['password', 'declaracao', 'contrato_social', 'certidao_receita', 'comprovante_endereco']));
+        $camposPdf += [
+            'inicio_pretendido' => '2026-12-01',
+            'fim_pretendido' => '2027-12-01',
+            'supervisor_nome' => 'Supervisor de Teste',
+            'supervisor_cargo' => 'Supervisor',
+            'supervisor_email' => 'supervisor@nova.example',
+        ];
+        $this->postJson('/api/empresas/cadastro/previa', [...$camposPdf, 'password' => $dados['password']])
+            ->assertUnprocessable()->assertJsonValidationErrors('password');
+        $pdf = $this->postJson('/api/empresas/cadastro/previa', $camposPdf)
+            ->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF-', $pdf->getContent());
+        $this->assertStringContainsString('no-store', $pdf->headers->get('Cache-Control'));
+        $this->assertDatabaseEmpty('empresas_concedentes');
+        $this->assertDatabaseEmpty('documentos_empresa');
+
+        $this->withHeader('Accept', 'application/json')->post('/api/empresas/cadastro', [
+            ...$dados, 'solicitacao_assinada' => UploadedFile::fake()->image('solicitacao.png'),
+        ])->assertUnprocessable()->assertJsonValidationErrors('solicitacao_assinada');
+        $resposta = $this->post('/api/empresas/cadastro', [
+            ...$dados, 'solicitacao_assinada' => UploadedFile::fake()->createWithContent('solicitacao.pdf', $pdf->getContent()),
+        ])->assertCreated()->assertJsonPath('data.convenio.status', StatusConvenio::PENDENTE_ANALISE->value);
+
+        $convenio = $resposta->json('data.convenio.id');
+        $documento = DocumentoEmpresa::where('tipo', 'solicitacao_assinada')->sole();
+        $this->assertSame($pdf->getContent(), Storage::disk('local')->get($documento->path));
+        $diretor = User::factory()->diretor()->create();
+        $this->actingAs($diretor, 'sanctum')->get("/api/convenios/$convenio/documentos/{$documento->id}/download")
+            ->assertOk()->assertDownload($documento->nomeDownload());
+    }
+
     public function test_cadastro_publico_de_pessoa_juridica_cria_conta_convenio_e_arquivos_privados(): void
     {
         $resposta = $this->withHeader('Accept', 'application/json')->post('/api/empresas/cadastro', $this->dados())

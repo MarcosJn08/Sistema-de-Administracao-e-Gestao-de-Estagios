@@ -19,23 +19,29 @@ class DiscenteOrientadoResource extends JsonResource
     public function toArray(Request $request): array
     {
         $aluno = $this->resource->first()->aluno;
+        $turma = $aluno->turma;
+        $curso = $turma?->curso;
 
         return [
             'id' => $aluno->id,
             'nome' => $aluno->usuario->nome ?? $aluno->usuario->name,
             'email' => $aluno->usuario->email,
             'matricula' => $aluno->matricula,
-            'curso' => $aluno->turma->curso->nome,
-            'semestre' => $aluno->turma->semestre,
-            'carga_horaria_exigida' => $aluno->cargaHorariaExigida(),
+            'curso' => $curso?->nome,
+            'semestre' => $turma?->semestre,
+            'carga_horaria_exigida' => $curso ? $aluno->cargaHorariaExigida() : null,
+            'horas_curriculares' => $aluno->carga_horaria_cumprida,
             'estagios' => $this->resource->map(fn (Estagio $estagio) => [
                 'id' => $estagio->id,
                 'status' => $estagio->status->value,
+                'motivo_encerramento' => $estagio->motivo_encerramento,
                 'empresa' => $estagio->empresa->razao_social,
                 'supervisor' => $estagio->supervisor->nome,
                 'data_inicio' => $estagio->data_inicio->toDateString(),
                 'data_termino' => $estagio->data_termino->toDateString(),
-                'horas_cumpridas' => (float) $estagio->horas_cumpridas,
+                'horas_cumpridas' => (float) $estagio->horas_cumpridas
+                    + (float) $estagio->horas_campo
+                    + (float) $estagio->horas_mensais,
                 'documentos' => $estagio->documentos->map(fn (Documento $documento) => [
                     'id' => $documento->id,
                     'tipo' => $documento->tipo->value,
@@ -43,8 +49,11 @@ class DiscenteOrientadoResource extends JsonResource
                     'data_envio' => $documento->created_at?->toDateString(),
                     'observacoes' => $documento->observacoes,
                     'tem_arquivo' => (bool) $documento->arquivo_path,
+                    'tem_arquivo_orientador' => (bool) $documento->arquivo_orientador_path,
                     'pode_avaliar' => (! $estagio->estaFinalizado() || str_starts_with($documento->tipo->value, 'AVALIACAO_'))
-                        && $documento->status === StatusDocumento::EM_ANALISE && (bool) $documento->arquivo_path,
+                        && $documento->status === (in_array($documento->tipo->value, ['TCE', 'PLANO_ATIVIDADES'], true)
+                            ? StatusDocumento::AGUARDANDO_ORIENTADOR : StatusDocumento::EM_ANALISE)
+                        && (bool) $documento->arquivo_path,
                 ])->all(),
             ])->values()->all(),
         ];

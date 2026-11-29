@@ -4,12 +4,30 @@ namespace App\Http\Docs\Empresa;
 
 use App\Http\Requests\AtualizarEmpresaRequest;
 use App\Http\Requests\CadastroEmpresaRequest;
+use App\Http\Requests\PreviaConvenioEmpresaRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use OpenApi\Attributes as OA;
+use Symfony\Component\HttpFoundation\Response;
 
 trait EmpresaCadastroDocs
 {
+    #[OA\Post(
+        path: '/api/empresas/cadastro/previa',
+        operationId: 'empresaPreviaConvenio',
+        summary: 'Gerar a minuta da solicitação de convênio em PDF',
+        description: 'Usa os dados cadastrais, o período pretendido e o supervisor. Não envie senha nem arquivos; a rota não cria cadastro.',
+        security: [],
+        tags: ['Empresas'],
+        requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(type: 'object')),
+        responses: [
+            new OA\Response(response: 200, description: 'Minuta da solicitação.', content: new OA\MediaType(mediaType: 'application/pdf', schema: new OA\Schema(type: 'string', format: 'binary'))),
+            new OA\Response(ref: '#/components/responses/ValidationError', response: 422),
+            new OA\Response(ref: '#/components/responses/TooManyRequests', response: 429),
+        ],
+    )]
+    abstract public function previaConvenio(PreviaConvenioEmpresaRequest $request): Response;
+
     #[OA\Post(
         path: '/api/empresas/cadastro',
         operationId: 'empresaCadastrar',

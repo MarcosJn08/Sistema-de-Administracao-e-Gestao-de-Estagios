@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\StatusEstagio;
 use App\Enums\UserRole;
+use App\Events\EstagioCanceladoDesvioFuncaoEvent;
 use App\Models\Aluno;
 use App\Models\Curso;
 use App\Models\EmpresaConcedente;
@@ -16,6 +17,7 @@ use App\Models\Usuario;
 use App\Services\EstagioService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -71,7 +73,15 @@ class ApiWorkflowTest extends TestCase
         $this->putJson($base.'/complementos/plano', ['objetivos' => 'Aprender', 'atividades_previstas' => 'Programar', 'cronograma' => 'Semanal'])->assertOk();
         foreach (['TCE', 'PLANO_ATIVIDADES', 'FICHA_MATRICULA'] as $tipo) {
             $documento = $this->actingAs($this->alunoUser, 'sanctum')->postJson($base.'/documentos', ['tipo' => $tipo, 'arquivo' => UploadedFile::fake()->create('arquivo.pdf', 10, 'application/pdf')])->assertCreated()->assertJsonMissingPath('data.arquivo_path')->json('data.id');
+            if (in_array($tipo, ['TCE', 'PLANO_ATIVIDADES'], true)) {
+                $this->actingAs($this->professorUser, 'sanctum')->postJson($base.'/documentos/'.$documento.'/arquivo-orientador', [
+                    'arquivo' => UploadedFile::fake()->create('revisado.pdf', 10, 'application/pdf'),
+                ])->assertOk();
+            }
             $this->actingAs($this->professorUser, 'sanctum')->patchJson($base.'/documentos/'.$documento.'/analise', ['status' => 'DEFERIDO'])->assertOk();
+            if (in_array($tipo, ['TCE', 'PLANO_ATIVIDADES'], true)) {
+                $this->actingAs($this->diretor, 'sanctum')->patchJson($base.'/documentos/'.$documento.'/analise', ['status' => 'DEFERIDO'])->assertOk();
+            }
         }
     }
 
@@ -98,7 +108,18 @@ class ApiWorkflowTest extends TestCase
             'tipo' => 'PLANO_ATIVIDADES', 'arquivo' => UploadedFile::fake()->create('plano.pdf', 10, 'application/pdf'),
         ])->assertCreated()->assertJsonPath('data.status', 'PENDENTE')->json('data.id');
         $this->getJson($base.'/catalogo-documentos')->assertJsonPath('data.0.documento.id', $id);
-        $this->postJson($base.'/documentos/'.$id.'/encaminhar')->assertOk()->assertJsonPath('data.status', 'EM_ANALISE');
+        $this->postJson($base.'/documentos/'.$id.'/encaminhar')->assertOk()->assertJsonPath('data.status', 'AGUARDANDO_ORIENTADOR');
+        $this->actingAs($this->diretor, 'sanctum')->patchJson($base.'/documentos/'.$id.'/analise', ['status' => 'DEFERIDO'])->assertUnprocessable();
+        $uploadOrientador = $base.'/documentos/'.$id.'/arquivo-orientador';
+        $this->postJson($uploadOrientador, ['arquivo' => UploadedFile::fake()->create('revisado.pdf', 10, 'application/pdf')])->assertForbidden();
+        $this->actingAs($this->professorUser, 'sanctum')->patchJson($base.'/documentos/'.$id.'/analise', ['status' => 'DEFERIDO'])
+            ->assertUnprocessable()->assertJsonValidationErrors('arquivo');
+        $this->actingAs($this->professorUser, 'sanctum')->postJson($uploadOrientador, [
+            'arquivo' => UploadedFile::fake()->create('revisado.pdf', 10, 'application/pdf'),
+        ])->assertOk();
+        $this->assertNotNull(\App\Models\Documento::findOrFail($id)->arquivo_orientador_path);
+        $this->actingAs($this->professorUser, 'sanctum')->patchJson($base.'/documentos/'.$id.'/analise', ['status' => 'DEFERIDO'])->assertOk()->assertJsonPath('data.status', 'EM_ANALISE');
+        $this->postJson($uploadOrientador, ['arquivo' => UploadedFile::fake()->create('tarde.pdf', 10, 'application/pdf')])->assertUnprocessable();
         $uploadDirecao = $base.'/documentos/'.$id.'/arquivo-direcao';
         $this->postJson($uploadDirecao, ['arquivo' => UploadedFile::fake()->create('revisado.pdf', 10, 'application/pdf')])->assertForbidden();
         $this->actingAs($this->professorUser, 'sanctum')->postJson($uploadDirecao, ['arquivo' => UploadedFile::fake()->create('revisado.pdf', 10, 'application/pdf')])->assertForbidden();
@@ -143,7 +164,7 @@ class ApiWorkflowTest extends TestCase
         $this->patchJson($base.'/status', ['status' => 'EM_ANDAMENTO'])->assertUnprocessable();
         $this->assertDatabaseHas('historico_estagios', ['estagio_id' => $stage->id, 'status_novo' => 'CONCLUIDO', 'usuario_id' => $this->diretor->id]);
         $this->assertDatabaseHas('diarios_frequencia', ['id' => $frequency, 'assinado_por' => $this->supervisorUser->id]);
-        $this->assertDatabaseCount('historico_documentos', 6);
+        $this->assertDatabaseCount('historico_documentos', 8);
     }
 
     public function test_login_logout_and_revoked_token(): void
@@ -220,9 +241,11 @@ class ApiWorkflowTest extends TestCase
         $stage = $this->stage();
         $base = '/api/estagios/'.$stage->id;
         $id = $this->actingAs($this->alunoUser, 'sanctum')->postJson($base.'/documentos', ['tipo' => 'TCE', 'arquivo' => UploadedFile::fake()->create('tce.pdf', 5, 'application/pdf')])->assertCreated()->json('data.id');
+        $this->assertDatabaseHas('documentos', ['id' => $id, 'status' => 'AGUARDANDO_ORIENTADOR']);
         $this->patchJson($base.'/documentos/'.$id.'/analise', ['status' => 'DEFERIDO'])->assertForbidden();
         $this->actingAs($this->professorUser, 'sanctum')->patchJson($base.'/documentos/'.$id.'/analise', ['status' => 'NECESSITA_AJUSTES'])->assertUnprocessable();
         $this->patchJson($base.'/documentos/'.$id.'/analise', ['status' => 'NECESSITA_AJUSTES', 'observacoes' => 'Corrigir datas'])->assertOk();
+        $this->actingAs($this->diretor, 'sanctum')->patchJson($base.'/documentos/'.$id.'/analise', ['status' => 'DEFERIDO'])->assertUnprocessable();
         $this->actingAs($this->alunoUser, 'sanctum')->postJson($base.'/documentos', ['tipo' => 'TCE', 'arquivo' => UploadedFile::fake()->create('tce.pdf', 5, 'application/pdf')])->assertCreated();
         $this->getJson($base.'/documentos/'.$id.'/download')->assertOk();
         $outsider = Usuario::factory()->create();
@@ -473,18 +496,33 @@ class ApiWorkflowTest extends TestCase
             ->assertExactJson(['success' => true, 'message' => 'Operação realizada com sucesso.', 'data' => [], 'errors' => []]);
     }
 
-    public function test_cancellation_for_misconduct_removes_credit_without_erasing_signed_frequency(): void
+    public function test_cancellation_for_misconduct_preserves_stage_hours_and_blocks_frequency_changes(): void
     {
+        Event::fake([EstagioCanceladoDesvioFuncaoEvent::class]);
         $stage = $this->stage();
         $this->prepare($stage);
         $base = '/api/estagios/'.$stage->id;
         $this->actingAs($this->diretor, 'sanctum')->patchJson($base.'/status', ['status' => 'EM_ANDAMENTO'])->assertOk();
         $id = $this->actingAs($this->alunoUser, 'sanctum')->postJson($base.'/frequencias', ['data' => now()->toDateString(), 'hora_entrada' => '08:00', 'hora_saida' => '10:30'])->assertCreated()->json('data.id');
+        $ontem = ['data' => today()->subDay()->toDateString(), 'hora_entrada' => '08:00', 'hora_saida' => '09:00'];
+        $pendente = $this->postJson($base.'/frequencias', $ontem)->assertCreated()->json('data.id');
         $this->actingAs($this->supervisorUser, 'sanctum')->postJson($base.'/frequencias/'.$id.'/assinatura')->assertOk();
         $this->postJson($base.'/frequencias/'.$id.'/assinatura')->assertUnprocessable();
         $this->assertEquals(2.5, $stage->aluno->carga_horaria_cumprida);
         $this->actingAs($this->diretor, 'sanctum')->patchJson($base.'/status', ['status' => 'CANCELADO_DESVIO_FUNCAO', 'motivo' => 'Atividade incompatível'])->assertOk();
-        $this->assertEquals(0, $stage->aluno->carga_horaria_cumprida);
+        $this->assertSame(2.5, $stage->horasCumpridas());
+        $this->assertSame(0.0, $stage->aluno->carga_horaria_cumprida);
         $this->assertDatabaseHas('diarios_frequencia', ['id' => $id, 'assinado_supervisor' => true]);
+        $this->actingAs($this->alunoUser, 'sanctum')->getJson($base.'/frequencias')
+            ->assertOk()->assertJsonPath('data.horas_cumpridas', 2.5);
+        $this->getJson('/api/auth/me')->assertOk()->assertJsonPath('data.progresso.horas_cumpridas', 0);
+        $this->postJson($base.'/frequencias', array_replace($ontem, ['data' => today()->subDays(2)->toDateString()]))
+            ->assertUnprocessable()->assertJsonValidationErrors('frequencia');
+        $this->putJson($base.'/frequencias/'.$pendente, $ontem)
+            ->assertUnprocessable()->assertJsonValidationErrors('frequencia');
+        $this->actingAs($this->supervisorUser, 'sanctum')->postJson($base.'/frequencias/'.$pendente.'/assinatura')
+            ->assertUnprocessable()->assertJsonValidationErrors('frequencia');
+        $this->assertDatabaseHas('diarios_frequencia', ['id' => $pendente, 'assinado_supervisor' => false]);
+        Event::assertDispatchedTimes(EstagioCanceladoDesvioFuncaoEvent::class, 1);
     }
 }

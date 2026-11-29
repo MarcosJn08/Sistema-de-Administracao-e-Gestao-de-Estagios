@@ -17,6 +17,7 @@ use App\Models\Turma;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -25,9 +26,13 @@ class FrequenciaMensalControllerTest extends TestCase
     use RefreshDatabase;
 
     private User $alunoUser;
+
     private Aluno $aluno;
+
     private User $professorUser;
+
     private ProfessorOrientador $professor;
+
     private Estagio $estagio;
 
     protected function setUp(): void
@@ -211,5 +216,46 @@ class FrequenciaMensalControllerTest extends TestCase
             ->assertJsonPath('success', true)
             ->assertJsonPath('data.estagio_id', $this->estagio->id)
             ->assertJsonCount(1, 'data.frequencias');
+    }
+
+    public function test_cancelamento_congela_folhas_mensais_e_separa_horas_historicas_de_credito_curricular(): void
+    {
+        Notification::fake();
+        $outro = $this->estagio->replicate();
+        $outro->save();
+        $mes = now()->subMonthNoOverflow();
+        $dados = [
+            'mes_competencia' => $mes->month, 'ano_competencia' => $mes->year,
+            'arquivo_path' => 'folha.pdf',
+        ];
+        $this->estagio->frequenciasMensais()->create($dados + ['total_horas_mes' => 60, 'status' => 'APROVADO']);
+        $outro->frequenciasMensais()->create($dados + ['total_horas_mes' => 15, 'status' => 'APROVADO']);
+        $pendente = $this->estagio->frequenciasMensais()->create([
+            'mes_competencia' => now()->month, 'ano_competencia' => now()->year,
+            'arquivo_path' => 'pendente.pdf', 'total_horas_mes' => 20, 'status' => 'PENDENTE',
+        ]);
+
+        $base = "/api/estagios/{$this->estagio->id}";
+        $this->actingAs($this->professorUser, 'sanctum')
+            ->getJson('/api/orientador/meus-discentes')->assertOk()->assertJsonPath('data.0.horas_curriculares', 75);
+        $this->postJson("$base/cancelar-desvio-funcao", ['justificativa_pedagogica' => 'As atividades não atendem ao plano pedagógico do curso.'])
+            ->assertOk()->assertJsonPath('data.horas_curriculares', 15);
+        $this->postJson("/api/frequencias-mensais/{$pendente->id}/aprovar")
+            ->assertUnprocessable()->assertJsonValidationErrors('estagio');
+        $this->getJson('/api/orientador/meus-discentes')->assertOk()
+            ->assertJsonPath('data.0.horas_curriculares', 15)
+            ->assertJsonPath('data.0.estagios.1.status', 'CANCELADO_DESVIO_FUNCAO')
+            ->assertJsonPath('data.0.estagios.1.horas_cumpridas', 60);
+
+        $this->actingAs($this->alunoUser, 'sanctum')->postJson("$base/frequencias-mensais", [
+            'mes_competencia' => now()->month, 'ano_competencia' => now()->year, 'total_horas_mes' => 30,
+            'arquivo' => UploadedFile::fake()->create('nova.pdf', 50, 'application/pdf'),
+        ])->assertUnprocessable()->assertJsonValidationErrors('estagio');
+        $this->getJson("$base/frequencias-mensais")->assertOk()
+            ->assertJsonPath('data.horas_cumpridas_total', 60)
+            ->assertJsonPath('data.frequencias.0.status', 'PENDENTE')
+            ->assertJsonPath('data.frequencias.0.total_horas_mes', 20);
+        $this->assertDatabaseCount('frequencias_mensais', 3);
+        $this->assertSame([], Storage::disk('local')->allFiles());
     }
 }

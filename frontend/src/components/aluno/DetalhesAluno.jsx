@@ -6,7 +6,7 @@ import Button from '../Button/Button.jsx';
 import FormAcaoDiretor from './FormAcaoDiretor.jsx';
 import useDocumentosDiretor from '../../hooks/useDocumentosDiretor.js';
 import DocumentoAluno from './DocumentoAluno.jsx';
-import { baixarPreviaCertidao, podeHomologarHoras } from '../../utils/gestaoAluno.js';
+import { baixarPreviaCertidao, finalizarEstagio, podeHomologarHoras, situacoesEstagio } from '../../utils/gestaoAluno.js';
 import './DetalhesAluno.css';
 
 function Campo({ titulo, children, destaque = false }) {
@@ -18,15 +18,42 @@ function Campo({ titulo, children, destaque = false }) {
   );
 }
 
-function DetalhesAluno({ aberto, aluno, aoFechar, perfil = 'professor', aoAtualizar, aoVincularProfessor }) {
+const STATUS_ENCERRAVEIS = ['RASCUNHO', 'EM_ANALISE', 'EM_ANDAMENTO'];
+const STATUS_REPROVAVEIS = ['EM_ANALISE', 'EM_ANDAMENTO'];
+
+function DetalhesAluno({
+  aberto, aluno, aoFechar, perfil = 'professor', aoAtualizar, aoVincularProfessor, aoFinalizarEstagio,
+  contratos = [], contratoSelecionadoId, aoSelecionarContrato, carregandoContratos = false,
+}) {
   const [acao, setAcao] = useState(null);
   const [mensagem, setMensagem] = useState('');
+  const [salvando, setSalvando] = useState(false);
+  const [estagioFinalizado, setEstagioFinalizado] = useState(null);
   const consultarDocumentos = perfil === 'diretor' && aberto && Boolean(aluno?.alunoId);
   const consulta = useDocumentosDiretor({ ativo: consultarDocumentos, alunoId: aluno?.alunoId });
   if (!aluno) return null;
 
+  const estagioAtual = aluno.estagio ?? aluno.estagioVinculado;
+  const estagio = estagioFinalizado && (!estagioAtual || estagioFinalizado.id === estagioAtual.id)
+    ? estagioFinalizado : estagioAtual;
+  const situacao = situacoesEstagio[estagio?.status] ?? aluno.situacao;
   const diretor = perfil === 'diretor' && typeof aoAtualizar === 'function';
-  const estagioEditavel = aluno.estagio && !['Encerrado', 'Concluído'].includes(aluno.situacao);
+  const mostrarSelecao = diretor && contratos.length > 1 && typeof aoSelecionarContrato === 'function';
+  const faltaEscolher = mostrarSelecao && contratoSelecionadoId == null
+    && contratos.filter(({ status }) => STATUS_ENCERRAVEIS.includes(status)).length > 1;
+  const bloqueiaFinalizacao = salvando || (diretor && (faltaEscolher || carregandoContratos));
+  const podeReprovar = ['diretor', 'professor'].includes(perfil) && Boolean(estagio?.id)
+    && STATUS_REPROVAVEIS.includes(estagio.status);
+  const podeEncerrar = Boolean(estagio?.id) && STATUS_ENCERRAVEIS.includes(estagio.status);
+  const canceladoPorDesvio = estagio?.status === 'CANCELADO_DESVIO_FUNCAO';
+  const estagioEditavel = aluno.estagio && !['Encerrado', 'Concluído', situacoesEstagio.CANCELADO_DESVIO_FUNCAO].includes(situacao);
+  const podeHomologar = !canceladoPorDesvio && podeHomologarHoras(aluno);
+
+  const abrirAcao = (tipo) => {
+    setAcao(tipo);
+    setMensagem('');
+  };
+
   const salvar = (alteracao) => {
     if (!diretor) return aoAtualizar(alteracao);
     aoAtualizar(alteracao);
@@ -35,17 +62,41 @@ function DetalhesAluno({ aberto, aluno, aoFechar, perfil = 'professor', aoAtuali
     setMensagem('Alteração registrada nesta sessão.');
   };
 
+  const salvarAcao = async (alteracao) => {
+    if (!['cancelar-desvio-funcao', 'encerrar'].includes(alteracao.tipo)) return salvar(alteracao);
+    if (bloqueiaFinalizacao || (alteracao.tipo === 'encerrar' ? !podeEncerrar : !podeReprovar)) return;
+
+    setSalvando(true);
+    try {
+      const resultado = await finalizarEstagio(estagio.id, alteracao);
+      setEstagioFinalizado({
+        ...estagio,
+        status: resultado.status,
+        motivoEncerramento: resultado.motivo_encerramento,
+        horasCurriculares: resultado.horas_curriculares,
+      });
+      setAcao(null);
+      setMensagem(resultado.status === 'CANCELADO_DESVIO_FUNCAO'
+        ? 'Estágio cancelado por desvio de função.'
+        : 'Estágio encerrado.');
+      aoFinalizarEstagio?.(resultado);
+    } finally {
+      setSalvando(false);
+    }
+  };
+
   const { progresso = {} } = aluno;
   const documentos = consultarDocumentos ? consulta.documentos : aluno.documentos || [];
-  const estagio = aluno.estagio ?? aluno.estagioVinculado;
-  const { horasConcluidas = 0, metaHoras = 0, horasEstagio = 0, horasProjeto = 0 } = progresso;
+  const { metaHoras = 0, horasEstagio = 0, horasProjeto = 0 } = progresso;
+  const horasConcluidas = estagioFinalizado && estagioFinalizado.id === estagio?.id && estagioAtual?.status !== estagioFinalizado.status
+    ? (estagioFinalizado.horasCurriculares ?? 0) : (progresso.horasConcluidas ?? 0);
   const percentual = metaHoras > 0 ? Math.min(100, Math.max(0, Math.floor(horasConcluidas / metaHoras * 100))) : 0;
   const saldoRestante = Math.max(0, metaHoras - horasConcluidas);
 
   return (
-    <Modal show={aberto} onHide={aoFechar} size="xl" centered scrollable fullscreen="sm-down"
+    <Modal show={aberto} onHide={salvando ? undefined : aoFechar} size="xl" centered scrollable fullscreen="sm-down"
       className="detalhes-aluno" aria-labelledby="detalhes-aluno-titulo">
-      <Modal.Header closeButton closeLabel="Fechar detalhes do aluno">
+      <Modal.Header closeButton={!salvando} closeLabel="Fechar detalhes do aluno">
         <Modal.Title as="h1" id="detalhes-aluno-titulo">
           <GraduationCap size={22} aria-hidden="true" /> Detalhes do Aluno
         </Modal.Title>
@@ -54,24 +105,44 @@ function DetalhesAluno({ aberto, aluno, aoFechar, perfil = 'professor', aoAtuali
         <div className="perfil-aluno-cabecalho">
           <div className="perfil-aluno-cabecalho-titulo">
             <h2>Perfil do Aluno</h2>
-            <StatusBadge status={aluno.situacao} />
+            <StatusBadge status={situacao} />
           </div>
-          {diretor && <div className="perfil-aluno-acoes perfil-aluno-acoes-globais">
-            <button type="button" className="perfil-aluno-botao" onClick={() => { setAcao('cadastro'); setMensagem(''); }}>Editar Cadastro</button>
-            {aoVincularProfessor && (
-              <button type="button" className="perfil-aluno-botao" onClick={aoVincularProfessor}>
+          {(diretor || podeReprovar) && <div className="perfil-aluno-acoes perfil-aluno-acoes-globais">
+            {diretor && <button type="button" className="perfil-aluno-botao" disabled={salvando}
+              onClick={() => abrirAcao('cadastro')}>Editar Cadastro</button>}
+            {diretor && aoVincularProfessor && (
+              <button type="button" className="perfil-aluno-botao" onClick={aoVincularProfessor} disabled={salvando}>
                 {estagio?.professorOrientador && estagio.professorOrientador !== 'Sem orientador'
                   ? 'Gerenciar orientador'
                   : 'Vincular orientador'}
               </button>
             )}
-            <button type="button" className="perfil-aluno-botao perfil-aluno-botao-perigo" disabled={!estagioEditavel}
-              onClick={() => { setAcao('encerrar'); setMensagem(''); }}>Encerrar Estágio</button>
+            {podeReprovar && <button type="button" className="perfil-aluno-botao perfil-aluno-botao-perigo" disabled={bloqueiaFinalizacao}
+              onClick={() => abrirAcao('cancelar-desvio-funcao')}>Reprovar por desvio de função</button>}
+            {diretor && <button type="button" className="perfil-aluno-botao perfil-aluno-botao-perigo" disabled={bloqueiaFinalizacao || !podeEncerrar}
+              onClick={() => abrirAcao('encerrar')}>Encerrar Estágio</button>}
           </div>}
         </div>
+        {mostrarSelecao && <div className="mb-3">
+          <label className="form-label" htmlFor="contrato-detalhes-aluno">Estágio</label>
+          <select id="contrato-detalhes-aluno" className="form-select" value={contratoSelecionadoId ?? ''} disabled={salvando}
+            aria-describedby={faltaEscolher ? 'contrato-detalhes-ajuda' : undefined}
+            onChange={(e) => {
+              setAcao(null);
+              setMensagem('');
+              setEstagioFinalizado(null);
+              aoSelecionarContrato(e.target.value ? Number(e.target.value) : null);
+            }}>
+            <option value="">Selecione o estágio</option>
+            {contratos.map((contrato) => <option key={contrato.id} value={contrato.id}>
+              #{contrato.id} · {contrato.empresa} · {situacoesEstagio[contrato.status] ?? contrato.status}
+            </option>)}
+          </select>
+          {faltaEscolher && <p id="contrato-detalhes-ajuda" className="form-text">Selecione o contrato antes de reprovar ou encerrar.</p>}
+        </div>}
         {mensagem && <p className="perfil-aluno-sucesso" role="status">{mensagem}</p>}
-        {diretor && acao && <FormAcaoDiretor key={acao} acao={acao} aluno={aluno}
-          aoSalvar={salvar} aoCancelar={() => setAcao(null)} />}
+        {acao && <FormAcaoDiretor key={acao} acao={acao} aluno={aluno} estagio={estagio} salvando={salvando}
+          aoSalvar={salvarAcao} aoCancelar={() => setAcao(null)} />}
 
         <div className="perfil-aluno-layout">
           <div className="perfil-aluno-resumo">
@@ -106,7 +177,11 @@ function DetalhesAluno({ aberto, aluno, aoFechar, perfil = 'professor', aoAtuali
                   </Campo>
                   <Campo titulo="Carga horária semanal:">{estagio.cargaHorariaSemanal}</Campo>
                   <Campo titulo="Seguro contra acidentes:">{estagio.seguro}</Campo>
-                  {estagio.motivoEncerramento && <Campo titulo="Motivo do encerramento:">{estagio.motivoEncerramento}</Campo>}
+                  {estagio.motivoEncerramento && (
+                    <Campo titulo={estagio.status === 'CANCELADO_DESVIO_FUNCAO' ? 'Parecer pedagógico:' : 'Motivo do encerramento:'}>
+                      {estagio.motivoEncerramento}
+                    </Campo>
+                  )}
                 </dl>
               ) : (
                 <p className="perfil-aluno-vazio">O estudante ainda não possui vínculo de estágio, empresa concedente ou professor orientador.</p>
@@ -117,19 +192,20 @@ function DetalhesAluno({ aberto, aluno, aoFechar, perfil = 'professor', aoAtuali
               <h3 id="perfil-aluno-carga-horaria" className="perfil-aluno-titulo">Painel de Carga Horária</h3>
               <ProgressBar now={percentual} aria-label="Carga horária concluída" />
               <div className="perfil-aluno-progresso-legenda">
-                <span>{horasConcluidas}h de {metaHoras}h obrigatórias</span>
+                <span>{horasConcluidas}h válidas para o curso de {metaHoras}h obrigatórias</span>
                 <strong>{percentual}% concluído</strong>
               </div>
               <dl className="perfil-aluno-campos">
-                <Campo titulo="Horas de estágio:">{horasEstagio}h</Campo>
+                <Campo titulo="Horas registradas neste estágio:">{horasEstagio}h</Campo>
                 <Campo titulo="Aproveitamento de projetos:">
                   <span>{horasProjeto}h{aluno.modalidade === 'Ensino Médio Integrado' ? ' / 40h' : ''}</span>
                   {diretor && <button type="button" className="perfil-aluno-acao-inline"
-                    disabled={aluno.modalidade !== 'Ensino Médio Integrado' || !estagioEditavel || Boolean(progresso.homologadoEm)}
+                    disabled={salvando || aluno.modalidade !== 'Ensino Médio Integrado' || !estagioEditavel || Boolean(progresso.homologadoEm)}
                     onClick={() => setAcao('horas')}>Validar Horas</button>}
                 </Campo>
                 <Campo titulo="Saldo restante:" destaque={saldoRestante > 0}>{saldoRestante}h</Campo>
               </dl>
+              {canceladoPorDesvio && <p className="perfil-aluno-ajuda">As horas deste estágio cancelado continuam no histórico, mas não contam para a carga horária do curso.</p>}
               {diretor && <div className="perfil-aluno-homologacao">
                 <p className="perfil-aluno-ajuda">Créditos de pesquisa/extensão: até 40h para o Ensino Médio Integrado.</p>
                 {progresso.homologadoEm ? <>
@@ -137,10 +213,10 @@ function DetalhesAluno({ aberto, aluno, aoFechar, perfil = 'professor', aoAtuali
                   <button type="button" className="perfil-aluno-botao" onClick={() => baixarPreviaCertidao(aluno)}>Baixar prévia da certidão</button>
                 </> : <>
                   <button type="button" className="perfil-aluno-botao perfil-aluno-botao-primario perfil-aluno-botao-homologar"
-                    disabled={!podeHomologarHoras(aluno)} onClick={() => setAcao('homologar')}>
+                    disabled={salvando || !podeHomologar} onClick={() => setAcao('homologar')}>
                     Homologar Carga Horária e Emitir Certidão
                   </button>
-                  {!podeHomologarHoras(aluno) && <p className="perfil-aluno-ajuda">Disponível ao cumprir a carga horária obrigatória, em estágio não encerrado.</p>}
+                  {!podeHomologar && <p className="perfil-aluno-ajuda">Disponível ao cumprir a carga horária obrigatória, em estágio não encerrado.</p>}
                 </>}
               </div>}
             </section>
@@ -167,7 +243,7 @@ function DetalhesAluno({ aberto, aluno, aoFechar, perfil = 'professor', aoAtuali
           </section>
         </div>
       </Modal.Body>
-      <Modal.Footer><Button tipo="botao-sage-verde" onClick={aoFechar}>Fechar</Button></Modal.Footer>
+      <Modal.Footer><Button tipo="botao-sage-verde" onClick={aoFechar} disabled={salvando}>Fechar</Button></Modal.Footer>
     </Modal>
   );
 }

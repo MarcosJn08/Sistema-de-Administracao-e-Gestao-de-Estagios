@@ -6,9 +6,13 @@ use App\Enums\StatusEstagio;
 use App\Models\Estagio;
 use App\Models\FrequenciaMensal;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
+use Throwable;
 
 class FrequenciaMensalService
 {
@@ -40,20 +44,32 @@ class FrequenciaMensalService
 
     public function enviarFolhaMensal(Estagio $estagio, array $dados, UploadedFile $arquivo): FrequenciaMensal
     {
-        if ($estagio->status !== StatusEstagio::EM_ANDAMENTO) {
-            throw ValidationException::withMessages([
-                'estagio' => ['Apenas estágios ativos (em andamento) podem receber envio de frequência.'],
-            ]);
-        }
+        $caminho = null;
+        try {
+            return DB::transaction(function () use ($estagio, $dados, $arquivo, &$caminho): FrequenciaMensal {
+                $registro = $this->bloquearEstagioAtivo($estagio->id);
 
+                return $this->salvarFolhaMensal($registro, $dados, $arquivo, $caminho);
+            });
+        } catch (Throwable $erro) {
+            if ($caminho) {
+                Storage::disk('local')->delete($caminho);
+            }
+
+            throw $erro;
+        }
+    }
+
+    private function salvarFolhaMensal(Estagio $estagio, array $dados, UploadedFile $arquivo, ?string &$caminho): FrequenciaMensal
+    {
         $mes = (int) $dados['mes_competencia'];
         $ano = (int) $dados['ano_competencia'];
 
         $inicioEstagio = $estagio->data_inicio;
         $terminoEstagio = $estagio->data_termino;
 
-        $primeiroDiaMes = \Carbon\Carbon::create($ano, $mes, 1)->startOfMonth();
-        $ultimoDiaMes = \Carbon\Carbon::create($ano, $mes, 1)->endOfMonth();
+        $primeiroDiaMes = Carbon::create($ano, $mes, 1)->startOfMonth();
+        $ultimoDiaMes = Carbon::create($ano, $mes, 1)->endOfMonth();
 
         if ($ultimoDiaMes->lt($inicioEstagio) || $primeiroDiaMes->gt($terminoEstagio)) {
             throw ValidationException::withMessages([
@@ -71,6 +87,7 @@ class FrequenciaMensalService
         $jaExiste = $estagio->frequenciasMensais()
             ->where('mes_competencia', $mes)
             ->where('ano_competencia', $ano)
+            ->lockForUpdate()
             ->first();
 
         if ($jaExiste && $jaExiste->status === 'APROVADO') {
@@ -80,6 +97,10 @@ class FrequenciaMensalService
         }
 
         $caminhoArquivo = $arquivo->store("estagios/{$estagio->id}/frequencias_mensais", 'local');
+        if ($caminhoArquivo === false) {
+            throw new RuntimeException('Não foi possível armazenar a folha de frequência.');
+        }
+        $caminho = $caminhoArquivo;
 
         if ($jaExiste) {
             $jaExiste->update([
@@ -89,6 +110,7 @@ class FrequenciaMensalService
                 'validado_por' => null,
                 'validado_em' => null,
             ]);
+
             return $jaExiste;
         }
 
@@ -104,27 +126,39 @@ class FrequenciaMensalService
 
     public function aprovarFolha(FrequenciaMensal $frequenciaMensal, User $user): FrequenciaMensal
     {
-        if ($frequenciaMensal->status === 'APROVADO') {
-            throw ValidationException::withMessages([
-                'frequencia' => ['Esta folha de frequência já foi aprovada anteriormente.'],
-            ]);
-        }
+        return DB::transaction(function () use ($frequenciaMensal, $user): FrequenciaMensal {
+            $estagio = $this->bloquearEstagioAtivo($frequenciaMensal->estagio_id);
+            $folha = $estagio->frequenciasMensais()->lockForUpdate()->findOrFail($frequenciaMensal->id);
+            if ($folha->status === 'APROVADO') {
+                throw ValidationException::withMessages([
+                    'frequencia' => ['Esta folha de frequência já foi aprovada anteriormente.'],
+                ]);
+            }
 
-        $orientadorId = null;
-        if ($user->professor) {
-            $orientadorId = $user->professor->id;
-        } elseif ($user->role === 'diretor') {
-            $orientadorId = $frequenciaMensal->estagio->professor_orientador_id ?? 1;
-        }
+            $orientadorId = $user->professor?->id;
+            if ($orientadorId === null && $user->role === 'diretor') {
+                $orientadorId = $estagio->professor_orientador_id ?? 1;
+            }
 
-        return DB::transaction(function () use ($frequenciaMensal, $orientadorId) {
-            $frequenciaMensal->update([
+            $folha->update([
                 'status' => 'APROVADO',
                 'validado_por' => $orientadorId,
                 'validado_em' => now(),
             ]);
 
-            return $frequenciaMensal->fresh(['validadoPor.usuario', 'estagio']);
+            return $folha->load(['validadoPor.usuario', 'estagio']);
         });
+    }
+
+    private function bloquearEstagioAtivo(int $estagioId): Estagio
+    {
+        $estagio = Estagio::query()->lockForUpdate()->findOrFail($estagioId);
+        if ($estagio->status !== StatusEstagio::EM_ANDAMENTO) {
+            throw ValidationException::withMessages([
+                'estagio' => ['Apenas estágios em andamento permitem enviar ou aprovar folhas de frequência.'],
+            ]);
+        }
+
+        return $estagio;
     }
 }

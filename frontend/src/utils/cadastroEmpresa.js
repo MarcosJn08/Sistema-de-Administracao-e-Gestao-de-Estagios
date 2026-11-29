@@ -1,11 +1,19 @@
+import { mascararCampoAluno, validarCamposAluno } from './camposAluno.js';
+
 const somenteDigitos = (valor) => String(valor ?? '').replace(/\D/g, '');
+const normalizarCnpj = (valor) => String(valor ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+let rascunho;
+export const obterCadastroEmpresa = () => rascunho;
+export function guardarCadastroEmpresa(dados) {
+  rascunho = dados;
+}
+export const mascararCpf = (valor) => mascararCampoAluno('cpf', valor);
 
 export function mascararCnpj(valor) {
-  return somenteDigitos(valor).slice(0, 14)
-    .replace(/^(\d{2})(\d)/, '$1.$2')
-    .replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3')
-    .replace(/\.(\d{3})(\d)/, '.$1/$2')
-    .replace(/(\d{4})(\d)/, '$1-$2');
+  const texto = normalizarCnpj(valor).slice(0, 14);
+  return [texto.slice(0, 2), texto.slice(2, 5), texto.slice(5, 8), texto.slice(8, 12), texto.slice(12)]
+    .map((parte, indice) => parte ? `${['', '.', '.', '/', '-'][indice]}${parte}` : '').join('');
 }
 
 export function mascararCep(valor) {
@@ -21,11 +29,11 @@ export function mascararTelefone(valor) {
 }
 
 export function cnpjValido(valor) {
-  const cnpj = somenteDigitos(valor);
-  if (cnpj.length !== 14 || /^(\d)\1{13}$/.test(cnpj)) return false;
+  const cnpj = normalizarCnpj(valor);
+  if (!/^[A-Z0-9]{12}[0-9]{2}$/.test(cnpj) || /^(.)\1{13}$/.test(cnpj)) return false;
 
   const calcularDigito = (base, pesos) => {
-    const soma = base.split('').reduce((total, digito, indice) => total + Number(digito) * pesos[indice], 0);
+    const soma = base.split('').reduce((total, caractere, indice) => total + (caractere.charCodeAt(0) - 48) * pesos[indice], 0);
     const resto = soma % 11;
     return resto < 2 ? 0 : 11 - resto;
   };
@@ -40,13 +48,21 @@ export function validarCadastroEmpresa(dados) {
   const emailValido = (valor) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valor);
 
   if (texto('razaoSocial').length < 3) erros.razaoSocial = 'Informe a razão social.';
-  if (texto('nomeEmpresa').length < 2) erros.nomeEmpresa = 'Informe o nome da empresa.';
-  if (!cnpjValido(dados.cnpj)) erros.cnpj = 'Informe um CNPJ válido.';
+  if (dados.tipo === 'fisica') {
+    if (!texto('cnpj') || validarCamposAluno({ cpf: dados.cnpj }).cpf) erros.cnpj = 'Informe um CPF válido.';
+  } else {
+    if (!cnpjValido(dados.cnpj)) erros.cnpj = 'Informe um CNPJ válido.';
+    if (texto('representante').length < 3) erros.representante = 'Informe o nome do representante legal.';
+    if (!texto('cpfRepresentante') || validarCamposAluno({ cpf: dados.cpfRepresentante }).cpf) erros.cpfRepresentante = 'Informe um CPF válido.';
+  }
   if (texto('ramoAtividade').length < 3) erros.ramoAtividade = 'Informe o ramo de atividade.';
   if (!emailValido(texto('emailEmpresa'))) erros.emailEmpresa = 'Informe um e-mail válido.';
-  if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/.test(texto('senha'))) {
+  if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/.test(String(dados.senha ?? ''))) {
     erros.senha = 'Use ao menos 8 caracteres, com maiúscula, minúscula e número.';
+  } else if (new TextEncoder().encode(dados.senha).length > 72) {
+    erros.senha = 'A senha deve ter até 72 bytes.';
   }
+  if (texto('endereco').length < 5) erros.endereco = 'Informe o endereço completo.';
   if (somenteDigitos(dados.cep).length !== 8) erros.cep = 'Informe um CEP com 8 números.';
   if (texto('cidade').length < 2) erros.cidade = 'Informe a cidade.';
   if (!texto('uf')) erros.uf = 'Selecione a UF.';
@@ -64,17 +80,41 @@ export function validarCadastroEmpresa(dados) {
 }
 
 export const cadastroEmpresaVazio = {
-  razaoSocial: '', nomeEmpresa: '', cnpj: '', ramoAtividade: '', emailEmpresa: '', senha: '',
+  tipo: 'juridica', razaoSocial: '', nomeEmpresa: '', cnpj: '', ramoAtividade: '', emailEmpresa: '', senha: '',
+  endereco: '', representante: '', cpfRepresentante: '',
   cep: '', cidade: '', uf: '', telefone: '', dataInicio: '', dataFim: '',
   nomeSupervisor: '', cargoSupervisor: '', emailSupervisor: '',
 };
 
-export function validarDocumentoCadastro(arquivo) {
-  if (!arquivo) return 'Selecione o documento da empresa em PDF.';
-  const nomePdf = String(arquivo.name ?? '').toLowerCase().endsWith('.pdf');
-  if (arquivo.type !== 'application/pdf' && !nomePdf) return 'O documento deve estar no formato PDF.';
+export function dadosEmpresaApi(dados) {
+  return {
+    tipo: dados.tipo,
+    razao_social: dados.razaoSocial.trim(),
+    ...(dados.tipo === 'juridica' && {
+      nome_fantasia: dados.nomeEmpresa?.trim() || '',
+      representante_legal: dados.representante.trim(),
+      cpf_representante: somenteDigitos(dados.cpfRepresentante),
+    }),
+    cnpj_cpf: dados.tipo === 'fisica' ? somenteDigitos(dados.cnpj) : normalizarCnpj(dados.cnpj),
+    ramo_atividade: dados.ramoAtividade.trim(),
+    email: dados.emailEmpresa.trim(),
+    telefone: somenteDigitos(dados.telefone),
+    endereco: dados.endereco.trim(),
+    cidade: dados.cidade.trim(),
+    estado: dados.uf,
+    cep: somenteDigitos(dados.cep),
+  };
+}
+
+export function validarDocumentoCadastro(arquivo, apenasPdf = false) {
+  if (!arquivo) return 'Selecione um arquivo.';
+  const tipos = apenasPdf ? { pdf: 'application/pdf' } : {
+    pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg',
+  };
+  const mime = tipos[arquivo.name.split('.').pop()?.toLowerCase()];
+  if (!mime || (arquivo.type && arquivo.type !== mime)) return apenasPdf ? 'Envie a solicitação no formato PDF.' : 'Envie um arquivo em PDF, PNG ou JPG.';
   if (arquivo.size <= 0) return 'O arquivo selecionado está vazio.';
-  if (arquivo.size > 10 * 1024 * 1024) return 'O PDF deve ter no máximo 10 MB.';
+  if (arquivo.size > 5 * 1024 * 1024) return 'Cada arquivo deve ter no máximo 5 MB.';
   return '';
 }
 

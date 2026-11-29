@@ -170,3 +170,9 @@ Roteiro pela API (para as rotas privadas, obtenha o token com `POST /api/auth/lo
 5. Como empresa titular, consulte os inscritos, abra o detalhe, baixe o currículo e mude o status pelas rotas de triagem. Verifique o novo status no histórico do aluno e que outra empresa não acessa a candidatura.
 
 Pelas telas integradas: `/sage/empresa` → **Nova Vaga** → **Salvar rascunho** → **Publicar vaga** na tabela e confirmar; `/sage/vagas` → **Ver vaga** → **Candidatar-se**; painel da empresa → **Gerenciar Candidatos** → **Ver Perfil**. Enquanto a vaga está em rascunho, a interface orienta a publicação em vez de abrir a triagem. A decisão aparece no histórico do aluno em `/sage/aluno/candidaturas`.
+### Cadastro: gerar e anexar a solicitação de convênio
+
+Na segunda etapa do cadastro, a concedente gera a minuta da solicitação, visualiza ou baixa o PDF e anexa a versão assinada junto com os comprovantes exigidos. O número mostrado na confirmação é o ID do convênio retornado pela API; o cadastro segue pendente de análise. O sistema não verifica a autenticidade da assinatura nem homologa o convênio automaticamente.
+
+- `POST /api/empresas/cadastro/previa`: retorna a minuta em PDF sem criar registros e sem receber a senha.
+- `POST /api/empresas/cadastro`: recebe a solicitação em `solicitacao_assinada` (PDF de até 5 MB), junto aos demais anexos. Para aceitar o máximo combinado dos quatro arquivos no PHP, configure `upload_max_filesize` para pelo menos `5M` e `post_max_size` acima de `20M`.

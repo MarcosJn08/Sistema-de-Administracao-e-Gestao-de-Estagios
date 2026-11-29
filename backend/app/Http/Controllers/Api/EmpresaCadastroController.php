@@ -6,17 +6,39 @@ use App\Http\Controllers\Controller;
 use App\Http\Docs\Empresa\EmpresaCadastroDocs;
 use App\Http\Requests\AtualizarEmpresaRequest;
 use App\Http\Requests\CadastroEmpresaRequest;
+use App\Http\Requests\PreviaConvenioEmpresaRequest;
 use App\Http\Resources\EmpresaResource;
 use App\Services\EmpresaService;
+use Carbon\CarbonImmutable;
+use Dompdf\Dompdf;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
 
 class EmpresaCadastroController extends Controller
 {
     use EmpresaCadastroDocs;
 
     public function __construct(private readonly EmpresaService $service) {}
+
+    public function previaConvenio(PreviaConvenioEmpresaRequest $request): Response
+    {
+        $dados = $request->validated();
+        $inicio = CarbonImmutable::parse($dados['inicio_pretendido'])->format('d/m/Y');
+        $fim = CarbonImmutable::parse($dados['fim_pretendido'])->format('d/m/Y');
+        $pdf = new Dompdf(['isRemoteEnabled' => false, 'defaultFont' => 'DejaVu Sans']);
+        $pdf->setPaper('a4');
+        $pdf->loadHtml(view('pdf.solicitacao-convenio-empresa', compact('dados', 'inicio', 'fim'))->render());
+        $pdf->render();
+
+        return response($pdf->output(), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="solicitacao-convenio-estagio.pdf"',
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
 
     public function store(CadastroEmpresaRequest $request): JsonResponse
     {
