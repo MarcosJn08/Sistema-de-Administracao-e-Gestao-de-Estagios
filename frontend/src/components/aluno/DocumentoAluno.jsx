@@ -10,8 +10,9 @@ export default function DocumentoAluno({ documento, perfil = 'professor', aoAtua
   const [erro, setErro] = useState('');
   const [salvando, setSalvando] = useState(false);
   const [baixando, setBaixando] = useState(false);
-  const [arquivoDirecao, setArquivoDirecao] = useState(null);
+  const [arquivoRevisado, setArquivoRevisado] = useState(null);
   const [versaoArquivo, setVersaoArquivo] = useState(0);
+  const [temArquivoOrientador, setTemArquivoOrientador] = useState(Boolean(documento.temArquivoOrientador));
   const [previaAberta, setPreviaAberta] = useState(abrirPrevia);
   const [previa, setPrevia] = useState(null);
   const urlArquivo = documento.download || `/estagios/${documento.estagioId}/documentos/${documento.id}/download`;
@@ -45,6 +46,8 @@ export default function DocumentoAluno({ documento, perfil = 'professor', aoAtua
   const diretor = perfil === 'diretor';
   const podeAvaliar = typeof aoAtualizar === 'function'
     && (integrado ? documento.podeAvaliar : podeAvaliarDocumentoAluno(documento, perfil));
+  const exigePdfOrientador = perfil === 'professor' && integrado
+    && ['TCE', 'PLANO_ATIVIDADES'].includes(documento.tipo);
   const pendencias = diretor && homologacaoFinal ? pendenciasAssinaturas(documento) : [];
   const aprovado = homologacaoFinal
     ? documento.aprovadoPelaDirecao || (['Aprovado', 'Deferido'].includes(documento.status) && documento.assinaturas?.direcao === 'assinado')
@@ -87,18 +90,20 @@ export default function DocumentoAluno({ documento, perfil = 'professor', aoAtua
 
   async function atualizarPdf(evento) {
     evento.preventDefault();
-    if (!arquivoDirecao || salvando) return;
+    if (!arquivoRevisado || salvando) return;
     const formulario = evento.currentTarget;
     setSalvando(true);
     setErro('');
     try {
       const dados = new FormData();
-      dados.append('arquivo', arquivoDirecao);
-      await api.post(`/estagios/${documento.estagioId}/documentos/${documento.id}/arquivo-direcao`, dados);
+      dados.append('arquivo', arquivoRevisado);
+      const destino = diretor ? 'arquivo-direcao' : 'arquivo-orientador';
+      await api.post(`/estagios/${documento.estagioId}/documentos/${documento.id}/${destino}`, dados);
+      if (!diretor) setTemArquivoOrientador(true);
       setPrevia(null);
       setPreviaAberta(true);
       setVersaoArquivo((atual) => atual + 1);
-      setArquivoDirecao(null);
+      setArquivoRevisado(null);
       formulario.reset();
     } catch (error) {
       setErro(Object.values(error.errors || {}).flat().join(' ') || error.message);
@@ -137,6 +142,10 @@ export default function DocumentoAluno({ documento, perfil = 'professor', aoAtua
       {documento.justificativa && <p className="perfil-aluno-justificativa"><strong>Motivo da devolução:</strong> {documento.justificativa}</p>}
       {erro && <p className="perfil-aluno-erro" role="alert">{erro}</p>}
       <div className="perfil-aluno-acoes">
+        {integrado && documento.temArquivo && <button type="button" className="perfil-aluno-botao perfil-aluno-botao-visualizar"
+          onClick={alternarPrevia} aria-expanded={previaAberta} aria-label={`Visualizar PDF de ${documento.nome}`}>
+          {previaAberta ? 'Ocultar PDF' : 'Visualizar PDF'}
+        </button>}
         {integrado && documento.temArquivo ? (
           <button type="button" className="perfil-aluno-botao perfil-aluno-botao-visualizar" disabled={baixando}
             onClick={baixar}>{baixando ? 'Baixando…' : 'Baixar PDF'}</button>
@@ -148,19 +157,21 @@ export default function DocumentoAluno({ documento, perfil = 'professor', aoAtua
             aria-expanded={visualizando} aria-controls={`documento-previa-${documento.id}`} aria-label={`Visualizar ${documento.nome}`}>Visualizar</button>
         )}
         {podeAvaliar && <>
-          <button type="button" className="perfil-aluno-botao perfil-aluno-botao-primario" disabled={salvando || aprovado || pendencias.length > 0 || (!diretor && parecerAprovado)}
+          <button type="button" className="perfil-aluno-botao perfil-aluno-botao-primario" disabled={salvando || aprovado || pendencias.length > 0 || (!diretor && parecerAprovado) || (exigePdfOrientador && !temArquivoOrientador)}
             onClick={() => atualizar({ tipo: 'aprovar' })} aria-label={`Aprovar ${documento.nome}`}>{!diretor && homologacaoFinal ? 'Aprovar parecer' : 'Aprovar'}</button>
           <button type="button" className="perfil-aluno-botao perfil-aluno-botao-perigo" disabled={salvando} onClick={() => setDevolvendo(!devolvendo)}
             aria-expanded={devolvendo} aria-controls={`documento-devolucao-${documento.id}`} aria-label={`Devolver ${documento.nome}`}>Devolver</button>
         </>}
       </div>
+      {podeAvaliar && exigePdfOrientador && !temArquivoOrientador && <p className="perfil-aluno-ajuda">Anexe um PDF revisado para habilitar a aprovação.</p>}
       {diretor && !aprovado && pendencias.length > 0 && <p className="perfil-aluno-ajuda">A aprovação aguarda assinatura: {pendencias.map((parte) => assinaturaPartes[parte]).join(', ')}.</p>}
-      {perfil === 'diretor' && documento.estagioId && documento.podeAvaliar && <form className="mt-3" onSubmit={atualizarPdf}>
-        <label className="d-block">Atualizar PDF (até 10 MB)
+      {documento.estagioId && documento.podeAvaliar && (diretor || (perfil === 'professor'
+        && ['TCE', 'PLANO_ATIVIDADES'].includes(documento.tipo))) && <form className="mt-3" onSubmit={atualizarPdf}>
+        <label className="d-block">{diretor ? 'Atualizar PDF' : 'Anexar PDF revisado'} (até 10 MB)
           <input className="form-control" type="file" accept="application/pdf,.pdf" required disabled={salvando}
-            onChange={(evento) => setArquivoDirecao(evento.target.files?.[0] || null)} />
+            onChange={(evento) => setArquivoRevisado(evento.target.files?.[0] || null)} />
         </label>
-        <button className="btn btn-outline-success mt-2" type="submit" disabled={!arquivoDirecao || salvando}>Atualizar</button>
+        <button className="btn btn-outline-success mt-2" type="submit" disabled={!arquivoRevisado || salvando}>Enviar PDF</button>
       </form>}
       {previaAberta && documento.temArquivo && <div className="perfil-aluno-previa">
         {previa?.url ? <iframe title={`PDF de ${documento.nome}`} src={previa.url} className="w-100 border-0"

@@ -85,6 +85,7 @@ Route::middleware(['auth:sanctum', 'ativo', 'throttle:api'])->group(function () 
     Route::get('/estagios/{estagio}/documentos', [DocumentoController::class, 'index']);
     Route::post('/estagios/{estagio}/documentos', [DocumentoController::class, 'store']);
     Route::post('/estagios/{estagio}/documentos/{documento}/arquivo-direcao', [DocumentoController::class, 'atualizarArquivoDirecao']);
+    Route::post('/estagios/{estagio}/documentos/{documento}/arquivo-orientador', [DocumentoController::class, 'atualizarArquivoOrientador']);
     Route::patch('/estagios/{estagio}/documentos/{documento}/analise', [DocumentoController::class, 'review']);
     Route::get('/estagios/{estagio}/documentos/{documento}/historico', [DocumentoController::class, 'history']);
     Route::get('/estagios/{estagio}/documentos/{documento}/download', [DocumentoController::class, 'download']);

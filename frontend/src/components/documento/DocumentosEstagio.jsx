@@ -5,6 +5,7 @@ import ToastAlerta from '../ToastAlerta.jsx';
 import api from '../../services/api.js';
 
 const status = {
+  AGUARDANDO_ORIENTADOR: 'Aguardando análise do orientador',
   EM_ANALISE: 'Enviado ao diretor · Em análise',
   DEFERIDO: 'Aprovado',
   NECESSITA_AJUSTES: 'Devolvido para correção',
@@ -91,11 +92,11 @@ export default function DocumentosEstagio({ estagioId, outrosDocumentos = [], ao
       : 'Documento vinculado ao estágio.'),
     status: status[item.documento?.status] || 'Pendente de preenchimento',
     data: item.documento?.created_at && new Date(item.documento.created_at).toLocaleDateString('pt-BR'),
-    acoes: ['Visualizar', 'Baixar PDF', 'Preencher campos', 'Anexar arquivo PDF', 'Enviar ao diretor'],
+    acoes: ['Visualizar', 'Baixar PDF', 'Preencher campos', 'Anexar arquivo PDF', 'Encaminhar para análise'],
     acoesDesabilitadas: {
       'Preencher campos': !item.editavel || item.tipo === 'PLANO_ATIVIDADES',
       'Anexar arquivo PDF': !item.editavel,
-      'Enviar ao diretor': !item.editavel || item.documento?.status !== 'PENDENTE',
+      'Encaminhar para análise': !item.editavel || item.documento?.status !== 'PENDENTE',
     },
     item,
   }));
@@ -108,10 +109,10 @@ export default function DocumentosEstagio({ estagioId, outrosDocumentos = [], ao
       switch (acao) {
         case 'Preencher campos': await editar(item); break;
         case 'Anexar arquivo PDF': setAnexo(item); break;
-        case 'Enviar ao diretor':
+        case 'Encaminhar para análise':
           await api.post(`${base}/documentos/${item.documento.id}/encaminhar`);
           atualizar();
-          setConfirmacao({ id: Date.now(), mensagem: `${item.nome} enviado ao diretor com sucesso.` });
+          setConfirmacao({ id: Date.now(), mensagem: `${item.nome} encaminhado para análise.` });
           break;
         case 'Baixar PDF': await abrirPdf(item, 'baixar'); break;
         default: await abrirPdf(item, 'ver');
@@ -137,7 +138,7 @@ export default function DocumentosEstagio({ estagioId, outrosDocumentos = [], ao
             await api.post(`${base}/documentos/arquivo`, dados);
             setAnexo(null);
             atualizar();
-            setConfirmacao({ id: Date.now(), mensagem: `PDF de ${anexo.nome} salvo com sucesso. Use “Enviar ao diretor” para encaminhá-lo.` });
+            setConfirmacao({ id: Date.now(), mensagem: `PDF de ${anexo.nome} salvo com sucesso. Use “Encaminhar para análise” para enviá-lo.` });
           });
         }}>
           <label className="d-block mb-3">{anexo.nome}
