@@ -2,15 +2,20 @@
 
 namespace Database\Factories;
 
+use App\Enums\StatusCurso;
 use App\Models\Curso;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
+/** @extends Factory<Curso> */
 class CursoFactory extends Factory
 {
-    protected $model = Curso::class;
-
     public function definition(): array
     {
-        return ['nome' => fake()->unique()->words(3, true), 'codigo' => fake()->unique()->bothify('CUR-####??'), 'carga_horaria_estagio' => 400, 'status' => 'ativo'];
+        return [
+            'nome' => 'Curso de teste '.fake()->unique()->bothify('??-####'),
+            'codigo' => fake()->unique()->bothify('CUR-####??'),
+            'carga_horaria_estagio' => 400,
+            'status' => StatusCurso::ATIVO,
+        ];
     }
 }

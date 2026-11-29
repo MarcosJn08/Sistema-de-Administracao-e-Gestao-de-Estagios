@@ -10,29 +10,23 @@ import ListaCandidaturasAluno from '../components/aluno/ListaCandidaturasAluno.j
 import ModalCandidatura from '../components/vagas/ModalCandidatura.jsx';
 import useCandidaturasAluno from '../hooks/useCandidaturasAluno.js';
 import { apresentarStatusCandidatura } from '../utils/candidaturaAluno.js';
-
-import vagas from '../data/vagas.json';
+import { mensagemApi, statusCandidato } from '../services/vagas.js';
 import './MinhasCandidaturasAluno.css';
 
-const normalizar = (texto) => texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const ITENS_POR_PAGINA = 8;
 
 export default function MinhasCandidaturasAluno() {
-  const candidaturas = useCandidaturasAluno();
   const [busca, setBusca] = useState('');
-  const [status, setStatus] = useState('Todos');
+  const [status, setStatus] = useState('');
   const [pagina, setPagina] = useState(1);
   const { vagaId } = useParams();
   const navigate = useNavigate();
-  const selecionada = candidaturas.find((item) => item.vagaId === vagaId);
-  const vagaOriginal = vagas.find((item) => String(item.id) === vagaId);
-  const filtradas = candidaturas.filter((item) => normalizar(`${item.vaga} ${item.empresa}`).includes(normalizar(busca.trim()))
-    && (status === 'Todos' || apresentarStatusCandidatura(item.status).texto === status));
-  const totalPaginas = Math.max(1, Math.ceil(filtradas.length / ITENS_POR_PAGINA));
-  const paginaAtual = Math.min(pagina, totalPaginas);
-  const inicio = (paginaAtual - 1) * ITENS_POR_PAGINA;
-  const visiveis = filtradas.slice(inicio, inicio + ITENS_POR_PAGINA);
-  const statusDisponiveis = [...new Set(['Em análise', 'Aprovada', 'Reprovada', ...candidaturas.map((item) => apresentarStatusCandidatura(item.status).texto)])];
+  const lista = useCandidaturasAluno({ busca, status, page: pagina, per_page: ITENS_POR_PAGINA }, { espera: 200 });
+  const idValido = /^\d+$/.test(vagaId ?? '');
+  const detalhe = useCandidaturasAluno({ vaga_id: vagaId, per_page: 1 }, { ativa: idValido });
+  const selecionada = detalhe.candidaturas[0];
+  const visiveis = lista.candidaturas;
+  const inicio = (pagina - 1) * ITENS_POR_PAGINA;
 
   return (
     <div className="minhas-candidaturas-pagina d-flex flex-column min-vh-100">
@@ -43,39 +37,41 @@ export default function MinhasCandidaturasAluno() {
             <div><h1>Minhas candidaturas</h1><p>Acompanhe suas inscrições e consulte as informações enviadas às empresas.</p></div>
             <Botao tipo="botao-sage-verde" onClick={() => navigate('/sage/vagas')}>Explorar vagas</Botao>
           </div>
-          {vagaId && !selecionada && <div className="alert alert-warning" role="alert">Candidatura não encontrada. Selecione uma das suas inscrições abaixo.</div>}
+          {vagaId && (!idValido || (detalhe.dados && !selecionada)) && <div className="alert alert-warning" role="alert">Candidatura não encontrada. Selecione uma das suas inscrições abaixo.</div>}
+          {detalhe.carregando && <p role="status">Carregando candidatura…</p>}
+          {detalhe.erro && <p role="alert">{mensagemApi(detalhe.erro)} <button type="button" className="btn btn-link" onClick={detalhe.recarregar}>Tentar novamente</button></p>}
           <section className="cartao-sage" aria-label="Candidaturas enviadas">
-            {candidaturas.length > 0 && <>
               <div className="minhas-candidaturas-filtros">
                 <div className="minhas-candidaturas-busca">
                   <label htmlFor="busca-candidaturas" className="visually-hidden">Buscar por vaga ou empresa</label>
                   <Search size={18} aria-hidden="true" />
-                  <input id="busca-candidaturas" type="search" className="form-control" placeholder="Buscar por vaga ou empresa…" value={busca}
+                  <input id="busca-candidaturas" type="search" className="form-control" placeholder="Buscar por vaga ou empresa…" value={busca} maxLength={100}
                     onChange={(evento) => { setBusca(evento.target.value); setPagina(1); }} />
                 </div>
                 <div>
                   <label htmlFor="status-candidaturas" className="visually-hidden">Status da candidatura</label>
                   <select id="status-candidaturas" className="form-select" value={status} onChange={(evento) => { setStatus(evento.target.value); setPagina(1); }}>
-                    <option value="Todos">Todos os status</option>
-                    {statusDisponiveis.map((item) => <option key={item}>{item}</option>)}
+                    <option value="">Todos os status</option>
+                    {Object.entries(statusCandidato).map(([valor, item]) => <option key={valor} value={valor}>{apresentarStatusCandidatura(item).texto}</option>)}
                   </select>
                 </div>
               </div>
               <p className="minhas-candidaturas-ordem">Mais recentes primeiro</p>
-            </>}
-            {candidaturas.length > 0 && !filtradas.length ? <div className="candidaturas-aluno-vazio" role="status">
+            {lista.carregando ? <p role="status">Carregando candidaturas…</p> : lista.erro ? <p role="alert">
+              {mensagemApi(lista.erro)} <button type="button" className="btn btn-link" onClick={lista.recarregar}>Tentar novamente</button>
+            </p> : (busca.trim() || status) && !visiveis.length ? <div className="candidaturas-aluno-vazio" role="status">
               <h3>Nenhuma candidatura encontrada</h3><p>Tente outro nome de vaga, empresa ou status.</p>
-              <Botao tipo="botao-acao-contorno" onClick={() => { setBusca(''); setStatus('Todos'); setPagina(1); }}>Limpar filtros</Botao>
+              <Botao tipo="botao-acao-contorno" onClick={() => { setBusca(''); setStatus(''); setPagina(1); }}>Limpar filtros</Botao>
             </div> : <ListaCandidaturasAluno candidaturas={visiveis} />}
-            {filtradas.length > 0 && <Paginacao paginaAtual={paginaAtual} totalPaginas={totalPaginas} aoMudarPagina={setPagina}
-              textoResumo={`Mostrando ${inicio + 1}–${inicio + visiveis.length} de ${filtradas.length} candidaturas`} />}
+            {visiveis.length > 0 && <Paginacao paginaAtual={lista.dados.pagina} totalPaginas={lista.dados.paginas} aoMudarPagina={setPagina}
+              textoResumo={`Mostrando ${inicio + 1}–${inicio + visiveis.length} de ${lista.dados.total} candidaturas`} />}
           </section>
         </Container>
       </main>
       {selecionada && <ModalCandidatura key={selecionada.vagaId} candidaturaRegistrada={selecionada}
-        vaga={{ ...vagaOriginal, id: selecionada.vagaId, titulo: selecionada.vaga, empresa: selecionada.empresa }}
+        vaga={{ id: selecionada.vagaId, titulo: selecionada.vaga, empresa: selecionada.empresa }}
         aoFechar={() => navigate('/sage/aluno/candidaturas')}
-        aoVoltar={vagaOriginal ? () => navigate(`/sage/vagas/${selecionada.vagaId}`) : undefined} />}
+        aoVoltar={selecionada.publicada ? () => navigate(`/sage/vagas/${selecionada.vagaId}`) : undefined} />}
       <Footer />
     </div>
   );

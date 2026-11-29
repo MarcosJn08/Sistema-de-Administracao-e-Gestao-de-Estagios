@@ -6,16 +6,17 @@ import StatusBadge from './StatusBadge.jsx';
 import { prepararNotificacao } from '../utils/devolucao.js';
 import './DevolucaoParaAjustes.css';
 
-export default function DevolucaoParaAjustes({ resumo, status, opcoes, email, responsavel, referencia, observacoesIniciais = '', aoConfirmar, aoCancelar }) {
+export default function DevolucaoParaAjustes({ resumo, status, opcoes, email, responsavel, referencia, observacoesIniciais = '', ocupado = false, aoConfirmar, aoCancelar }) {
   const id = useId();
   const [itens, setItens] = useState([]);
   const [observacoes, setObservacoes] = useState(observacoesIniciais);
   const [erro, setErro] = useState('');
   const previa = prepararNotificacao({ email, responsavel, referencia, itens, observacoes });
-  const confirmar = (evento) => {
+  const confirmar = async (evento) => {
     evento.preventDefault();
+    if (ocupado) return;
     if (!itens.length || !observacoes.trim()) { setErro('Selecione ao menos uma pendência e detalhe as correções necessárias.'); return; }
-    try { aoConfirmar({ itens, observacoes: observacoes.trim() }); } catch (error) { setErro(error.message); }
+    try { await aoConfirmar({ itens, observacoes: observacoes.trim() }); } catch (error) { setErro(error.message); }
   };
 
   return (
@@ -31,13 +32,13 @@ export default function DevolucaoParaAjustes({ resumo, status, opcoes, email, re
               <h3>Instruções de correção</h3>
               <p>Selecione as pendências e detalhe os ajustes necessários antes do reenvio.</p>
               {erro && <Alert variant="danger" role="alert">{erro}</Alert>}
-              <fieldset><legend>Itens com erro ou pendência</legend>
+              <fieldset disabled={ocupado}><legend>Itens com erro ou pendência</legend>
                 <div className="devolucao-ajustes-checklist">{opcoes.map((item, indice) => <Form.Check key={item} id={`${id}-item-${indice}`} type="checkbox" label={item} checked={itens.includes(item)}
                   onChange={() => { setItens((atuais) => atuais.includes(item) ? atuais.filter((valor) => valor !== item) : [...atuais, item]); setErro(''); }} />)}</div>
               </fieldset>
               <Form.Group controlId={`${id}-observacoes`}>
                 <Form.Label>Observações detalhadas <span aria-hidden="true">*</span></Form.Label>
-                <Form.Control as="textarea" rows={5} required maxLength={2000} value={observacoes} onChange={(evento) => { setObservacoes(evento.target.value); setErro(''); }} placeholder="Descreva o que precisa ser corrigido." />
+                <Form.Control as="textarea" rows={5} required maxLength={2000} disabled={ocupado} value={observacoes} onChange={(evento) => { setObservacoes(evento.target.value); setErro(''); }} placeholder="Descreva o que precisa ser corrigido." />
               </Form.Group>
             </section>
           </Col>
@@ -58,8 +59,8 @@ export default function DevolucaoParaAjustes({ resumo, status, opcoes, email, re
           </Col>
         </Row>
         <div className="devolucao-ajustes-acoes">
-          <Button tipo="botao-acao-contorno" onClick={aoCancelar}>Voltar à análise</Button>
-          <button type="submit" className="botao-sage-verde gap-2"><RotateCcw size={15} aria-hidden="true" /> Confirmar devolução</button>
+          <Button tipo="botao-acao-contorno" disabled={ocupado} onClick={aoCancelar}>Voltar à análise</Button>
+          <button type="submit" disabled={ocupado} className="botao-sage-verde gap-2"><RotateCcw size={15} aria-hidden="true" /> Confirmar devolução</button>
         </div>
       </Form>
     </div>

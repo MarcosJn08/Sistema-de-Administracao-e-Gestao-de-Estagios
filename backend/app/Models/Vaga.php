@@ -1,0 +1,81 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\StatusCandidatura;
+use App\Enums\StatusCurso;
+use App\Enums\StatusVaga;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class Vaga extends Model
+{
+    use HasFactory;
+
+    public const MODALIDADES = ['presencial', 'remoto', 'hibrido'];
+
+    public const TIPOS_ESTAGIO = ['obrigatorio', 'nao_obrigatorio'];
+
+    protected $fillable = [
+        'empresa_id', 'curso_id', 'titulo', 'area', 'modalidade', 'tipo_estagio', 'localizacao',
+        'bolsa', 'carga_horaria_semanal', 'horario', 'quantidade', 'descricao', 'requisitos', 'beneficios', 'curriculo_obrigatorio',
+    ];
+
+    protected $attributes = ['status' => 'rascunho', 'curriculo_obrigatorio' => false];
+
+    protected $casts = [
+        'status' => StatusVaga::class,
+        'bolsa' => 'decimal:2',
+        'requisitos' => 'array',
+        'beneficios' => 'array',
+        'curriculo_obrigatorio' => 'boolean',
+        'data_publicacao' => 'immutable_datetime',
+    ];
+
+    public function empresa(): BelongsTo
+    {
+        return $this->belongsTo(EmpresaConcedente::class, 'empresa_id');
+    }
+
+    public function curso(): BelongsTo
+    {
+        return $this->belongsTo(Curso::class);
+    }
+
+    public function candidaturas(): HasMany
+    {
+        return $this->hasMany(Candidatura::class);
+    }
+
+    public function candidaturasAprovadas(): HasMany
+    {
+        return $this->candidaturas()->where('status', StatusCandidatura::APROVADO);
+    }
+
+    public function scopePublicadas(Builder $query): Builder
+    {
+        return $query->where('status', StatusVaga::ATIVA)
+            ->whereHas('empresa.convenio', fn (Builder $q) => $q->vigentes())
+            ->whereHas('curso', fn (Builder $q) => $q->where('status', StatusCurso::ATIVO));
+    }
+
+    public function estaPublicada(): bool
+    {
+        return $this->status === StatusVaga::ATIVA
+            && $this->curso->status === StatusCurso::ATIVO
+            && ($this->empresa->convenio?->estaVigente() ?? false);
+    }
+
+    public function scopeComMetricas(Builder $query): Builder
+    {
+        return $query->withCount([
+            'candidaturas',
+            'candidaturas as em_analise_count' => fn ($q) => $q->where('status', StatusCandidatura::EM_ANALISE),
+            'candidaturas as aprovados_count' => fn ($q) => $q->where('status', StatusCandidatura::APROVADO),
+            'candidaturas as reprovados_count' => fn ($q) => $q->where('status', StatusCandidatura::REPROVADO),
+        ]);
+    }
+}

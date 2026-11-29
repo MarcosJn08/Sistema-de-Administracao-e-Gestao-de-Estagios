@@ -35,4 +35,3 @@ class EstagioController extends Controller
         return $this->successResponse($estagio);
     }
 }
-

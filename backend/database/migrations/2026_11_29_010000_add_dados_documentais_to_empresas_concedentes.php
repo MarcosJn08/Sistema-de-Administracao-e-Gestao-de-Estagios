@@ -8,10 +8,12 @@ return new class extends Migration {
     public function up(): void
     {
         Schema::table('empresas_concedentes', function (Blueprint $table) {
-            $table->string('cidade', 100)->nullable();
+            if (! Schema::hasColumn('empresas_concedentes', 'cidade')) {
+                $table->string('cidade', 100)->nullable();
+            }
             $table->string('uf', 2)->nullable();
-            $table->string('cep', 9)->nullable();
-            $table->string('telefone', 30)->nullable();
+            $table->string('cep', 9)->nullable()->change(Schema::hasColumn('empresas_concedentes', 'cep'));
+            $table->string('telefone', 30)->nullable()->change(Schema::hasColumn('empresas_concedentes', 'telefone'));
             $table->string('fax', 30)->nullable();
             $table->string('email', 255)->nullable();
             $table->string('cargo_representante', 100)->nullable();
@@ -25,7 +27,8 @@ return new class extends Migration {
     public function down(): void
     {
         Schema::table('empresas_concedentes', function (Blueprint $table) {
-            $table->dropColumn(['cidade', 'uf', 'cep', 'telefone', 'fax', 'email', 'cargo_representante', 'numero', 'bairro', 'numero_registro', 'conselho_fiscalizacao']);
+            // Cidade, CEP e telefone também são usados pelo cadastro externo.
+            $table->dropColumn(['uf', 'fax', 'email', 'cargo_representante', 'numero', 'bairro', 'numero_registro', 'conselho_fiscalizacao']);
         });
     }
 };

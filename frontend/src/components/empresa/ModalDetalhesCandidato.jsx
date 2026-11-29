@@ -2,25 +2,27 @@ import React, { useEffect } from 'react';
 import { X, User } from 'lucide-react';
 import HabilidadesBadges from '../aluno/HabilidadesBadges.jsx';
 import ExperienciaPerfil from '../aluno/ExperienciaPerfil.jsx';
+import { arquivosDaCandidatura, baixarAnexoCandidatura } from '../../services/vagas.js';
 import './ModalDetalhesCandidato.css';
 
 function ModalDetalhesCandidato({
   aberto,
   candidato,
-  vagaTitulo = 'Desenvolvedor Backend',
+  vagaTitulo,
   aoFechar,
   aoAprovar,
   aoReprovar,
+  bloqueado,
 }) {
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && aberto) {
+      if (e.key === 'Escape' && aberto && !bloqueado) {
         aoFechar();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [aberto, aoFechar]);
+  }, [aberto, aoFechar, bloqueado]);
 
   if (!aberto || !candidato) return null;
 
@@ -41,7 +43,7 @@ function ModalDetalhesCandidato({
     <div
       className="modal-candidato-overlay"
       onClick={(e) => {
-        if (e.target === e.currentTarget) aoFechar();
+        if (e.target === e.currentTarget && !bloqueado) aoFechar();
       }}
       role="dialog"
       aria-modal="true"
@@ -60,6 +62,7 @@ function ModalDetalhesCandidato({
             type="button"
             className="btn-fechar-modal-candidato"
             onClick={aoFechar}
+            disabled={bloqueado}
             aria-label="Fechar modal"
           >
             <X size={20} />
@@ -102,7 +105,7 @@ function ModalDetalhesCandidato({
 
                 <div className="modal-info-linha">
                   <span className="modal-info-rotulo">Telefone:</span>
-                  <span className="modal-info-valor">{candidato.telefone}</span>
+                  <span className="modal-info-valor">{candidato.telefone || '—'}</span>
                 </div>
               </div>
 
@@ -111,9 +114,17 @@ function ModalDetalhesCandidato({
                 <div className="modal-card-divisor" />
 
                 <div className="mb-2">
-                  <span className="modal-info-rotulo d-block mb-1">Período Atual:</span>
+                  <span className="modal-info-rotulo d-block mb-1">Instituição:</span>
                   <span className="modal-info-valor d-block" style={{ textAlign: 'left' }}>
-                    {candidato.periodo}
+                    {candidato.formacao?.instituicao || '—'}
+                  </span>
+                </div>
+
+                <div className="mb-2">
+                  <span className="modal-info-rotulo d-block mb-1">Período / Turma:</span>
+                  <span className="modal-info-valor d-block" style={{ textAlign: 'left' }}>
+                    {candidato.turma || '—'}
+                    {candidato.turno && ` · ${candidato.turno}`}
                   </span>
                 </div>
 
@@ -127,7 +138,8 @@ function ModalDetalhesCandidato({
               <div className="modal-candidato-card">
                 <h4 className="modal-card-titulo">Experiência prévia</h4>
                 <div className="modal-card-divisor" />
-                <ExperienciaPerfil experiencia={candidato.experiencia} anexos={candidato.anexos} />
+                <ExperienciaPerfil experiencia={candidato.experiencia}
+                  anexos={arquivosDaCandidatura(candidato)} aoBaixar={baixarAnexoCandidatura} />
               </div>
             </div>
 
@@ -167,6 +179,7 @@ function ModalDetalhesCandidato({
             type="button"
             className="btn-fechar-secundario"
             onClick={aoFechar}
+            disabled={bloqueado}
           >
             Fechar
           </button>
@@ -175,6 +188,7 @@ function ModalDetalhesCandidato({
             <button
               type="button"
               className="btn-modal-reprovar"
+              disabled={bloqueado || candidato.status === 'Reprovado'}
               onClick={() => {
                 aoReprovar(candidato.id, candidato.nome);
               }}
@@ -184,6 +198,7 @@ function ModalDetalhesCandidato({
             <button
               type="button"
               className="btn-modal-aprovar"
+              disabled={bloqueado || candidato.status === 'Aprovado'}
               onClick={() => {
                 aoAprovar(candidato.id, candidato.nome);
               }}

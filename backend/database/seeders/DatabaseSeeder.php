@@ -13,16 +13,17 @@ class DatabaseSeeder extends Seeder
             return;
         }
         $curso = Curso::firstOrCreate(['codigo' => 'SI'], ['nome' => 'Sistemas de Informação', 'carga_horaria_estagio' => 400]);
-        $curso->turmas()->firstOrCreate(['nome' => 'SI 2026.1', 'ano' => 2026, 'semestre' => 1], ['turno' => 'noturno']);
+        $turma = $curso->turmas()->firstOrCreate(['nome' => 'SI 2026.1', 'ano' => 2026, 'semestre' => 1], ['turno' => 'noturno']);
 
+        $this->call(UsuarioSeeder::class);
+        $this->callWith(AlunoSeeder::class, ['turmaId' => $turma->id]);
         $this->call([
-            UsuarioSeeder::class,
-            AlunoSeeder::class,
             ProfessorOrientadorSeeder::class,
             EstagioSeeder::class,
         ]);
 
         if (app()->environment('local') && ! app()->runningUnitTests()) {
+            $this->callWith(EmpresaDemoSeeder::class, ['turmaLocalId' => $turma->id]);
             $this->call([
                 FrequenciaCampoSeeder::class,
             ]);

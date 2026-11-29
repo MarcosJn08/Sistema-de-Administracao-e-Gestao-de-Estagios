@@ -19,6 +19,10 @@ class BackupTest extends TestCase
         try {
             File::ensureDirectoryExists($directory.'/private/documentos', 0700);
             File::put($directory.'/private/documentos/test.pdf', 'private document bytes');
+            File::ensureDirectoryExists($directory.'/private/documentos_empresa/1', 0700);
+            File::put($directory.'/private/documentos_empresa/1/termo.pdf', 'private company document bytes');
+            File::ensureDirectoryExists($directory.'/private/curriculos', 0700);
+            File::put($directory.'/private/curriculos/test.pdf', 'private curriculum bytes');
             DB::statement('CREATE TABLE backup_check (id INTEGER PRIMARY KEY, value TEXT)');
             DB::insert('INSERT INTO backup_check (value) VALUES (?)', ['preserved']);
             $this->artisan('sage:backup')->assertSuccessful();
@@ -27,6 +31,8 @@ class BackupTest extends TestCase
             $zip = new ZipArchive;
             $this->assertTrue($zip->open($archives[0]));
             $this->assertSame('private document bytes', $zip->getFromName('documentos/test.pdf'));
+            $this->assertSame('private company document bytes', $zip->getFromName('documentos_empresa/1/termo.pdf'));
+            $this->assertSame('private curriculum bytes', $zip->getFromName('curriculos/test.pdf'));
             $manifest = json_decode($zip->getFromName('manifest.json'), true);
             $bytes = $zip->getFromName('database.sqlite');
             $this->assertSame(hash('sha256', $bytes), $manifest['database_sha256']);

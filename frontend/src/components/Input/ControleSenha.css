@@ -1,0 +1,27 @@
+.controle-senha { position: relative; }
+.controle-senha input.form-control { padding-inline-end: 46px; }
+.controle-senha input.form-control.is-invalid,
+.was-validated .controle-senha input.form-control:is(:valid, :invalid) {
+  padding-inline-end: 72px;
+  background-position: right 46px center;
+}
+.controle-senha-alternar {
+  position: absolute;
+  inset-inline-end: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  color: #475569;
+  background: transparent;
+}
+.controle-senha-alternar:not(:disabled):hover { color: #146c43; background: #edf6f0; }
+.controle-senha-alternar:focus-visible { outline: 2px solid #198754; outline-offset: -2px; }
+.controle-senha-alternar:disabled { opacity: .5; }
+.controle-senha:has(.form-control.is-invalid) + .invalid-feedback { display: block; }
+.controle-senha input::-ms-reveal { display: none; }

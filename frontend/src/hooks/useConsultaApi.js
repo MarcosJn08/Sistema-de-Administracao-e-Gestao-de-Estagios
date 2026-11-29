@@ -1,31 +1,34 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import api from '../services/api.js';
 
-export default function useConsultaApi(endpoint) {
-  const [consulta, setConsulta] = useState({ dados: null, erro: '', carregando: true });
-  const [revisao, setRevisao] = useState(0);
+export default function useConsultaApi(path, { publica = false, espera = 0, escopo = null } = {}) {
+  const [versao, setVersao] = useState(0);
+  const [resultado, setResultado] = useState(null);
+  const atual = path && resultado?.path === path && resultado?.versao === versao && resultado?.escopo === escopo ? resultado : null;
+  const recarregar = useCallback(() => setVersao((v) => v + 1), []);
 
   useEffect(() => {
+    if (!path) return;
     const controller = new AbortController();
-    api.get(endpoint, { signal: controller.signal })
-      .then(({ data }) => {
-        if (!controller.signal.aborted) setConsulta({ dados: data.data, erro: '', carregando: false });
-      })
-      .catch((error) => {
-        if (!controller.signal.aborted) {
-          const erro = error.status >= 500 || !error.message
-            ? 'Não foi possível carregar os dados. Tente novamente.'
-            : error.message;
-          setConsulta({ dados: null, erro, carregando: false });
-        }
-      });
-    return () => controller.abort();
-  }, [endpoint, revisao]);
+    const timer = window.setTimeout(() => {
+      api.get(path, { signal: controller.signal, skipAuth: publica })
+        .then(({ data }) => {
+          if (!controller.signal.aborted) setResultado({ path, versao, escopo, dados: data.data });
+        })
+        .catch((erro) => {
+          if (!controller.signal.aborted) setResultado({ path, versao, escopo, erro });
+        });
+    }, espera);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [path, versao, publica, espera, escopo]);
 
-  function recarregar() {
-    setConsulta((atual) => ({ ...atual, erro: '', carregando: true }));
-    setRevisao((atual) => atual + 1);
-  }
-
-  return { ...consulta, recarregar };
+  return {
+    dados: atual?.dados,
+    erro: atual?.erro,
+    carregando: Boolean(path && !atual),
+    recarregar,
+  };
 }

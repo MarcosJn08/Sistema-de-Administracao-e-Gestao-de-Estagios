@@ -11,34 +11,42 @@ import useCandidaturasAluno from '../hooks/useCandidaturasAluno.js';
 import CardProgresso from '../components/aluno/CardProgresso.jsx';
 import CardEstagioAtual from '../components/aluno/CardEstagioAtual.jsx';
 import CardEstagio from '../components/Estagio/cardEstagios/CardEstagio.jsx';
-import api from '../services/api.js';
 import useAuth from '../hooks/useAuth.js';
-import { carregarPerfilAluno } from '../utils/candidaturaAluno.js';
+import usePerfilAluno from '../hooks/usePerfilAluno.js';
+import api from '../services/api.js';
+import useConsultaApi from '../hooks/useConsultaApi.js';
 import '../App.css';
 import './DashboardAluno.css';
 import '../components/Estagio/cardEstagios/CardEstagio.css';
 import VagasSection from '../components/landing/VagasSection.jsx';
 import ModalDetalhesVaga from '../components/vagas/ModalDetalhesVaga.jsx';
+import { mensagemApi } from '../services/vagas.js';
 
 function DashboardAluno() {
   const navigate = useNavigate();
-  const [vagaSelecionada, setVagaSelecionada] = useState(null);
-  const [perfil] = useState(carregarPerfilAluno);
-  const candidaturas = useCandidaturasAluno();
-
   const { user } = useAuth();
+  const [vagaSelecionada, setVagaSelecionada] = useState(null);
+  const perfil = usePerfilAluno();
+  const candidaturas = useCandidaturasAluno({ per_page: 3 });
+
   const [contratos, setContratos] = useState([]);
   const [resumo, setResumo] = useState(null);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
-  const [checklist, setChecklist] = useState(null);
+  const fichaMatricula = useConsultaApi(user?.id ? '/aluno/ficha-matricula' : null, { escopo: user?.id });
+  const { recarregar: recarregarFicha } = fichaMatricula;
+  const checklist = fichaMatricula.dados?.checklist;
+
+  useEffect(() => {
+    window.addEventListener('focus', recarregarFicha);
+    return () => window.removeEventListener('focus', recarregarFicha);
+  }, [recarregarFicha]);
 
   useEffect(() => {
     const controller = new AbortController();
     async function carregar() {
       try {
         const { data: conta } = await api.get('/auth/me', { signal: controller.signal });
-        const { data: perfilServidor } = await api.get('/aluno/perfil', { signal: controller.signal });
         const registros = [];
         let pagina = 1;
         let ultima = 1;
@@ -53,7 +61,6 @@ function DashboardAluno() {
         if (!controller.signal.aborted) {
           setContratos(registros);
           setResumo(conta.data);
-          setChecklist(perfilServidor.data.checklist);
           setErro('');
         }
       } catch (error) {
@@ -73,7 +80,6 @@ function DashboardAluno() {
   const estados = { RASCUNHO: 'Rascunho', EM_ANALISE: 'Em análise', EM_ANDAMENTO: 'Em andamento', CONCLUIDO: 'Concluído', ENCERRADO: 'Encerrado', CANCELADO_DESVIO_FUNCAO: 'Cancelado por desvio de função' };
   const formatarData = valor => valor ? new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC' }).format(new Date(`${valor}T00:00:00Z`)) : 'Não informado';
   const atual = contratos.find(c => c.status === 'EM_ANDAMENTO');
-  const referencia = atual || contratos[0];
   const estagios = contratos.map(c => ({
     id: c.id, empresa: c.empresa.razao_social, cargo: c.cargo || 'Estágio',
     atual: c.status === 'EM_ANDAMENTO', status: estados[c.status] || c.status,
@@ -98,12 +104,13 @@ function DashboardAluno() {
       <main className="flex-grow-1 py-4">
         <Container style={{ maxWidth: '1200px' }} className="px-3">
           <CardDadosAluno
-            nome={user?.nome || user?.name || 'Aluno'}
-            curso={resumo?.formacao?.curso || user?.formacao?.curso || referencia?.curso?.nome || 'Não informado'}
-            email={user?.email}
-            matricula={referencia?.aluno?.matricula || user?.matricula || 'Não informada'}
+            nome={perfil.nome ?? user?.name ?? 'Aluno'}
+            curso={perfil.formacao.curso || resumo?.formacao?.curso || 'Não informado'}
+            email={perfil.formacao.email || user?.email}
+            matricula={perfil.formacao.matricula || user?.matricula || 'Não informada'}
             aoEditarPerfil={() => navigate('/sage/aluno/perfil')}
           />
+          {fichaMatricula.erro && <Alert variant="warning">Não foi possível consultar o progresso da ficha. <button type="button" className="btn btn-link p-0" onClick={fichaMatricula.recarregar}>Tentar novamente</button></Alert>}
           {checklist && !checklist.completo && <section className="cartao-sage perfil-checklist mb-4" aria-labelledby="checklist-perfil-titulo">
             <div className="perfil-checklist-topo">
               <div className="perfil-checklist-intro">
@@ -118,9 +125,9 @@ function DashboardAluno() {
             </div>
             <p className="perfil-checklist-resumo">{checklist.etapas.filter((etapa) => etapa.concluida).length} de {checklist.etapas.length} etapas concluídas</p>
             <ul className="perfil-checklist-etapas">{checklist.etapas.map((etapa, indice) => {
-              const titulo = ({ 'dados-complementares': 'Dados para matrícula de estágio', endereco: 'Endereço residencial', 'dados-academicos': 'Dados acadêmicos', 'ficha-matricula': 'Ficha de matrícula' })[etapa.id];
+              const titulo = ({ 'dados-complementares': 'Dados para matrícula de estágio', endereco: 'Endereço residencial', 'ficha-matricula': 'Ficha de matrícula' })[etapa.id];
               const conteudo = <><span className="perfil-checklist-numero">{etapa.concluida ? <Check size={17} aria-hidden="true" /> : indice + 1}</span><span className="perfil-checklist-etapa-texto"><strong>{titulo}</strong><span>{etapa.concluida ? 'Concluído' : 'Preencher etapa'}</span></span>{!etapa.concluida && <ArrowRight size={17} aria-hidden="true" />}</>;
-              return <li key={etapa.id} className={etapa.concluida ? 'concluida' : ''}><Link to={`/sage/aluno/perfil#${etapa.id === 'dados-academicos' ? 'formacao' : etapa.id}`}>{conteudo}</Link></li>;
+              return <li key={etapa.id} className={etapa.concluida ? 'concluida' : ''}><Link to={`/sage/aluno/perfil#${etapa.id}`}>{conteudo}</Link></li>;
             })}</ul>
           </section>}
 
@@ -142,7 +149,7 @@ function DashboardAluno() {
               {atual ? <CardEstagioAtual
                 status={estados[atual.status]}
                 empresa={atual.empresa.razao_social}
-                professorOrientador={atual.orientador.nome}
+                professorOrientador={atual.orientador?.nome ?? 'Não informado'}
                 supervisorEstagio={atual.supervisor.nome}
                 dataInicio={formatarData(atual.data_inicio)}
                 dataFim={formatarData(atual.data_termino)}
@@ -183,9 +190,10 @@ function DashboardAluno() {
                 Ver todas <ArrowRight size={16} aria-hidden="true" />
               </Button>
             </div>
-            <ListaCandidaturasAluno candidaturas={candidaturas.slice(0, 3)} />
+            {candidaturas.carregando ? <p role="status">Carregando candidaturas…</p> : candidaturas.erro
+              ? <p role="alert">{mensagemApi(candidaturas.erro)}</p> : <ListaCandidaturasAluno candidaturas={candidaturas.candidaturas} />}
           </section>
-          <VagasSection modoAluno cursoAluno={perfil.formacao.curso} onVerDetalhes={setVagaSelecionada} />
+          <VagasSection modoAluno cursoAluno={candidaturas.dados?.curso?.id} onVerDetalhes={setVagaSelecionada} />
         </Container>
       </main>
 

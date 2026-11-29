@@ -12,6 +12,7 @@ use App\Models\SupervisorEmpresa;
 use App\Models\Turma;
 use App\Models\Usuario;
 use App\Rules\DocumentoFiscal;
+use App\Services\ConvenioService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -23,6 +24,8 @@ use Illuminate\Validation\ValidationException;
 class CadastroController extends Controller
 {
     private const MODELS = ['usuarios' => Usuario::class, 'cursos' => Curso::class, 'turmas' => Turma::class, 'alunos' => Aluno::class, 'empresas' => EmpresaConcedente::class, 'professores' => ProfessorOrientador::class, 'supervisores' => SupervisorEmpresa::class];
+
+    public function __construct(private readonly ConvenioService $convenios) {}
 
     private function model(string $recurso): Model
     {
@@ -90,7 +93,14 @@ class CadastroController extends Controller
         $this->normalizar($request);
         $data = $request->validate($this->rules($recurso, null));
 
-        return $this->successResponse($model->newQuery()->create($data), 'Cadastro criado.', 201);
+        return DB::transaction(function () use ($model, $data) {
+            $registro = $model->newQuery()->create($data);
+            if ($registro instanceof EmpresaConcedente) {
+                $this->convenios->sincronizarCadastroLegado($registro->refresh());
+            }
+
+            return $this->successResponse($registro, 'Cadastro criado.', 201);
+        });
     }
 
     public function update(Request $request, string $recurso, int $id): JsonResponse
@@ -119,10 +129,17 @@ class CadastroController extends Controller
                     throw ValidationException::withMessages([$vinculo => 'Vínculos de cadastros existentes são imutáveis.']);
                 }
             }
+            if ($model instanceof EmpresaConcedente && array_key_exists('status_convenio', $data)
+                && ($model->user_id !== null || $model->convenio?->homologado_em !== null)) {
+                throw ValidationException::withMessages(['status_convenio' => 'Use as ações do convênio para alterar o status.']);
+            }
             if ($recurso === 'professores' && isset($data['max_orientados']) && $data['max_orientados'] < $model->estagios()->where('status', 'EM_ANDAMENTO')->count()) {
                 throw ValidationException::withMessages(['max_orientados' => 'O limite não pode ser menor que o número de estágios ativos.']);
             }
             $model->update($data);
+            if ($model instanceof EmpresaConcedente && $model->wasChanged('status_convenio')) {
+                $this->convenios->sincronizarCadastroLegado($model);
+            }
             if ($recurso === 'usuarios' && (isset($data['password']) || ($data['status'] ?? null) === 'inativo')) {
                 $model->tokens()->delete();
             }

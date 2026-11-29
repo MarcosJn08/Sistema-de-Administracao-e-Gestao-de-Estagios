@@ -14,23 +14,26 @@ class PerfilAlunoFichaTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_profile_pdf_document_review_and_candidacy_gate(): void
+    public function test_progresso_da_ficha_pdf_e_analise_sem_alterar_o_portfolio(): void
     {
         Storage::fake('local');
         $user = User::factory()->create();
         $aluno = Aluno::create(['usuario_id' => $user->id, 'matricula' => $user->matricula, 'cpf' => $user->cpf]);
         Sanctum::actingAs($user);
 
-        $this->postJson('/api/aluno/candidaturas', ['vaga_id' => '1', 'vaga' => 'Estágio', 'empresa' => 'Empresa', 'carta_apresentacao' => 'Quero participar.'])
-            ->assertUnprocessable();
+        $rota = '/api/aluno/ficha-matricula';
+        $this->getJson($rota)->assertOk()->assertJsonPath('data.checklist.percentual', 0);
+        $this->patchJson('/api/aluno/perfil', ['telefone' => '(33) 99999-0001', 'habilidades' => ['PHP']])->assertOk();
 
         $dados = [
             'naturalidade' => 'Almenara', 'uf_naturalidade' => 'MG', 'data_nascimento' => '2004-01-01', 'filiacao' => 'Família Exemplo',
-            'estado_civil' => 'Solteiro', 'sexo' => 'Feminino', 'identidade' => '12345', 'orgao_expedidor' => 'SSP',
-            'logradouro' => 'Rua das Flores', 'numero' => '12', 'bairro' => 'Centro', 'cidade' => 'Almenara', 'uf' => 'MG', 'cep' => '39900000',
-            'serie_modulo_periodo' => '4º', 'turno' => 'Noturno',
+            'estado_civil' => 'Solteiro(a)', 'sexo' => 'Feminino', 'identidade' => '12345', 'orgao_expedidor' => 'SSP',
+            'serie_modulo_periodo' => '4', 'turno' => 'Noturno', 'telefone' => '(33) 99999-0002',
         ];
-        $this->patchJson('/api/aluno/perfil', $dados)->assertOk()->assertJsonPath('data.checklist.percentual', 67);
+        $this->patchJson($rota, $dados)->assertOk()->assertJsonPath('data.checklist.percentual', 33);
+        $this->patchJson($rota, [
+            'logradouro' => 'Rua das Flores', 'numero' => '12', 'bairro' => 'Centro', 'cidade' => 'Almenara', 'uf' => 'MG', 'cep' => '39900000',
+        ])->assertOk()->assertJsonPath('data.checklist.percentual', 67);
         $this->assertSame('Rua das Flores', $aluno->fresh()->dados_perfil['logradouro']);
         $pdf = $this->get('/api/aluno/ficha-matricula/pdf')->assertOk()->assertHeader('Content-Type', 'application/pdf');
         $this->assertStringStartsWith('%PDF-', $pdf->getContent());
@@ -38,12 +41,12 @@ class PerfilAlunoFichaTest extends TestCase
         $arquivo = fn () => UploadedFile::fake()->create('ficha.pdf', 30, 'application/pdf');
         $id = $this->post('/api/aluno/ficha-matricula', ['arquivo' => $arquivo()])->assertCreated()->json('data.id');
         $this->postJson('/api/aluno/ficha-matricula/enviar')->assertOk()->assertJsonPath('data.status', 'EM_ANALISE');
-        $this->getJson('/api/aluno/perfil')->assertJsonPath('data.checklist.completo', false);
+        $this->getJson($rota)->assertJsonPath('data.checklist.completo', false);
         $diretor = User::factory()->diretor()->create();
         Sanctum::actingAs($diretor);
         $this->patchJson("/api/diretor/fichas-matricula/{$id}", ['status' => 'NECESSITA_AJUSTES', 'observacoes' => 'Corrija o endereço.'])->assertOk();
         Sanctum::actingAs($user);
-        $this->getJson('/api/aluno/perfil')->assertJsonPath('data.ficha.observacoes', 'Corrija o endereço.');
+        $this->getJson($rota)->assertJsonPath('data.ficha.observacoes', 'Corrija o endereço.');
         $id = $this->post('/api/aluno/ficha-matricula', ['arquivo' => $arquivo()])->assertCreated()->json('data.id');
         $this->postJson('/api/aluno/ficha-matricula/enviar')->assertOk();
         Sanctum::actingAs($diretor);
@@ -58,11 +61,13 @@ class PerfilAlunoFichaTest extends TestCase
         $this->get("/api/diretor/fichas-matricula/{$id}/arquivo?direcao=1")->assertOk();
         $this->patchJson("/api/diretor/fichas-matricula/{$id}", ['status' => 'DEFERIDO'])->assertOk();
         Sanctum::actingAs($user);
-        $this->getJson('/api/aluno/perfil')->assertJsonPath('data.checklist.completo', true);
-        $this->patchJson('/api/aluno/perfil', ['logradouro' => 'Outra rua'])->assertUnprocessable();
+        $this->getJson($rota)->assertJsonPath('data.checklist.percentual', 100)->assertJsonPath('data.checklist.completo', true);
+        $this->patchJson($rota, ['logradouro' => 'Outra rua'])->assertUnprocessable();
         $this->post('/api/aluno/ficha-matricula', ['arquivo' => $arquivo()])->assertUnprocessable();
-        $this->postJson('/api/aluno/candidaturas', ['vaga_id' => '1', 'vaga' => 'Estágio', 'empresa' => 'Empresa', 'carta_apresentacao' => 'Quero participar.'])
-            ->assertCreated();
-        $this->assertDatabaseHas('candidaturas_vaga', ['aluno_id' => $aluno->id, 'vaga_id' => '1']);
+        $this->getJson('/api/aluno/perfil')->assertOk()
+            ->assertJsonPath('data.perfil.telefone', '(33) 99999-0001')->assertJsonPath('data.perfil.habilidades', ['PHP'])
+            ->assertJsonMissingPath('data.perfil.logradouro');
+        $this->patchJson('/api/aluno/perfil', ['resumo' => 'Portfólio atualizado depois da aprovação.'])->assertOk();
+        $this->getJson($rota)->assertJsonPath('data.perfil.telefone', '(33) 99999-0002')->assertJsonPath('data.checklist.percentual', 100);
     }
 }

@@ -18,6 +18,9 @@
 .perfil-aluno-secao span { color: #64748b; font-size: 13px; }
 .perfil-aluno-secao .perfil-aluno-secao-acao { margin-top: 8px; color: #198754; font-weight: 700; }
 .modal-perfil-secao .modal-body > .candidatura-card { margin: 0; border: 0; box-shadow: none; padding: 0; }
+.modal-perfil-secao .perfil-ficha-campos { display: grid; gap: 16px; }
+.modal-perfil-secao .perfil-ficha-campo { display: grid; gap: 4px; min-width: 0; }
+.modal-perfil-secao .perfil-ficha-campo > label { margin: 0; color: #334155; font-size: 14px; font-weight: 600; line-height: 1.35; }
 .perfil-aluno-edicao h2 { display: flex; align-items: center; gap: 8px; font-size: 18px; font-weight: 700; margin: 0 0 20px; }
 .perfil-aluno-edicao h2 svg { color: #198754; }
 .perfil-aluno-edicao label { margin: 16px 0 6px; font-weight: 600; }

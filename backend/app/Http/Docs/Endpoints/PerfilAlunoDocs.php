@@ -113,8 +113,8 @@ use OpenApi\Attributes as OA;
 )]
 
 #[OA\Get(
-    path: '/api/aluno/perfil',
-    summary: 'Consultar — Perfil e ficha de matrícula',
+    path: '/api/aluno/ficha-matricula',
+    summary: 'Consultar dados, situação e progresso da ficha de matrícula',
     tags: ['Perfil e ficha de matrícula'],
     security: [['bearerAuth' => []]],
     responses: [
@@ -127,8 +127,8 @@ use OpenApi\Attributes as OA;
 )]
 
 #[OA\Patch(
-    path: '/api/aluno/perfil',
-    summary: 'Atualizar — Perfil e ficha de matrícula',
+    path: '/api/aluno/ficha-matricula',
+    summary: 'Atualizar dados da ficha de matrícula',
     tags: ['Perfil e ficha de matrícula'],
     description: 'Atualização parcial dos dados editáveis do aluno. Nome, e-mail, CPF, matrícula e formação institucional são protegidos.',
     security: [['bearerAuth' => []]],
