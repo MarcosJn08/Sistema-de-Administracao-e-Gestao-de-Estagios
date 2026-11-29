@@ -118,6 +118,8 @@ function Login() {
 
   if (user) return <Navigate to={getPostLoginPath(user.role, location.state?.from)} replace />;
 
+  const consultaConvenio = ['/sage/empresa/convenio', '/sage/empresa/convenio-rejeitado'].includes(location.state?.from);
+
   return (
     <div className="login-container">
       <div className="login-image">
@@ -130,6 +132,9 @@ function Login() {
 
         {(error || sessionError) && <div className="alert alert-danger" role="alert">{error || sessionError}</div>}
         {notice && <div id="login-feature-notice" className="alert alert-info" role="status">{notice}</div>}
+        {consultaConvenio && <div className="alert alert-info" role="status">
+          Entre com a conta da empresa cadastrada para conferir a situação do convênio.
+        </div>}
         <form onSubmit={lidarComLogin} aria-busy={sending}>
         <Input
           semFormulario
@@ -181,6 +186,9 @@ function Login() {
             Solicitar cadastro da empresa
           </Link>
         </p>
+        {!consultaConvenio && <p className="text-center small mb-0">
+          <Link to="/sage/empresa/convenio" className="link-success fw-semibold">Conferir situação do convênio</Link>
+        </p>}
       </div>
       {recuperacaoAberta && <ModalRecuperacaoSenha
         emailInicial={identifier.includes('@') ? identifier : ''}

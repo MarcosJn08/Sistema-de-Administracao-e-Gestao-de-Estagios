@@ -66,6 +66,7 @@ trait EmpresaCadastroDocs
         path: '/api/empresas/me',
         operationId: 'empresaConsultarCadastro',
         summary: 'Consultar o cadastro da própria empresa',
+        description: 'Exige autenticação da conta vinculada à empresa. Retorna os dados do próprio cadastro e o identificador e status efetivo do convênio para acompanhar a proposta. Não existe consulta pública por CNPJ/CPF.',
         security: [['bearerAuth' => []]],
         tags: ['Empresas'],
         responses: [

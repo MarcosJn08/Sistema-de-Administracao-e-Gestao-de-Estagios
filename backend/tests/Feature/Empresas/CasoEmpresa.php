@@ -39,6 +39,14 @@ abstract class CasoEmpresa extends TestCase
         ]);
     }
 
+    protected function empresaVigente(): EmpresaConcedente
+    {
+        $empresa = $this->empresa();
+        $this->convenio($empresa);
+
+        return $empresa;
+    }
+
     protected function convenio(EmpresaConcedente $empresa, string $situacao = 'vigente'): ?Convenio
     {
         if ($situacao === 'ausente') {

@@ -26,6 +26,7 @@ use App\Http\Controllers\EncerramentoEstagioController;
 use App\Http\Controllers\EstagioController;
 use App\Http\Controllers\FrequenciaController;
 use App\Http\Controllers\OrientadorEstagioController;
+use App\Http\Middleware\ExigeConvenioEmpresaVigente;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/status', fn () => response()->json(['success' => true, 'message' => 'API funcionando corretamente.', 'data' => ['version' => '1.0.0'], 'errors' => []]));
@@ -80,6 +81,9 @@ Route::middleware(['auth:sanctum', 'account.active', 'ativo', 'throttle:api'])->
         Route::get('/empresas/me', [EmpresaCadastroController::class, 'show']);
         Route::put('/empresas/me', [EmpresaCadastroController::class, 'update']);
         Route::post('/empresas/me/reenviar', [EmpresaCadastroController::class, 'reenviar']);
+    });
+
+    Route::middleware(['role:empresa', ExigeConvenioEmpresaVigente::class])->group(function (): void {
         Route::get('/empresa/candidatos/{candidatura}', [TriagemCandidatoController::class, 'show'])->whereNumber('candidatura');
         Route::get('/empresa/candidatos/{candidatura}/curriculo', [TriagemCandidatoController::class, 'download'])
             ->whereNumber('candidatura')->name('empresa.candidatos.curriculo');
@@ -112,7 +116,7 @@ Route::middleware(['auth:sanctum', 'account.active', 'ativo', 'throttle:api'])->
     });
 });
 
-Route::middleware(['auth:sanctum', 'ativo', 'throttle:api'])->group(function () {
+Route::middleware(['auth:sanctum', 'ativo', 'throttle:api', ExigeConvenioEmpresaVigente::class.':estagios'])->group(function () {
     Route::prefix('aluno/ficha-matricula')->middleware('account.active')->group(function (): void {
         Route::get('/', [FichaMatriculaController::class, 'show']);
         Route::patch('/', [FichaMatriculaController::class, 'update']);

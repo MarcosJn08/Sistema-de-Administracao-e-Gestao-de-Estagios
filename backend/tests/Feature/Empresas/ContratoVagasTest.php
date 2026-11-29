@@ -72,12 +72,21 @@ class ContratoVagasTest extends CasoEmpresa
             $resposta->assertOk()->assertJsonPath('data.publicada', true);
             $this->assertNotNull($vaga->fresh()->data_publicacao);
         } else {
-            $resposta->assertUnprocessable()->assertJsonValidationErrors($situacao === 'vigente' ? 'curso_id' : 'status');
+            if ($situacao === 'vigente') {
+                $resposta->assertUnprocessable()->assertJsonValidationErrors('curso_id');
+            } else {
+                $resposta->assertForbidden();
+            }
             $this->assertNull($vaga->fresh()->data_publicacao);
         }
         $this->assertSame($publica ? StatusVaga::ATIVA : StatusVaga::RASCUNHO, $vaga->fresh()->status);
-        $this->getJson('/api/empresa/vagas')->assertOk()->assertJsonPath('data.pode_publicar', $situacao === 'vigente')
-            ->assertJsonPath('data.metricas.vagas_ativas', $publica ? 1 : 0);
+        $painel = $this->getJson('/api/empresa/vagas');
+        if ($situacao === 'vigente') {
+            $painel->assertOk()->assertJsonPath('data.pode_publicar', true)
+                ->assertJsonPath('data.metricas.vagas_ativas', $publica ? 1 : 0);
+        } else {
+            $painel->assertForbidden();
+        }
         $this->getJson('/api/vagas')->assertOk()->assertJsonPath('data.total', $publica ? 1 : 0);
     }
 
@@ -132,7 +141,7 @@ class ContratoVagasTest extends CasoEmpresa
     #[DataProvider('dadosInvalidos')]
     public function test_criacao_e_edicao_validam_campos_sem_gravacao_parcial(string $metodo, string $campo, mixed $valor, string $erro): void
     {
-        $empresa = $this->empresa();
+        $empresa = $this->empresaVigente();
         $curso = $this->curso();
         $this->autenticar($empresa->user);
         $url = '/api/empresa/vagas';
@@ -169,9 +178,9 @@ class ContratoVagasTest extends CasoEmpresa
     }
 
     #[DataProvider('limitesValidos')]
-    public function test_limites_validos_no_rascunho_nao_exigem_convenio(string $campo, mixed $valor, mixed $normalizado): void
+    public function test_limites_validos_no_rascunho_com_convenio_vigente(string $campo, mixed $valor, mixed $normalizado): void
     {
-        $empresa = $this->empresa();
+        $empresa = $this->empresaVigente();
         $this->autenticar($empresa->user);
         $this->postJson('/api/empresa/vagas', [...$this->dadosVaga($this->curso()), $campo => $valor])
             ->assertCreated()->assertJsonPath("data.$campo", $normalizado)

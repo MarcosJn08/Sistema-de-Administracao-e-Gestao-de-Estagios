@@ -29,13 +29,13 @@ function Confirmacao() {
             <i className="bi bi-info-circle-fill"></i>
             <span>
               Você receberá um e-mail quando houver atualizações.
-              O processo pode levar até 5 dias úteis.
+              O processo pode levar até 5 dias úteis. Você também pode acompanhar o convênio fazendo login na sua conta.
             </span>
           </div>
         </section>
 
         <div className="area-login">
-          <Button texto="Fazer Login" tipo="botao-com-fundo" href="/sage/login">
+          <Button texto="Conferir situação do convênio" tipo="botao-com-fundo" href="/sage/empresa/convenio">
             <i className="bi bi-chevron-right"></i>
           </Button>
         </div>

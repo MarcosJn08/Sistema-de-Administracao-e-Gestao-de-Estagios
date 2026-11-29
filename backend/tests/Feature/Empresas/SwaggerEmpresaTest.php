@@ -110,6 +110,10 @@ class SwaggerEmpresaTest extends TestCase
         $this->assertSame('binary', $paths['/api/empresas/cadastro/previa']['post']['responses'][200]['content']['application/pdf']['schema']['format']);
         $this->assertSame('#/components/schemas/EmpresaDocumentosUpload',
             $paths['/api/empresas/me/reenviar']['post']['requestBody']['content']['multipart/form-data']['schema']['$ref']);
+        $this->assertStringContainsString('Não existe consulta pública por CNPJ/CPF.',
+            $paths['/api/empresas/me']['get']['description']);
+        $this->assertStringContainsString('outra empresa recebe 404',
+            strtolower($paths['/api/convenios/{convenio}']['get']['description']));
         foreach (['contrato_social', 'certidao_receita', 'registro_profissional', 'comprovante_endereco', 'solicitacao_assinada', 'salubridade_assinada'] as $campo) {
             $this->assertSame('binary', $schemas['EmpresaDocumentosUpload']['properties'][$campo]['format']);
         }
