@@ -52,7 +52,7 @@ function prepararVinculo(discente, estagio) {
       motivoEncerramento: estagio.motivo_encerramento,
     },
     progresso: {
-      horasConcluidas: estagio.horas_cumpridas,
+      horasConcluidas: discente.horas_curriculares,
       horasEstagio: estagio.horas_cumpridas,
       metaHoras: discente.carga_horaria_exigida,
     },

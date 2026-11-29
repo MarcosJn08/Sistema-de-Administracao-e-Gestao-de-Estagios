@@ -23,7 +23,7 @@ class EstagioCanceladoDesvioFuncaoNotification extends Notification implements S
         return (new MailMessage)
             ->subject('SAGE — Estágio cancelado por desvio de função')
             ->line('Seu estágio foi cancelado após a avaliação pedagógica.')
-            ->line('As horas já contabilizadas foram preservadas.')
+            ->line('As horas já registradas continuam no histórico deste estágio, mas não contam para a carga horária obrigatória do curso.')
             ->action('Ver estágio', rtrim(config('app.frontend_url'), '/').'/sage/aluno/estagios/'.$this->estagioId);
     }
 }

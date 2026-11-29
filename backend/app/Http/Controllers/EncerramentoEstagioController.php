@@ -18,7 +18,7 @@ class EncerramentoEstagioController extends Controller
     {
         $estagio = $service->cancelarDesvioFuncao($estagio, $request->user(), $request->validated('justificativa_pedagogica'));
 
-        return $this->successResponse($estagio, 'Estágio cancelado por desvio de função.');
+        return $this->resposta($estagio, 'Estágio cancelado por desvio de função.');
     }
 
     public function encerrar(Request $request, Estagio $estagio, EncerramentoEstagioService $service): JsonResponse
@@ -27,6 +27,13 @@ class EncerramentoEstagioController extends Controller
         $dados = $request->validate(['motivo' => ['required', 'string', 'max:2000']]);
         $estagio = $service->encerrar($estagio, $request->user(), $dados['motivo']);
 
-        return $this->successResponse($estagio, 'Estágio encerrado.');
+        return $this->resposta($estagio, 'Estágio encerrado.');
+    }
+
+    private function resposta(Estagio $estagio, string $mensagem): JsonResponse
+    {
+        $estagio->setAttribute('horas_curriculares', $estagio->aluno()->firstOrFail()->carga_horaria_cumprida);
+
+        return $this->successResponse($estagio, $mensagem);
     }
 }

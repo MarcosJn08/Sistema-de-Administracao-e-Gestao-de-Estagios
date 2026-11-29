@@ -43,12 +43,15 @@ export default function FormAcaoDiretor({ acao, aluno, estagio, salvando, aoSalv
         <p>Ensino Médio Integrado: até 40h de pesquisa/extensão. Informe o total validado; ele substitui o total atual de {aluno.progresso.horasProjeto}h.</p>
         <label>Total de horas de projetos<input name="horas" type="number" min="0" max="40" step="any" defaultValue={aluno.progresso.horasProjeto} required /></label>
       </>}
+      {(cancelando || encerrando) && <p>
+        Confirme o estágio <strong>#{estagio.id} — {estagio.empresa}</strong> de {aluno.nome}.
+        {estagio.dataInicio && estagio.dataFim && ` Vigência: ${estagio.dataInicio} a ${estagio.dataFim}.`}
+      </p>}
       {cancelando && <label>Parecer pedagógico
         <textarea name="justificativa_pedagogica" rows={4} required minLength={MINIMO_PARECER} maxLength={2000}
           disabled={salvando} aria-describedby="parecer-pedagogico-ajuda" />
         <span id="parecer-pedagogico-ajuda">Descreva o desvio ou a incompatibilidade com o PPC em pelo menos {MINIMO_PARECER} caracteres.</span>
       </label>}
-      {encerrando && <p>O contrato de {aluno.nome} com {estagio.empresa} será marcado como encerrado.</p>}
       {['horas', 'encerrar'].includes(acao) && <label>{acao === 'horas' ? 'Projeto e justificativa' : 'Justificativa do encerramento'}
         <textarea name="motivo" rows={3} required maxLength={encerrando ? 2000 : 1000} disabled={salvando} />
       </label>}

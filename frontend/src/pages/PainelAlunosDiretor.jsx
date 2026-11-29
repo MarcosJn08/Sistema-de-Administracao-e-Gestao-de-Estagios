@@ -54,7 +54,7 @@ function exibirEstagioDoAluno(aluno, vinculos = [], estagioSelecionadoId = null)
       ...aluno.progresso,
       metaHoras: discente.carga_horaria_exigida ?? 0,
       horasEstagio: estagio.horas_cumpridas,
-      horasConcluidas: estagio.horas_cumpridas + aluno.progresso.horasProjeto,
+      horasConcluidas: discente.horas_curriculares,
     },
   };
 }
@@ -123,8 +123,9 @@ function PainelAlunosDiretor() {
   }, []);
   const alunosExibidos = alunos.map((aluno) => exibirEstagioDoAluno(aluno, vinculosPorAluno.get(aluno.alunoId)));
   const alunoEmEdicao = alunos.find((aluno) => aluno.id === alunoSelecionadoId);
-  const alunoSelecionado = alunoEmEdicao && exibirEstagioDoAluno(alunoEmEdicao, vinculosPorAluno.get(alunoEmEdicao.alunoId), estagioSelecionadoId);
-  const estagiosDoAluno = (vinculosPorAluno.get(alunoSelecionado?.alunoId) ?? []).filter(vinculoPodeSerAlterado);
+  const vinculosDoAluno = vinculosPorAluno.get(alunoEmEdicao?.alunoId) ?? [];
+  const alunoSelecionado = alunoEmEdicao && exibirEstagioDoAluno(alunoEmEdicao, vinculosDoAluno, estagioSelecionadoId);
+  const estagiosDoAluno = vinculosDoAluno.filter(vinculoPodeSerAlterado);
   const atualizarAluno = (acao) => {
     const atualizado = aplicarAcaoAluno(alunoEmEdicao, acao, { perfil: dadosDiretor.diretor.role, alunos });
     setAlunos((atuais) => atuais.map((aluno) => aluno.id === atualizado.id ? atualizado : aluno));
@@ -337,6 +338,8 @@ function PainelAlunosDiretor() {
       ) : (
         <DetalhesAluno key={alunoSelecionadoId} aberto aluno={alunoSelecionado} perfil={dadosDiretor.diretor.role}
           aoAtualizar={atualizarAluno} aoVincularProfessor={() => setVinculoAberto(true)}
+          contratos={vinculosDoAluno.map(({ estagio }) => estagio)} contratoSelecionadoId={estagioSelecionadoId}
+          aoSelecionarContrato={setEstagioSelecionadoId} carregandoContratos={carregandoVinculos}
           aoFechar={fecharDetalhes} aoFinalizarEstagio={registrarFinalizacao} />
       ))}
       <ModalCadastroAluno key={cadastroAberto ? 'cadastro-aberto' : 'cadastro-fechado'} aberto={cadastroAberto}

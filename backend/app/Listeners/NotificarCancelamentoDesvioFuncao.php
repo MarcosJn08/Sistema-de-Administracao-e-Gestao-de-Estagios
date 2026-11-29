@@ -3,12 +3,14 @@
 namespace App\Listeners;
 
 use App\Events\EstagioCanceladoDesvioFuncaoEvent;
-use App\Notifications\EstagioCanceladoDesvioFuncaoNotification;
+use App\Services\NotificacoesCancelamentoEstagioService;
 
 class NotificarCancelamentoDesvioFuncao
 {
+    public function __construct(private readonly NotificacoesCancelamentoEstagioService $notificacoes) {}
+
     public function handle(EstagioCanceladoDesvioFuncaoEvent $evento): void
     {
-        $evento->estagio->aluno->usuario?->notify(new EstagioCanceladoDesvioFuncaoNotification($evento->estagio->id));
+        $this->notificacoes->processar($evento->estagio->id);
     }
 }

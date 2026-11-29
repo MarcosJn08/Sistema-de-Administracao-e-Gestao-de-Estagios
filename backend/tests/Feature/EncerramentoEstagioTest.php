@@ -8,9 +8,11 @@ use App\Models\Estagio;
 use App\Models\ProfessorOrientador;
 use App\Models\User;
 use App\Notifications\EstagioCanceladoDesvioFuncaoNotification;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Notification;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -172,7 +174,35 @@ class EncerramentoEstagioTest extends TestCase
 
         $this->assertSame(StatusEstagio::EM_ANDAMENTO, $estagio->refresh()->status);
         $this->assertDatabaseCount('historico_estagios', 0);
+        $this->assertDatabaseCount('notificacoes_cancelamento_estagio', 0);
         Notification::assertNothingSent();
+    }
+
+    public function test_falha_na_fila_preserva_a_notificacao_para_reprocessar_uma_vez(): void
+    {
+        Exceptions::fake();
+        $estagio = Estagio::factory()->create(['status' => StatusEstagio::EM_ANDAMENTO]);
+        config([
+            'queue.default' => 'test_indisponivel',
+            'queue.connections.test_indisponivel' => [...config('queue.connections.database'), 'table' => 'fila_inexistente'],
+        ]);
+
+        $rota = $this->rota($estagio, 'cancelar-desvio-funcao');
+        $dados = ['justificativa_pedagogica' => self::PARECER];
+        $this->actingAs($estagio->orientador->usuario, 'sanctum')->postJson($rota, $dados)
+            ->assertOk()->assertJsonPath('data.status', 'CANCELADO_DESVIO_FUNCAO');
+
+        Exceptions::assertReported(QueryException::class);
+        $this->assertDatabaseHas('notificacoes_cancelamento_estagio', ['estagio_id' => $estagio->id, 'processado_em' => null]);
+        $this->assertDatabaseCount('jobs', 0);
+
+        config(['queue.default' => 'database']);
+        $this->postJson($rota, $dados)->assertOk();
+        $this->artisan('estagios:reprocessar-notificacoes-cancelamento')->assertSuccessful();
+        $this->artisan('estagios:reprocessar-notificacoes-cancelamento')->assertSuccessful();
+        $this->assertDatabaseCount('historico_estagios', 1);
+        $this->assertDatabaseCount('jobs', 1);
+        $this->assertNotNull(DB::table('notificacoes_cancelamento_estagio')->where('estagio_id', $estagio->id)->value('processado_em'));
     }
 
     public function test_administrative_closure_requires_a_director_and_formal_reason(): void

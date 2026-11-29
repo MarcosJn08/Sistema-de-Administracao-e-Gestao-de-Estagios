@@ -171,10 +171,10 @@ Ativar exige TCE, plano de atividades e ficha de matrícula deferidos, apólice 
 
 ### Reprovação pedagógica e encerramento administrativo
 
-- `POST /api/estagios/{id}/cancelar-desvio-funcao` aplica a RN08 por desvio de função ou incompatibilidade com o PPC a um estágio submetido para análise pedagógica (`EM_ANALISE`) ou em `EM_ANDAMENTO`. O Diretor ou o Professor Orientador atribuído envia `justificativa_pedagogica`, com 20 a 2.000 caracteres. O novo estado é `CANCELADO_DESVIO_FUNCAO`. Após a confirmação da transação, `EstagioCanceladoDesvioFuncaoEvent` aciona uma notificação ao aluno pelo e-mail e pela fila configurados no SAGE.
+- `POST /api/estagios/{id}/cancelar-desvio-funcao` aplica a RN08 por desvio de função ou incompatibilidade com o PPC a um estágio submetido para análise pedagógica (`EM_ANALISE`) ou em `EM_ANDAMENTO`. O Diretor ou o Professor Orientador atribuído envia `justificativa_pedagogica`, com 20 a 2.000 caracteres. O novo estado é `CANCELADO_DESVIO_FUNCAO`. A transação registra também a notificação pendente. Após o commit, a notificação é encaminhada à fila configurada no SAGE. Se o enfileiramento falhar, o agendador tenta novamente a cada cinco minutos. Para reprocessar manualmente, use `php artisan estagios:reprocessar-notificacoes-cancelamento`. Mantenha o scheduler e o worker de fila ativos.
 - `POST /api/estagios/{id}/encerrar` aceita `RASCUNHO`, `EM_ANALISE` e `EM_ANDAMENTO`. Somente o Diretor pode enviar o `motivo` formal obrigatório, de até 2.000 caracteres. O novo estado é `ENCERRADO`.
 
-As duas operações registram estado anterior, novo estado, autor, justificativa e data em `historico_estagios`. O resultado é `200` com o estágio atualizado em `data`. Repetir uma solicitação válida para o mesmo estado preserva o primeiro registro e envia a notificação apenas uma vez. A rota `PATCH /api/estagios/{estagio}/status` continua exclusiva do Diretor e usa as mesmas regras de transição. Para o cancelamento, o Diretor envia o parecer no campo `motivo`, com 20 a 2.000 caracteres.
+As duas operações registram estado anterior, novo estado, autor, justificativa e data em `historico_estagios`. O resultado das rotas `POST` é `200` com o estágio atualizado e `data.horas_curriculares`. Repetir uma solicitação válida para o mesmo estado preserva o primeiro registro e não cria outra notificação. A rota `PATCH /api/estagios/{estagio}/status` continua exclusiva do Diretor e usa as mesmas regras de transição. Para o cancelamento, o Diretor envia o parecer no campo `motivo`, com 20 a 2.000 caracteres.
 
 ### Permissões dos participantes
 
@@ -217,7 +217,7 @@ Uploads entram em `EM_ANALISE`. Um documento em análise/deferido bloqueia outro
 
 Lançamentos e assinaturas exigem estágio em andamento. Um registro por dia, dentro do período contratual, sem data futura. Saída deve ser posterior à entrada no mesmo dia. Horas são calculadas no servidor; não envie `horas_diarias` ou `assinado_supervisor`. Frequências assinadas não podem ser editadas. O modelo considera um intervalo contínuo por dia.
 
-O saldo exigido pelo curso soma o diário assinado, as horas de presença em campo e as folhas de frequência mensais aprovadas. Estágios cancelados por desvio de função ficam fora desse cálculo. O histórico e o detalhe do estágio continuam exibindo as frequências e horas já registradas. O cancelamento impede novos lançamentos. Frequências pendentes continuam sem crédito. O campo legado `alunos.carga_horaria_cumprida` serve para compatibilidade. Valores antigos sem frequência precisam de reconciliação.
+O saldo exigido pelo curso soma o diário assinado, as horas de presença em campo e as folhas de frequência mensais aprovadas. Estágios cancelados por desvio de função ficam fora desse cálculo. Nas rotas de orientação, `horas_curriculares` é o total válido do aluno, e `estagios[].horas_cumpridas` é o total registrado em cada vínculo. O cancelamento bloqueia novos lançamentos e aprovações de folhas mensais, sem apagar o histórico. Frequências pendentes continuam sem crédito. O campo legado `alunos.carga_horaria_cumprida` serve para compatibilidade. Valores antigos sem frequência precisam de reconciliação.
 
 ## Complementos, relatório e avaliações
 

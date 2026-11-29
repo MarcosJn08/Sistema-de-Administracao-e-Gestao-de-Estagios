@@ -3,12 +3,20 @@
 namespace App\Models;
 
 use App\Enums\StatusEstagio;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 
 class Aluno extends Model
 {
     use HasFactory;
+
+    private const SOMAS_HORAS_CURRICULARES = [
+        'horas_diario_creditadas' => ['diariosComCredito', 'horas_diarias'],
+        'horas_campo_creditadas' => ['frequenciasCampoComCredito', 'horas_cumpridas'],
+        'horas_mensais_creditadas' => ['folhasMensaisComCredito', 'total_horas_mes'],
+    ];
 
     protected $fillable = [
         'usuario_id',
@@ -42,20 +50,43 @@ class Aluno extends Model
 
     public function getCargaHorariaCumpridaAttribute(): float
     {
-        $estagiosComCredito = fn ($query) => $query->where('aluno_id', $this->id)
-            ->where('status', '!=', StatusEstagio::CANCELADO_DESVIO_FUNCAO);
+        $horas = 0;
+        foreach (self::SOMAS_HORAS_CURRICULARES as $alias => [$relacao, $coluna]) {
+            $horas += (float) (array_key_exists($alias, $this->attributes)
+                ? $this->attributes[$alias]
+                : $this->{$relacao}()->sum($coluna));
+        }
 
-        $horasDiario = (float) DiarioFrequencia::whereHas('estagio', $estagiosComCredito)
-            ->where('assinado_supervisor', true)
-            ->sum('horas_diarias');
-        $horasCampo = (float) FrequenciaDiariaCampo::whereHas('estagio', $estagiosComCredito)
-            ->where('presente', true)
-            ->sum('horas_cumpridas');
-        $horasMensais = (float) FrequenciaMensal::whereHas('estagio', $estagiosComCredito)
-            ->where('status', 'APROVADO')
-            ->sum('total_horas_mes');
+        return $horas;
+    }
 
-        return $horasDiario + $horasCampo + $horasMensais;
+    public function scopeComHorasCurriculares(Builder $query): Builder
+    {
+        foreach (self::SOMAS_HORAS_CURRICULARES as $alias => [$relacao, $coluna]) {
+            $query->withSum("$relacao as $alias", $coluna);
+        }
+
+        return $query;
+    }
+
+    public function diariosComCredito(): HasManyThrough
+    {
+        return $this->frequenciasComCredito(DiarioFrequencia::class)->where('diarios_frequencia.assinado_supervisor', true);
+    }
+
+    public function frequenciasCampoComCredito(): HasManyThrough
+    {
+        return $this->frequenciasComCredito(FrequenciaDiariaCampo::class)->where('frequencias_diarias_campo.presente', true);
+    }
+
+    public function folhasMensaisComCredito(): HasManyThrough
+    {
+        return $this->frequenciasComCredito(FrequenciaMensal::class)->where('frequencias_mensais.status', 'APROVADO');
+    }
+
+    private function frequenciasComCredito(string $modelo): HasManyThrough
+    {
+        return $this->hasManyThrough($modelo, Estagio::class)->where('estagios.status', '!=', StatusEstagio::CANCELADO_DESVIO_FUNCAO);
     }
 
     public function cargaHorariaExigida(): int
