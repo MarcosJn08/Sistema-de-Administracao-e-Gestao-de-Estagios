@@ -17,6 +17,7 @@ use OpenApi\Attributes as OA;
 #[OA\Tag(name: 'Vitrine de vagas', description: 'Consulta pública de vagas com inscrições abertas.')]
 #[OA\Tag(name: 'Candidaturas', description: 'Inscrição do aluno e consulta ao próprio histórico.')]
 #[OA\Tag(name: 'Triagem de candidatos', description: 'Consulta e avaliação de candidatos às vagas da própria empresa.')]
+#[OA\Tag(name: 'Documentos oficiais', description: 'Emissão de certidão, TCE em PDF e validação pública por código.')]
 #[OA\SecurityScheme(
     securityScheme: 'bearerAuth',
     type: 'http',

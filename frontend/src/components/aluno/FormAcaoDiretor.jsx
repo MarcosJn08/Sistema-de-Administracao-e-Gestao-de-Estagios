@@ -9,7 +9,7 @@ const titulos = {
 const confirmacoes = {
   'cancelar-desvio-funcao': 'Confirmar reprovação',
   encerrar: 'Confirmar encerramento',
-  homologar: 'Confirmar e baixar prévia',
+  homologar: 'Confirmar homologação',
 };
 
 export default function FormAcaoDiretor({ acao, aluno, estagio, salvando, aoSalvar, aoCancelar, cursos = [], turmas = [] }) {
@@ -68,7 +68,7 @@ export default function FormAcaoDiretor({ acao, aluno, estagio, salvando, aoSalv
       {['horas', 'encerrar'].includes(acao) && <label>{acao === 'horas' ? 'Projeto e justificativa' : 'Justificativa do encerramento'}
         <textarea name="motivo" rows={3} required maxLength={encerrando ? 2000 : 1000} disabled={salvando} />
       </label>}
-      {acao === 'homologar' && <p>{aluno.nome} cumpriu {aluno.progresso.horasConcluidas}h de {aluno.progresso.metaHoras}h obrigatórias. A homologação será registrada nesta sessão e será baixada uma prévia da certidão. A emissão oficial depende da assinatura institucional.</p>}
+      {acao === 'homologar' && <p>Confirme a homologação do estágio <strong>#{estagio.id} — {estagio.empresa}</strong> de {aluno.nome}. O sistema verifica a carga horária e o relatório aprovado antes de liberar a certidão oficial.</p>}
       <div className="perfil-aluno-acoes">
         <button type="submit" disabled={salvando}
           className={`perfil-aluno-botao ${cancelando || encerrando ? 'perfil-aluno-botao-perigo' : 'perfil-aluno-botao-primario'}`}>

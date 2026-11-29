@@ -6,7 +6,7 @@ import Button from '../Button/Button.jsx';
 import FormAcaoDiretor from './FormAcaoDiretor.jsx';
 import useDocumentosDiretor from '../../hooks/useDocumentosDiretor.js';
 import DocumentoAluno from './DocumentoAluno.jsx';
-import { baixarPreviaCertidao, finalizarEstagio, podeHomologarHoras, situacoesEstagio } from '../../utils/gestaoAluno.js';
+import { baixarCertidao, finalizarEstagio, homologarConclusao, situacoesEstagio } from '../../utils/gestaoAluno.js';
 import './DetalhesAluno.css';
 
 function Campo({ titulo, children, destaque = false }) {
@@ -27,6 +27,8 @@ function DetalhesAluno({
 }) {
   const [acao, setAcao] = useState(null);
   const [mensagem, setMensagem] = useState('');
+  const [erroCertidao, setErroCertidao] = useState('');
+  const [baixandoCertidao, setBaixandoCertidao] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [estagioFinalizado, setEstagioFinalizado] = useState(null);
   const consultarDocumentos = perfil === 'diretor' && aberto && Boolean(aluno?.alunoId);
@@ -47,7 +49,9 @@ function DetalhesAluno({
   const podeEncerrar = Boolean(estagio?.id) && STATUS_ENCERRAVEIS.includes(estagio.status);
   const canceladoPorDesvio = estagio?.status === 'CANCELADO_DESVIO_FUNCAO';
   const estagioEditavel = aluno.estagio && !['Encerrado', 'Concluído', situacoesEstagio.CANCELADO_DESVIO_FUNCAO].includes(situacao);
-  const podeHomologar = !canceladoPorDesvio && podeHomologarHoras(aluno);
+  const certidaoDisponivel = estagio?.status === 'CONCLUIDO' && Boolean(estagio.certidaoDisponivel);
+  const podeHomologar = Boolean(estagio?.id)
+    && ['EM_ANDAMENTO', 'CONCLUIDO'].includes(estagio.status) && !certidaoDisponivel;
 
   const abrirAcao = (tipo) => {
     setAcao(tipo);
@@ -59,13 +63,26 @@ function DetalhesAluno({
     setSalvando(true);
     try {
       await aoAtualizar(alteracao);
-      if (alteracao.tipo === 'homologar') baixarPreviaCertidao(aluno);
       setAcao(null);
       setMensagem(alteracao.tipo === 'cadastro' ? 'Cadastro atualizado.' : 'Alteração registrada nesta sessão.');
     } finally { setSalvando(false); }
   };
 
   const salvarAcao = async (alteracao) => {
+    if (alteracao.tipo === 'homologar') {
+      if (!diretor || bloqueiaFinalizacao || !podeHomologar) return;
+      setSalvando(true);
+      try {
+        const resultado = await homologarConclusao(estagio.id);
+        setEstagioFinalizado({ ...estagio, status: resultado.status, certidaoDisponivel: Boolean(resultado.homologado_em) });
+        setAcao(null);
+        setMensagem('Conclusão homologada. A certidão oficial está disponível.');
+        aoFinalizarEstagio?.(resultado);
+      } finally {
+        setSalvando(false);
+      }
+      return;
+    }
     if (!['cancelar-desvio-funcao', 'encerrar'].includes(alteracao.tipo)) return salvar(alteracao);
     if (bloqueiaFinalizacao || (alteracao.tipo === 'encerrar' ? !podeEncerrar : !podeReprovar)) return;
 
@@ -85,6 +102,18 @@ function DetalhesAluno({
       aoFinalizarEstagio?.(resultado);
     } finally {
       setSalvando(false);
+    }
+  };
+
+  const baixarPdf = async () => {
+    setBaixandoCertidao(true);
+    setErroCertidao('');
+    try {
+      await baixarCertidao(estagio.id);
+    } catch (error) {
+      setErroCertidao(error.message);
+    } finally {
+      setBaixandoCertidao(false);
     }
   };
 
@@ -133,6 +162,7 @@ function DetalhesAluno({
             onChange={(e) => {
               setAcao(null);
               setMensagem('');
+              setErroCertidao('');
               setEstagioFinalizado(null);
               aoSelecionarContrato(e.target.value ? Number(e.target.value) : null);
             }}>
@@ -211,15 +241,18 @@ function DetalhesAluno({
               {canceladoPorDesvio && <p className="perfil-aluno-ajuda">As horas deste estágio cancelado continuam no histórico, mas não contam para a carga horária do curso.</p>}
               {diretor && <div className="perfil-aluno-homologacao">
                 <p className="perfil-aluno-ajuda">Créditos de pesquisa/extensão: até 40h para o Ensino Médio Integrado.</p>
-                {progresso.homologadoEm ? <>
-                  <p className="perfil-aluno-sucesso">Carga horária homologada nesta sessão.</p>
-                  <button type="button" className="perfil-aluno-botao" onClick={() => baixarPreviaCertidao(aluno)}>Baixar prévia da certidão</button>
+                {erroCertidao && <p className="perfil-aluno-erro" role="alert">{erroCertidao}</p>}
+                {certidaoDisponivel ? <>
+                  <p className="perfil-aluno-sucesso">Conclusão homologada pela Direção.</p>
+                  <button type="button" className="perfil-aluno-botao" disabled={baixandoCertidao} onClick={baixarPdf}>
+                    {baixandoCertidao ? 'Baixando…' : 'Baixar certidão oficial (PDF)'}
+                  </button>
                 </> : <>
                   <button type="button" className="perfil-aluno-botao perfil-aluno-botao-primario perfil-aluno-botao-homologar"
-                    disabled={salvando || !podeHomologar} onClick={() => setAcao('homologar')}>
-                    Homologar Carga Horária e Emitir Certidão
+                    disabled={bloqueiaFinalizacao || !podeHomologar} onClick={() => setAcao('homologar')}>
+                    Homologar conclusão
                   </button>
-                  {!podeHomologar && <p className="perfil-aluno-ajuda">Disponível ao cumprir a carga horária obrigatória, em estágio não encerrado.</p>}
+                  <p className="perfil-aluno-ajuda">A certidão exige relatório aprovado e carga horária cumprida no sistema.</p>
                 </>}
               </div>}
             </section>

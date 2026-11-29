@@ -49,7 +49,7 @@ Para testes, use as factories em `backend/database/factories/`, por exemplo `Con
 | Método e rota | Acesso | Operação |
 | --- | --- | --- |
 | `POST /api/empresas/cadastro` | Público, limitado a 5 tentativas/min por IP | Cria conta de empresa, concedente, proposta pendente e documentos em uma operação. |
-| `GET /api/empresas/me` | Empresa | Retorna o próprio cadastro e a situação do convênio. |
+| `GET /api/empresas/me` | Empresa autenticada | Retorna o próprio cadastro e o identificador, status efetivo e vencimento do convênio. Não há consulta pública por CNPJ/CPF. |
 | `PUT /api/empresas/me` | Empresa | Atualiza os dados de contato, endereço, atividade e, para PJ, representante. |
 | `POST /api/empresas/me/reenviar` | Empresa, com proposta devolvida | Substitui os arquivos indicados (opcionais), registra o reenvio e volta para análise. |
 
@@ -67,7 +67,7 @@ Os documentos ficam em `storage/app/private/documentos_empresa`, com nome gerado
 | Método e rota | Acesso | Operação |
 | --- | --- | --- |
 | `GET /api/convenios` | Diretor / empresa titular | Lista paginada. Filtros: `busca`, `status`, `page`, `per_page` (máximo 50). |
-| `GET /api/convenios/{id}` | Diretor / empresa titular | Detalhes, documentos e histórico. |
+| `GET /api/convenios/{id}` | Diretor / empresa titular autenticada | Detalhes, documentos e histórico, inclusive pareceres. A empresa só acessa o próprio convênio em qualquer status; convênio de outra empresa retorna 404. |
 | `GET /api/convenios/{id}/documentos/{documento}/download` | Diretor / empresa titular | Download privado e restrito àquele convênio. |
 | `PUT /api/convenios/{id}` | Diretor | Altera `numero_processo` (string de até 80 caracteres ou `null`); não altera status nem datas. |
 | `POST /api/convenios/{id}/homologar` | Diretor | Homologa uma proposta pendente. |
@@ -176,5 +176,29 @@ Na segunda etapa do cadastro, a concedente gera a minuta da solicitação, visua
 
 Na interface da Direção, abra **Empresas → Avaliar proposta** para consultar a solicitação e seus anexos e registrar a decisão. Em **Ver detalhes**, consulte o histórico. O diretor também pode editar o número do processo e renovar um convênio homologado mediante envio do termo de renovação em PDF.
 
+Para a empresa, o atalho **Conferir situação do convênio** abre o acompanhamento após o login. Lá ficam o protocolo, a situação atual, o parecer, os anexos e o reenvio, quando permitido. O e-mail avisa sobre a decisão e aponta para a tela autenticada correspondente, sem incluir o parecer.
+
+Somente empresas com convênio vigente têm acesso à gestão de vagas, candidaturas e estágios. Empresas com propostas pendentes ou devolvidas usam **Meu convênio**. A proposta rejeitada abre uma tela própria com o motivo e a opção de iniciar nova tentativa com a mesma conta; após o reenvio, ela volta para análise sem liberar as demais funções.
+
 - `POST /api/empresas/cadastro/previa`: retorna a minuta em PDF sem criar registros e sem receber a senha.
 - `POST /api/empresas/cadastro`: recebe a solicitação em `solicitacao_assinada` (PDF de até 5 MB), junto aos demais anexos. Para aceitar o máximo combinado dos quatro arquivos no PHP, configure `upload_max_filesize` para pelo menos `5M` e `post_max_size` acima de `20M`.
+
+### Notificações das decisões e teste com Mailpit
+
+Ao homologar, rejeitar ou devolver uma proposta para correções, a API registra a decisão e agenda `NotificarDecisaoConvenioJob` após a transação. O e-mail vai para o endereço da conta da empresa. Homologação e devolução apontam para `/sage/empresa/convenio`; rejeição aponta para `/sage/empresa/convenio-rejeitado`. As rotas pedem login, preservam o destino durante a autenticação e não incluem o parecer no e-mail.
+
+Para conferir o envio localmente:
+
+1. Inicie `mailpit` e abra `http://localhost:8025`.
+2. Em `backend/.env`, configure `MAIL_MAILER=smtp`, `MAIL_HOST=127.0.0.1`, `MAIL_PORT=1025`, `MAIL_USERNAME=null`, `MAIL_PASSWORD=null`, `MAIL_SCHEME=null`, `FRONTEND_URL=http://localhost:5173` e, para entrega imediata local, `QUEUE_CONNECTION=sync`. Depois rode `php artisan config:clear` em `backend/`.
+3. Com o backend e o frontend iniciados, cadastre uma empresa usando um e-mail que você consiga identificar no Mailpit. Entre como Diretor e abra **Empresas → Avaliar proposta**. Para homologar, anexe antes os dois documentos revisados exigidos; para rejeitar ou devolver para correções, informe o parecer.
+4. No Mailpit, abra a mensagem recebida e confira o destinatário, o assunto e o destino do link. Abra o link sem sessão para confirmar o redirecionamento ao login; entre com a mesma conta da empresa e confirme o retorno à tela adequada.
+
+Para exercitar a fila assíncrona em vez de `sync`, use `QUEUE_CONNECTION=database`, mantenha o Mailpit ativo e rode `php artisan queue:work` em outro terminal. O teste automatizado simula fila e e-mail, sem enviar mensagens ao Mailpit:
+
+```sh
+# backend/
+php vendor/bin/phpunit --filter ConvenioEmpresaTest
+```
+
+O teste verifica os três caminhos de decisão, o destinatário, o aviso e o link gerado para cada tela.

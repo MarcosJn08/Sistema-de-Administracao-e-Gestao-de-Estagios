@@ -94,6 +94,13 @@ class EstagioService
         return DB::transaction(function () use ($estagio, $destino, $autor, $motivo) {
             $estagio = Estagio::whereKey($estagio->id)->lockForUpdate()->firstOrFail();
             $origem = $estagio->status;
+            $homologandoConclusao = $destino === StatusEstagio::CONCLUIDO;
+            if ($homologandoConclusao) {
+                Gate::forUser($autor)->authorize('transition', $estagio);
+                if ($estagio->conclusaoHomologada()) {
+                    return $estagio;
+                }
+            }
             $encerrando = in_array($destino, [StatusEstagio::ENCERRADO, StatusEstagio::CANCELADO_DESVIO_FUNCAO], true);
             if ($encerrando) {
                 $habilidade = $destino === StatusEstagio::CANCELADO_DESVIO_FUNCAO ? 'cancelarDesvioFuncao' : 'transition';
@@ -109,6 +116,7 @@ class EstagioService
                 StatusEstagio::RASCUNHO => [StatusEstagio::EM_ANALISE, StatusEstagio::EM_ANDAMENTO, StatusEstagio::ENCERRADO],
                 StatusEstagio::EM_ANALISE => [StatusEstagio::EM_ANDAMENTO, StatusEstagio::ENCERRADO, StatusEstagio::CANCELADO_DESVIO_FUNCAO],
                 StatusEstagio::EM_ANDAMENTO => [StatusEstagio::CONCLUIDO, StatusEstagio::ENCERRADO, StatusEstagio::CANCELADO_DESVIO_FUNCAO],
+                StatusEstagio::CONCLUIDO => [StatusEstagio::CONCLUIDO],
                 default => [],
             };
             if (! in_array($destino, $permitidos, true)) {
@@ -131,9 +139,15 @@ class EstagioService
                     throw ValidationException::withMessages(['documentos' => 'A ativação exige o TCE e o plano de estágio aprovados.']);
                 }
             }
-            if ($destino === StatusEstagio::CONCLUIDO && (! $estagio->relatorio()->where('aprovado', true)->exists()
-                || $estagio->aluno->cargaHorariaRestante() > 0)) {
-                throw ValidationException::withMessages(['status' => 'A conclusão exige relatório aprovado e carga horária do curso cumprida.']);
+            if ($homologandoConclusao) {
+                if (! $estagio->relatorio()->where('aprovado', true)->exists() || $estagio->aluno->cargaHorariaRestante() > 0) {
+                    throw ValidationException::withMessages(['status' => 'A conclusão exige relatório aprovado e carga horária do curso cumprida.']);
+                }
+                $estagio->forceFill([
+                    'homologado_em' => now(),
+                    'homologado_por' => $autor->id,
+                    'horas_homologadas' => $estagio->horasCumpridas(),
+                ]);
             }
             if (in_array($destino, [StatusEstagio::EM_ANALISE, StatusEstagio::EM_ANDAMENTO], true)) {
                 app(ContratoEstagioService::class)->validar($estagio);

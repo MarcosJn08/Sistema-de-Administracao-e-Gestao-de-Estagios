@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\CandidaturaController;
 use App\Http\Controllers\Api\ConvenioAprovacaoController;
 use App\Http\Controllers\Api\ConvenioController;
 use App\Http\Controllers\Api\CursoController;
+use App\Http\Controllers\Api\DocumentoGeradoController;
 use App\Http\Controllers\Api\DashboardMetricsController;
 use App\Http\Controllers\Api\EmpresaCadastroController;
 use App\Http\Controllers\Api\FichaMatriculaController;
@@ -58,6 +59,15 @@ Route::prefix('auth')->name('auth.')->group(function (): void {
 Route::post('/empresas/cadastro', [EmpresaCadastroController::class, 'store'])->middleware('throttle:empresa-cadastro');
 Route::post('/empresas/cadastro/previa', [EmpresaCadastroController::class, 'previaConvenio'])->middleware('throttle:10,1');
 Route::post('/empresas/cadastro/previa-salubridade', [EmpresaCadastroController::class, 'previaSalubridade'])->middleware('throttle:10,1');
+
+Route::get('/public/validar-documento/{hash}', [DocumentoGeradoController::class, 'validar'])
+    ->where('hash', '[a-f0-9]{64}')->middleware('throttle:30,1')->name('documentos-gerados.validar');
+
+Route::middleware(['auth:sanctum', 'account.active', 'ativo', 'throttle:api', ExigeConvenioEmpresaVigente::class.':estagios'])
+    ->prefix('estagios/{estagio}')->where(['estagio' => '[0-9]+'])->group(function (): void {
+        Route::get('/gerar-certidao-pdf', [DocumentoGeradoController::class, 'certidao']);
+        Route::get('/gerar-tce-pdf', [DocumentoGeradoController::class, 'tce']);
+    });
 
 Route::middleware('throttle:api')->group(function (): void {
     Route::get('/vagas', [VagaAlunoController::class, 'index']);

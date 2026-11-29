@@ -93,6 +93,9 @@ class EncerramentoEstagioTest extends TestCase
         $this->getJson('/api/orientadores')->assertOk()
             ->assertJsonPath('data.discentes_sem_orientador.0.estagios.0.id', $estagio->id)
             ->assertJsonPath('data.discentes_sem_orientador.0.estagios.0.status', 'CANCELADO_DESVIO_FUNCAO');
+        $orientador = ProfessorOrientador::factory()->create();
+        $this->patchJson("/api/estagios/{$estagio->id}/orientador", ['professor_orientador_id' => $orientador->id])
+            ->assertUnprocessable()->assertJsonValidationErrors('estagio');
     }
 
     #[DataProvider('estadosQuePermitemCancelamento')]

@@ -34,11 +34,13 @@ class DiscenteOrientadoResource extends JsonResource
             'estagios' => $this->resource->map(fn (Estagio $estagio) => [
                 'id' => $estagio->id,
                 'status' => $estagio->status->value,
+                'homologado_em' => $estagio->homologado_em?->toIso8601String(),
+                'certidao_disponivel' => $estagio->conclusaoHomologada(),
                 'motivo_encerramento' => $estagio->motivo_encerramento,
                 'empresa' => $estagio->empresa->razao_social,
-                'supervisor' => $estagio->supervisor->nome,
-                'data_inicio' => $estagio->data_inicio->toDateString(),
-                'data_termino' => $estagio->data_termino->toDateString(),
+                'supervisor' => $estagio->supervisor?->nome,
+                'data_inicio' => $estagio->data_inicio?->toDateString(),
+                'data_termino' => $estagio->data_termino?->toDateString(),
                 'horas_cumpridas' => (float) $estagio->horas_cumpridas
                     + (float) $estagio->horas_campo
                     + (float) $estagio->horas_mensais,

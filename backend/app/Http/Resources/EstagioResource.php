@@ -19,6 +19,8 @@ class EstagioResource extends JsonResource
             'professor_orientador_id' => $this->professor_orientador_id,
             'cargo' => $this->cargo, 'modalidade' => $this->modalidade?->value,
             'status' => $this->status->value,
+            'homologado_em' => $this->homologado_em?->toIso8601String(),
+            'certidao_disponivel' => $this->conclusaoHomologada(),
             'data_inicio' => $this->data_inicio?->toDateString(), 'data_termino' => $this->data_termino?->toDateString(),
             'carga_horaria_diaria' => $this->carga_horaria_diaria,
             'carga_horaria_semanal' => $this->carga_horaria_semanal, 'meta_horas_tce' => $this->meta_horas_tce,

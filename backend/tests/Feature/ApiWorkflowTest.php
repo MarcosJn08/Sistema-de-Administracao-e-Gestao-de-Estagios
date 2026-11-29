@@ -87,6 +87,87 @@ class ApiWorkflowTest extends TestCase
         }
     }
 
+    public function test_certidao_oficial_exige_conclusao_homologada_e_registra_pdf_verificavel(): void
+    {
+        config(['app.url' => 'https://sage.example.test']);
+        $estagio = $this->stage();
+        $rota = "/api/estagios/{$estagio->id}/gerar-certidao-pdf";
+        $status = "/api/estagios/{$estagio->id}/status";
+
+        $this->getJson($rota)->assertUnprocessable()->assertJsonValidationErrors('estagio');
+        $estagio->update(['status' => StatusEstagio::CONCLUIDO]);
+        $this->getJson($rota)->assertUnprocessable()->assertJsonValidationErrors('estagio');
+        $estagio->update(['status' => StatusEstagio::EM_ANDAMENTO]);
+        $this->patchJson($status, ['status' => 'CONCLUIDO'])->assertUnprocessable();
+
+        $estagio->frequencias()->forceCreate(['data' => now()->toDateString(), 'hora_entrada' => '08:00',
+            'hora_saida' => '10:30', 'horas_diarias' => 2.5, 'assinado_supervisor' => true]);
+        $estagio->relatorio()->create(['resumo_atividades' => 'Atividades', 'relacao_teoria_pratica' => 'Aplicação', 'aprovado' => true]);
+        $this->actingAs($this->alunoUser, 'sanctum')->patchJson($status, ['status' => 'CONCLUIDO'])->assertForbidden();
+        $this->actingAs($this->diretor, 'sanctum')->patchJson($status, ['status' => 'CONCLUIDO'])->assertOk()
+            ->assertJsonPath('data.homologado_por', $this->diretor->id)->assertJsonPath('data.horas_homologadas', '2.50');
+        $this->patchJson($status, ['status' => 'CONCLUIDO'])->assertOk();
+        $this->assertSame(1, \Illuminate\Support\Facades\DB::table('historico_estagios')
+            ->where('estagio_id', $estagio->id)->where('status_novo', 'CONCLUIDO')->count());
+        $this->getJson("/api/estagios/{$estagio->id}")->assertOk()->assertJsonPath('data.certidao_disponivel', true);
+        $this->actingAs($this->professorUser, 'sanctum')->getJson($rota)->assertForbidden();
+        $this->actingAs(Usuario::factory()->create(), 'sanctum')->getJson($rota)->assertForbidden();
+
+        $pdf = $this->actingAs($this->alunoUser, 'sanctum')->get($rota)->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf')->assertDownload("certidao-estagio-{$estagio->id}.pdf");
+        $bytes = $pdf->streamedContent();
+        $hash = $pdf->headers->get('X-Documento-Hash');
+        $registro = $pdf->headers->get('X-Documento-Registro');
+        $this->assertStringStartsWith('%PDF-', $bytes);
+        $this->assertStringContainsString("https://sage.example.test/api/public/validar-documento/$hash", $bytes);
+        $this->assertSame(hash('sha256', $bytes), $pdf->headers->get('X-Documento-SHA256'));
+        $reemitido = $this->get($rota)->assertOk()->assertHeader('X-Documento-Hash', $hash)->streamedContent();
+        $this->assertSame(hash('sha256', $bytes), hash('sha256', $reemitido));
+        $this->assertDatabaseCount('documentos_gerados', 1);
+
+        config(['app.url' => 'https://documentos.sage.example.test']);
+        $atualizado = $this->get($rota)->assertOk();
+        $novoHash = $atualizado->headers->get('X-Documento-Hash');
+        $this->assertNotSame($hash, $novoHash);
+        $this->assertTrue(str_contains($atualizado->streamedContent(), "https://documentos.sage.example.test/api/public/validar-documento/$novoHash"));
+
+        auth()->forgetGuards();
+        $this->getJson($rota)->assertUnauthorized();
+        $this->getJson("/api/public/validar-documento/$hash")->assertOk()
+            ->assertJsonPath('data.autentico', true)->assertJsonPath('data.oficial', true)
+            ->assertJsonPath('data.registro', $registro)->assertJsonPath('data.discente', $this->alunoUser->nome)
+            ->assertJsonPath('data.horas_validadas', '2.50')->assertJsonPath('data.sha256_pdf', hash('sha256', $bytes))
+            ->assertJsonMissingPath('data.matricula')->assertJsonMissingPath('data.cpf')->assertJsonMissingPath('data.email');
+        $this->getJson('/api/public/validar-documento/'.str_repeat('0', 64))->assertNotFound();
+    }
+
+    public function test_tce_gera_minuta_sem_validade_e_preserva_via_deferida(): void
+    {
+        $estagio = $this->stage();
+        $rota = "/api/estagios/{$estagio->id}/gerar-tce-pdf";
+        $minuta = $this->get($rota)->assertOk()->assertHeader('Content-Type', 'application/pdf')
+            ->assertDownload("tce-minuta-{$estagio->id}.pdf");
+        $this->assertStringStartsWith('%PDF-', $minuta->streamedContent());
+        $hashMinuta = $minuta->headers->get('X-Documento-Hash');
+        $this->getJson("/api/public/validar-documento/$hashMinuta")->assertOk()
+            ->assertJsonPath('data.oficial', false)->assertJsonPath('data.discente', null);
+
+        $via = "%PDF-1.4\nPDF arquivado pela Direção\n%%EOF";
+        Storage::disk('local')->put('documentos/tce-original.pdf', $via);
+        $estagio->documentos()->forceCreate(['tipo' => 'TCE', 'status' => 'DEFERIDO',
+            'arquivo_direcao_path' => 'documentos/tce-original.pdf']);
+        $tce = $this->actingAs($this->alunoUser, 'sanctum')->get($rota)->assertOk()
+            ->assertDownload("tce-homologado-{$estagio->id}.pdf");
+        $this->assertSame($via, $tce->streamedContent());
+        $hashTce = $tce->headers->get('X-Documento-Hash');
+        $this->assertNotSame($hashMinuta, $hashTce);
+        $this->getJson("/api/public/validar-documento/$hashTce")->assertOk()->assertJsonPath('data.oficial', true)
+            ->assertJsonPath('data.tipo', 'TCE_HOMOLOGADO')->assertJsonPath('data.sha256_pdf', hash('sha256', $via));
+        $comprovante = $this->get("$rota?comprovante=1")->assertOk()
+            ->assertDownload("comprovante-tce-{$estagio->id}.pdf");
+        $this->assertStringContainsString("/api/public/validar-documento/$hashTce", $comprovante->getContent());
+    }
+
     public function test_document_catalog_separates_attachment_from_submission(): void
     {
         $stage = $this->stage();

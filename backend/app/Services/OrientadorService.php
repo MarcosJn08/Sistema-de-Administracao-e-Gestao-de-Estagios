@@ -2,8 +2,8 @@
 
 namespace App\Services;
 
-use App\Models\Estagio;
 use App\Enums\StatusEstagio;
+use App\Models\Estagio;
 use App\Models\ProfessorOrientador;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
@@ -26,7 +26,11 @@ class OrientadorService
     public function semOrientador(): Collection
     {
         return $this->carregarEstagios(Estagio::query())
-            ->whereIn('status', [StatusEstagio::EM_ANALISE, StatusEstagio::EM_ANDAMENTO])
+            // Mantém os contratos finalizados no histórico da Direção, sem habilitar novo vínculo.
+            ->whereIn('status', [
+                StatusEstagio::EM_ANALISE, StatusEstagio::EM_ANDAMENTO, StatusEstagio::CONCLUIDO,
+                StatusEstagio::ENCERRADO, StatusEstagio::CANCELADO_DESVIO_FUNCAO,
+            ])
             ->whereNull('professor_orientador_id')
             ->get();
     }

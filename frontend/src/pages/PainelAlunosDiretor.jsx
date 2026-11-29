@@ -42,6 +42,7 @@ function exibirEstagioDoAluno(aluno, vinculos = [], estagioSelecionadoId = null)
     estagioVinculado: {
       id: estagio.id,
       status: estagio.status,
+      certidaoDisponivel: estagio.certidao_disponivel,
       empresa: estagio.empresa,
       professorOrientador: orientador?.nome ?? 'Sem orientador',
       supervisorEstagio: estagio.supervisor,

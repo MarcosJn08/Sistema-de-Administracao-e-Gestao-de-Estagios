@@ -72,9 +72,12 @@ class FiltrosEmpresaTest extends CasoEmpresa
     }
 
     #[DataProvider('rotasSemPrefixoDeVersao')]
-    public function test_rotas_respeitam_contrato_api_sem_v1(string $metodo, string $rota, int $status): void
+    public function test_rotas_respeitam_contrato_api_sem_prefixo_de_versao(string $metodo, string $rota, int $status): void
     {
         $this->json($metodo, '/api'.$rota)->assertStatus($status);
-        $this->json($metodo, '/api/v1'.$rota)->assertNotFound();
+        $this->assertFalse(collect(app('router')->getRoutes()->getRoutes())->contains(
+            fn ($registro) => in_array($metodo, $registro->methods(), true)
+                && preg_match('~^api/v[0-9]+'.preg_quote($rota, '~').'$~', $registro->uri()),
+        ));
     }
 }

@@ -27,9 +27,13 @@ export function exigeHomologacaoFinal(documento) {
   return ['tce', 'ficha-matricula'].includes(documento.tipo);
 }
 
-export function podeHomologarHoras(aluno) {
-  return Boolean(aluno.estagio && aluno.situacao !== 'Encerrado' && !aluno.progresso.homologadoEm
-    && aluno.progresso.metaHoras > 0 && aluno.progresso.horasConcluidas >= aluno.progresso.metaHoras);
+export async function homologarConclusao(estagioId) {
+  try {
+    const { data } = await api.patch(`/estagios/${estagioId}/status`, { status: 'CONCLUIDO' });
+    return data.data;
+  } catch (error) {
+    throw new Error(error.errors?.status?.[0] || error.message, { cause: error });
+  }
 }
 
 export function pendenciasAssinaturas(documento) {
@@ -72,9 +76,6 @@ export function aplicarAcaoAluno(aluno, acao, { perfil, alunos = [] } = {}) {
       return { ...aluno, progresso: { ...aluno.progresso, horasProjeto: horas,
         horasConcluidas: aluno.progresso.horasEstagio + horas, justificativaProjetos: motivo, projetosValidadosEm: agora } };
     }
-    case 'homologar':
-      if (!podeHomologarHoras(aluno)) throw new Error('É necessário atingir a carga horária obrigatória para homologar.');
-      return { ...aluno, situacao: 'Concluído', progresso: { ...aluno.progresso, homologadoEm: agora } };
     case 'aprovar':
     case 'devolver': {
       const documento = aluno.documentos.find((item) => item.id === acao.documentoId);
@@ -101,12 +102,12 @@ export function aplicarAcaoAluno(aluno, acao, { perfil, alunos = [] } = {}) {
   }
 }
 
-export function baixarPreviaCertidao(aluno) {
-  const texto = `SAGE — PRÉVIA DA CERTIDÃO DE CARGA HORÁRIA\nSem validade oficial ou assinatura digital.\n\nAluno: ${aluno.nome}\nMatrícula: ${aluno.matricula}\nCurso: ${aluno.curso}\nEmpresa: ${aluno.estagio?.empresa || 'Não informada'}\n\nCarga horária cumprida: ${aluno.progresso.horasConcluidas}h\nHoras de estágio: ${aluno.progresso.horasEstagio}h\nAproveitamento de projetos: ${aluno.progresso.horasProjeto}h\nCarga horária obrigatória: ${aluno.progresso.metaHoras}h\n\nPrévia gerada em: ${new Date().toLocaleDateString('pt-BR')}\nA emissão oficial depende da homologação e assinatura no sistema institucional.`;
-  const url = URL.createObjectURL(new Blob([texto], { type: 'text/plain;charset=utf-8' }));
+export async function baixarCertidao(estagioId) {
+  const { data } = await api.get(`/estagios/${estagioId}/gerar-certidao-pdf`, { responseType: 'blob' });
+  const url = URL.createObjectURL(data);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `previa-certidao-aluno-${aluno.id}.txt`;
+  link.download = `certidao-estagio-${estagioId}.pdf`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
