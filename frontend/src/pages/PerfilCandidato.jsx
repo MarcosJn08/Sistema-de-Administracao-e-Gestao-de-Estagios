@@ -1,50 +1,37 @@
 import React, { useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { Row, Col } from 'react-bootstrap';
-import { ArrowLeft, CheckCircle2, User } from 'lucide-react';
+import { ArrowLeft, User } from 'lucide-react';
 import Header from '../components/Header.jsx';
 import Footer from '../components/Footer.jsx';
 import HabilidadesBadges from '../components/aluno/HabilidadesBadges.jsx';
 import ExperienciaPerfil from '../components/aluno/ExperienciaPerfil.jsx';
-import dadosEmpresa, { candidatosDesenvolvedorBackend } from '../data/empresa.js';
+import ToastAlerta from '../components/ToastAlerta.jsx';
+import useConsultaApi from '../hooks/useConsultaApi.js';
+import { arquivosDaCandidatura, baixarAnexoCandidatura, mensagemApi, apresentarCandidato, salvarTriagem } from '../services/vagas.js';
 import './PerfilCandidato.css';
 
-function PerfilCandidato() {
-  const { vagaId, candidatoId } = useParams();
+function PerfilCandidato({ vagaId, candidatoId }) {
   const navigate = useNavigate();
-
-  const idVagaNumerico = vagaId ? parseInt(vagaId, 10) : 1;
-  const vagaAtual =
-    dadosEmpresa.empresa?.vagas?.find((v) => v.id === idVagaNumerico) ||
-    dadosEmpresa.empresa?.vagas?.[0] || {
-      id: 1,
-      titulo: 'Desenvolvedor Backend',
-    };
-
-  const idCandidato = candidatoId ? parseInt(candidatoId, 10) : 6;
-  const candidatoInicial =
-    candidatosDesenvolvedorBackend.find((c) => c.id === idCandidato) ||
-    candidatosDesenvolvedorBackend.find((c) => c.nome.includes('Marcos')) ||
-    candidatosDesenvolvedorBackend[0];
-
-  const [candidato, setCandidato] = useState(candidatoInicial);
+  const consulta = useConsultaApi(/^\d+$/.test(candidatoId ?? '') ? `/empresa/candidatos/${candidatoId}` : null);
+  const [atualizado, setAtualizado] = useState(null);
   const [mensagemFeedback, setMensagemFeedback] = useState(null);
+  const [ocupado, setOcupado] = useState(false);
+  const candidato = atualizado ?? (consulta.dados ? apresentarCandidato(consulta.dados) : null);
+  const vagaAtual = candidato?.vaga;
 
-  const exibirFeedback = (msg, cor = '#2e7d32') => {
-    setMensagemFeedback({ texto: msg, cor });
-    setTimeout(() => {
-      setMensagemFeedback(null);
-    }, 3000);
-  };
-
-  const lidarComAprovar = () => {
-    setCandidato((prev) => ({ ...prev, status: 'Aprovado' }));
-    exibirFeedback(`Candidato ${candidato.nome} foi aprovado com sucesso!`, '#2e7d32');
-  };
-
-  const lidarComReprovar = () => {
-    setCandidato((prev) => ({ ...prev, status: 'Reprovado' }));
-    exibirFeedback(`Candidato ${candidato.nome} foi reprovado.`, '#dc2626');
+  const atualizarStatus = async (status) => {
+    if (ocupado) return;
+    setOcupado(true);
+    setMensagemFeedback(null);
+    try {
+      setAtualizado(await salvarTriagem(candidato.id, status));
+      setMensagemFeedback({ texto: `Status de ${candidato.nome} atualizado.`, tipo: 'sucesso' });
+    } catch (erro) {
+      setMensagemFeedback({ texto: mensagemApi(erro), tipo: 'erro' });
+    } finally {
+      setOcupado(false);
+    }
   };
 
   const renderBadgeStatus = (status) => {
@@ -70,15 +57,15 @@ function PerfilCandidato() {
       <Header
         paginaAtiva="Dashboard"
         customLinks={linksNavegacaoEmpresa}
-        usuario={{
-          nome: dadosEmpresa.empresa?.nome || 'Shelby LTDA',
-          tipo: 'empresa',
-        }}
-        mostrarBotaoSair={false}
       />
 
       <main className="flex-grow-1">
         <div className="perfil-candidato-container">
+          {consulta.carregando ? <p role="status">Carregando perfil…</p> : !vagaAtual || (vagaId && String(vagaAtual.id) !== vagaId) ? <>
+            <p className="alert alert-warning" role="alert">{consulta.erro ? mensagemApi(consulta.erro) : 'Candidatura não encontrada para esta vaga.'}</p>
+            {consulta.erro && <button type="button" className="btn btn-link" onClick={consulta.recarregar}>Tentar novamente</button>}
+            <Link to="/sage/empresa/candidatos">Voltar à gestão de candidatos</Link>
+          </> : <>
           <nav className="perfil-candidato-breadcrumbs" aria-label="Navegação estrutural">
             <Link to="/sage/empresa" className="breadcrumb-link">
               Vagas
@@ -135,7 +122,7 @@ function PerfilCandidato() {
 
                   <div className="info-row-item">
                     <span className="info-label">Telefone:</span>
-                    <span className="info-value">{candidato.telefone}</span>
+                    <span className="info-value">{candidato.telefone || '—'}</span>
                   </div>
                 </div>
 
@@ -145,9 +132,17 @@ function PerfilCandidato() {
                   <div className="card-detalhe-divider" />
 
                   <div className="mb-3">
-                    <span className="info-label d-block mb-1">Período Atual:</span>
+                    <span className="info-label d-block mb-1">Instituição:</span>
                     <span className="info-value d-block" style={{ textAlign: 'left' }}>
-                      {candidato.periodo}
+                      {candidato.formacao?.instituicao || '—'}
+                    </span>
+                  </div>
+
+                  <div className="mb-3">
+                    <span className="info-label d-block mb-1">Período / Turma:</span>
+                    <span className="info-value d-block" style={{ textAlign: 'left' }}>
+                      {candidato.turma || '—'}
+                      {candidato.turno && ` · ${candidato.turno}`}
                     </span>
                   </div>
 
@@ -161,7 +156,8 @@ function PerfilCandidato() {
                 <div className="card-detalhe-candidato">
                   <h3 className="card-detalhe-title">Experiência prévia</h3>
                   <div className="card-detalhe-divider" />
-                  <ExperienciaPerfil experiencia={candidato.experiencia} anexos={candidato.anexos} />
+                  <ExperienciaPerfil experiencia={candidato.experiencia}
+                    anexos={arquivosDaCandidatura(candidato)} aoBaixar={baixarAnexoCandidatura} />
                 </div>
               </div>
             </Col>
@@ -212,38 +208,38 @@ function PerfilCandidato() {
                     <button
                       type="button"
                       className="btn-reprovar-perfil"
-                      onClick={lidarComReprovar}
+                      disabled={ocupado || candidato.status === 'Reprovado'}
+                      onClick={() => atualizarStatus('reprovado')}
                     >
                       Reprovar Candidato
                     </button>
                     <button
                       type="button"
                       className="btn-aprovar-perfil"
-                      onClick={lidarComAprovar}
+                      disabled={ocupado || candidato.status === 'Aprovado'}
+                      onClick={() => atualizarStatus('aprovado')}
                     >
                       Aprovar Candidato
                     </button>
+                    {candidato.status !== 'Em Análise' && <button type="button" className="btn-voltar-listagem"
+                      disabled={ocupado} onClick={() => atualizarStatus('em_analise')}>Voltar à análise</button>}
                   </div>
                 </div>
               </div>
             </Col>
           </Row>
+          </>}
         </div>
       </main>
 
-      {mensagemFeedback && (
-        <div
-          className="toast-feedback-candidato"
-          style={{ backgroundColor: mensagemFeedback.cor }}
-        >
-          <CheckCircle2 size={18} />
-          {mensagemFeedback.texto}
-        </div>
-      )}
+      <ToastAlerta key={mensagemFeedback?.texto} mensagem={mensagemFeedback?.texto} tipo={mensagemFeedback?.tipo} aoFechar={() => setMensagemFeedback(null)} />
 
       <Footer />
     </div>
   );
 }
 
-export default PerfilCandidato;
+export default function PerfilCandidatoPagina() {
+  const { vagaId, candidatoId } = useParams();
+  return <PerfilCandidato key={`${vagaId ?? ''}:${candidatoId ?? ''}`} vagaId={vagaId} candidatoId={candidatoId} />;
+}

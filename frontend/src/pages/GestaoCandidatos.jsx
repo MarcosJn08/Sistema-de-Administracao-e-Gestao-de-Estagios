@@ -1,6 +1,6 @@
-import React, { useState, useMemo, useEffect } from 'react';
-import { useParams } from 'react-router-dom';
-import { Row, Col } from 'react-bootstrap';
+import React, { useState, useEffect } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { Row, Col, Overlay } from 'react-bootstrap';
 import {
   Users,
   FileText,
@@ -18,89 +18,60 @@ import Footer from '../components/Footer.jsx';
 import CardMetricaEmpresa from '../components/empresa/CardMetricaEmpresa.jsx';
 import ModalDetalhesCandidato from '../components/empresa/ModalDetalhesCandidato.jsx';
 import Paginacao from '../components/Paginacao.jsx';
-import dadosEmpresa, { candidatosDesenvolvedorBackend } from '../data/empresa.js';
+import useConsultaApi from '../hooks/useConsultaApi.js';
+import { comFiltros, mensagemApi, apresentarCandidato, salvarTriagem, statusCandidato } from '../services/vagas.js';
 import './GestaoCandidatos.css';
 
-function GestaoCandidatos() {
-  const { vagaId } = useParams();
-  const idNumerico = vagaId ? parseInt(vagaId, 10) : 1;
-  const vagaAtual =
-    dadosEmpresa.empresa?.vagas?.find((v) => v.id === idNumerico) ||
-    dadosEmpresa.empresa?.vagas?.[0] || {
-      id: 1,
-      titulo: 'Desenvolvedor Backend',
-      area: 'Tecnologia'
-    };
-
-  const [candidatos, setCandidatos] = useState(
-    vagaAtual.candidatosLista && vagaAtual.candidatosLista.length > 0
-      ? vagaAtual.candidatosLista
-      : candidatosDesenvolvedorBackend
-  );
-
+function GestaoCandidatos({ vagaId }) {
   const [busca, setBusca] = useState('');
-  const [filtroStatus, setFiltroStatus] = useState('Todos');
+  const [filtroStatus, setFiltroStatus] = useState('');
   const [paginaAtual, setPaginaAtual] = useState(1);
   const [mensagemFeedback, setMensagemFeedback] = useState(null);
-  const [menuAbertoId, setMenuAbertoId] = useState(null);
-  const [candidatoModal, setCandidatoModal] = useState(null);
-  const [modalAberto, setModalAberto] = useState(false);
+  const [menuAberto, setMenuAberto] = useState(null);
+  const [idModal, setIdModal] = useState(null);
+  const [perfilAtualizado, setPerfilAtualizado] = useState(null);
+  const [ocupado, setOcupado] = useState(false);
   const itensPorPagina = 10;
+  const idValido = /^\d+$/.test(vagaId ?? '');
+  const consultaVaga = useConsultaApi(idValido ? `/empresa/vagas/${vagaId}` : null);
+  const vagaAtual = consultaVaga.dados;
+  const rascunho = vagaAtual?.status === 'rascunho';
+  const consulta = useConsultaApi(vagaAtual && !rascunho
+    ? comFiltros(`/empresa/vagas/${vagaId}/candidatos`, { busca, status: filtroStatus, page: paginaAtual, per_page: itensPorPagina })
+    : null, { espera: 200 });
+  const detalhes = useConsultaApi(idModal ? `/empresa/candidatos/${idModal}` : null);
+  const candidatoModal = perfilAtualizado?.id === idModal ? perfilAtualizado : detalhes.dados ? apresentarCandidato(detalhes.dados) : null;
+  const metricas = consulta.dados?.metricas;
+  const candidatosPaginados = consulta.dados?.items.map(apresentarCandidato) ?? [];
 
   useEffect(() => {
-    const lidarComCliqueFora = (e) => {
-      if (!e.target.closest('.dropdown-acoes-candidato')) {
-        setMenuAbertoId(null);
-      }
-    };
-    document.addEventListener('click', lidarComCliqueFora);
-    return () => document.removeEventListener('click', lidarComCliqueFora);
-  }, []);
+    if (!mensagemFeedback || mensagemFeedback.erro) return;
+    const timer = window.setTimeout(() => setMensagemFeedback(null), 3000);
+    return () => window.clearTimeout(timer);
+  }, [mensagemFeedback]);
 
-  const metricas = useMemo(() => {
-    const total = candidatos.length;
-    const emAnalise = candidatos.filter((c) => c.status === 'Em Análise').length;
-    const aprovados = candidatos.filter((c) => c.status === 'Aprovado').length;
-    const reprovados = candidatos.filter((c) => c.status === 'Reprovado').length;
-
-    return { total, emAnalise, aprovados, reprovados };
-  }, [candidatos]);
-
-  const candidatosFiltrados = useMemo(() => {
-    return candidatos.filter((candidato) => {
-      const matchBusca = candidato.nome.toLowerCase().includes(busca.toLowerCase());
-      const matchStatus = filtroStatus === 'Todos' || candidato.status === filtroStatus;
-      return matchBusca && matchStatus;
-    });
-  }, [candidatos, busca, filtroStatus]);
-
-  const totalPaginas = Math.max(1, Math.ceil(candidatosFiltrados.length / itensPorPagina));
-  const candidatosPaginados = useMemo(() => {
-    const inicio = (paginaAtual - 1) * itensPorPagina;
-    return candidatosFiltrados.slice(inicio, inicio + itensPorPagina);
-  }, [candidatosFiltrados, paginaAtual, itensPorPagina]);
-
-  const exibirFeedback = (msg, cor = '#2e7d32') => {
-    setMensagemFeedback({ texto: msg, cor });
-    setTimeout(() => {
-      setMensagemFeedback(null);
-    }, 3000);
+  const atualizarStatus = async (id, status) => {
+    if (ocupado) return;
+    setOcupado(true);
+    setMensagemFeedback(null);
+    try {
+      const atualizado = await salvarTriagem(id, status);
+      if (id === idModal) setPerfilAtualizado(atualizado);
+      setPaginaAtual(1);
+      consulta.recarregar();
+      setMensagemFeedback({ texto: `Status de ${atualizado.nome} atualizado.`, cor: '#2e7d32' });
+    } catch (erro) {
+      setMensagemFeedback({ texto: mensagemApi(erro), cor: '#dc2626', erro: true });
+    } finally {
+      setOcupado(false);
+    }
   };
+  const lidarComAprovar = (id) => atualizarStatus(id, 'aprovado');
+  const lidarComReprovar = (id) => atualizarStatus(id, 'reprovado');
 
-  const lidarComAprovar = (id, nome) => {
-    setCandidatos((prev) =>
-      prev.map((c) => (c.id === id ? { ...c, status: 'Aprovado' } : c))
-    );
-    setCandidatoModal((prev) => (prev && prev.id === id ? { ...prev, status: 'Aprovado' } : prev));
-    exibirFeedback(`Candidato ${nome} foi aprovado com sucesso!`, '#2e7d32');
-  };
-
-  const lidarComReprovar = (id, nome) => {
-    setCandidatos((prev) =>
-      prev.map((c) => (c.id === id ? { ...c, status: 'Reprovado' } : c))
-    );
-    setCandidatoModal((prev) => (prev && prev.id === id ? { ...prev, status: 'Reprovado' } : prev));
-    exibirFeedback(`Candidato ${nome} foi reprovado.`, '#dc2626');
+  const selecionarAcao = (id, status) => {
+    setMenuAberto(null);
+    atualizarStatus(id, status);
   };
 
   const renderBadgeStatus = (status) => {
@@ -126,29 +97,35 @@ function GestaoCandidatos() {
       <Header
         paginaAtiva="Dashboard"
         customLinks={linksNavegacaoEmpresa}
-        usuario={{
-          nome: dadosEmpresa.empresa?.nome || 'Shelby LTDA',
-          tipo: 'empresa',
-        }}
-        mostrarBotaoSair={false}
       />
 
       <main className="flex-grow-1">
         <div className="gestao-candidatos-container">
           <div className="gestao-candidatos-header">
             <h1 className="gestao-candidatos-title">
-              Candidatos - {vagaAtual.titulo}
+              {vagaAtual ? `Candidatos - ${vagaAtual.titulo}` : 'Gestão de Candidatos'}
             </h1>
-            <p className="gestao-candidatos-subtitle">
+            {vagaAtual && !rascunho && <p className="gestao-candidatos-subtitle">
               Visualize e gerencie os candidatos inscritos nesta vaga
-            </p>
+            </p>}
           </div>
 
+          {!vagaId ? <p>Selecione uma vaga na <Link to="/sage/empresa">Gestão de Vagas</Link> para ver os inscritos.</p>
+            : !idValido ? <p role="alert">Vaga não encontrada.</p>
+            : consultaVaga.carregando ? <p role="status">Carregando vaga…</p>
+            : consultaVaga.erro ? <p className="alert alert-danger" role="alert">
+              {mensagemApi(consultaVaga.erro)}{' '}
+              <button type="button" className="btn btn-link" onClick={consultaVaga.recarregar}>Tentar novamente</button>
+            </p>
+            : rascunho ? <p className="alert alert-warning" role="status">
+              A vaga está em rascunho. Publique a vaga para receber e visualizar candidaturas.{' '}
+              <Link className="alert-link" to="/sage/empresa">Voltar à Gestão de Vagas</Link>
+            </p> : vagaAtual && <>
           <Row className="g-4 mb-4">
             <Col xs={12} sm={6} lg={3}>
               <CardMetricaEmpresa
                 titulo="Total de Candidatos"
-                valor={metricas.total}
+                valor={metricas?.total ?? '—'}
                 icone={Users}
                 corIcone="#0284c7"
                 corFundoIcone="#e0f2fe"
@@ -157,7 +134,7 @@ function GestaoCandidatos() {
             <Col xs={12} sm={6} lg={3}>
               <CardMetricaEmpresa
                 titulo="Em Análise"
-                valor={metricas.emAnalise}
+                valor={metricas?.em_analise ?? '—'}
                 icone={FileText}
                 corIcone="#d97706"
                 corFundoIcone="#fef3c7"
@@ -166,7 +143,7 @@ function GestaoCandidatos() {
             <Col xs={12} sm={6} lg={3}>
               <CardMetricaEmpresa
                 titulo="Aprovados"
-                valor={metricas.aprovados}
+                valor={metricas?.aprovado ?? '—'}
                 icone={Handshake}
                 corIcone="#16a34a"
                 corFundoIcone="#e8f7ee"
@@ -175,7 +152,7 @@ function GestaoCandidatos() {
             <Col xs={12} sm={6} lg={3}>
               <CardMetricaEmpresa
                 titulo="Reprovados"
-                valor={metricas.reprovados}
+                valor={metricas?.reprovado ?? '—'}
                 icone={CircleX}
                 corIcone="#dc2626"
                 corFundoIcone="#fee2e2"
@@ -183,12 +160,21 @@ function GestaoCandidatos() {
             </Col>
           </Row>
 
+          {consulta.erro && <p className="alert alert-danger" role="alert">{mensagemApi(consulta.erro)}{' '}
+            <button type="button" className="btn btn-link" onClick={consulta.recarregar}>Tentar novamente</button>
+          </p>}
+          {detalhes.carregando && <p role="status">Carregando perfil do candidato…</p>}
+          {detalhes.erro && <p className="alert alert-danger" role="alert">{mensagemApi(detalhes.erro)}{' '}
+            <button type="button" className="btn btn-link" onClick={detalhes.recarregar}>Recarregar perfil</button>
+          </p>}
           <div className="card-tabela-candidatos">
             <div className="filtro-candidatos-container">
               <div className="campo-busca-candidato">
                 <Search size={18} className="icone-busca-candidato" />
                 <input
                   type="text"
+                  aria-label="Buscar candidato"
+                  maxLength={100}
                   placeholder="Buscar por nome do candidato..."
                   value={busca}
                   onChange={(e) => {
@@ -202,6 +188,7 @@ function GestaoCandidatos() {
               <div className="select-status-wrapper">
                 <select
                   value={filtroStatus}
+                  aria-label="Filtrar candidatos por status"
                   onChange={(e) => {
                     setFiltroStatus(e.target.value);
                     setPaginaAtual(1);
@@ -209,10 +196,8 @@ function GestaoCandidatos() {
                   className="select-status-candidato"
                   id="select-filtro-status"
                 >
-                  <option value="Todos">Status: Todos</option>
-                  <option value="Em Análise">Status: Em Análise</option>
-                  <option value="Aprovado">Status: Aprovado</option>
-                  <option value="Reprovado">Status: Reprovado</option>
+                  <option value="">Status: Todos</option>
+                  {Object.entries(statusCandidato).map(([valor, nome]) => <option key={valor} value={valor}>Status: {nome}</option>)}
                 </select>
                 <ChevronDown size={16} className="icone-select-chevron" />
               </div>
@@ -365,61 +350,73 @@ function GestaoCandidatos() {
                           <div className="d-inline-flex align-items-center gap-2">
                             <button
                               type="button"
-                              className="btn-ver-perfil"
-                              onClick={() => {
-                                setCandidatoModal(candidato);
-                                setModalAberto(true);
-                              }}
+                               className="btn-ver-perfil"
+                               onClick={() => {
+                                 if (idModal === candidato.id && detalhes.erro) detalhes.recarregar();
+                                 setPerfilAtualizado(null);
+                                 setIdModal(candidato.id);
+                               }}
                             >
                               Ver Perfil
                             </button>
 
-                            <div className="dropdown-acoes-candidato">
-                              <button
-                                type="button"
-                                className={`btn-menu-tres-pontos ${
-                                  menuAbertoId === candidato.id ? 'ativo' : ''
-                                }`}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setMenuAbertoId(
-                                    menuAbertoId === candidato.id ? null : candidato.id
-                                  );
-                                }}
-                                title="Mais opções"
-                              >
-                                <MoreVertical size={16} />
-                              </button>
+                            <button
+                              type="button"
+                              className={`btn-menu-tres-pontos ${menuAberto?.id === candidato.id ? 'ativo' : ''}`}
+                              onClick={(e) => {
+                                const botao = e.currentTarget;
+                                setMenuAberto((atual) => atual?.id === candidato.id ? null : { id: candidato.id, botao });
+                              }}
+                              disabled={ocupado}
+                              title="Mais opções"
+                              aria-label={`Mais opções para ${candidato.nome}`}
+                              aria-expanded={menuAberto?.id === candidato.id}
+                              aria-controls={menuAberto?.id === candidato.id ? `acoes-candidato-${candidato.id}` : undefined}
+                            >
+                              <MoreVertical size={16} aria-hidden="true" />
+                            </button>
 
-                              {menuAbertoId === candidato.id && (
-                                <div className="menu-dropdown-acoes">
-                                  <button
-                                    type="button"
-                                    className="item-dropdown-acao item-aprovar"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      lidarComAprovar(candidato.id, candidato.nome);
-                                      setMenuAbertoId(null);
-                                    }}
-                                  >
-                                    <Check size={16} strokeWidth={2.5} color="#16a34a" />
-                                    Aprovar
-                                  </button>
-                                  <button
-                                    type="button"
-                                    className="item-dropdown-acao item-reprovar"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      lidarComReprovar(candidato.id, candidato.nome);
-                                      setMenuAbertoId(null);
-                                    }}
-                                  >
-                                    <X size={16} strokeWidth={2.5} color="#dc2626" />
-                                    Reprovar
-                                  </button>
-                                </div>
-                              )}
-                            </div>
+                            {menuAberto?.id === candidato.id && (
+                              <Overlay
+                                show
+                                target={menuAberto.botao}
+                                placement="bottom-end"
+                                offset={[0, 4]}
+                                popperConfig={{
+                                  strategy: 'fixed',
+                                  onFirstUpdate: ({ elements }) => elements.popper.querySelector('button')?.focus({ preventScroll: true }),
+                                }}
+                                flip
+                                transition={false}
+                                rootClose
+                                onHide={(e) => {
+                                  if (e.type === 'click' && menuAberto.botao.contains(e.target)) return;
+                                  if (e.key === 'Escape') menuAberto.botao.focus({ preventScroll: true });
+                                  setMenuAberto((atual) => atual === menuAberto ? null : atual);
+                                }}
+                              >
+                                {({ ref, style, 'data-popper-reference-hidden': oculto }) => (
+                                  <div id={`acoes-candidato-${candidato.id}`} ref={ref} style={style}
+                                    className="menu-dropdown-acoes" role="group" aria-label={`Ações de ${candidato.nome}`}
+                                    data-popper-reference-hidden={oculto}>
+                                    <button type="button" className="item-dropdown-acao item-aprovar"
+                                      onClick={() => selecionarAcao(candidato.id, 'aprovado')}>
+                                      <Check size={16} strokeWidth={2.5} color="#16a34a" />
+                                      Aprovar
+                                    </button>
+                                    <button type="button" className="item-dropdown-acao item-reprovar"
+                                      onClick={() => selecionarAcao(candidato.id, 'reprovado')}>
+                                      <X size={16} strokeWidth={2.5} color="#dc2626" />
+                                      Reprovar
+                                    </button>
+                                    {candidato.status !== 'Em Análise' && <button type="button" className="item-dropdown-acao"
+                                      onClick={() => selecionarAcao(candidato.id, 'em_analise')}>
+                                      <FileText size={16} /> Voltar à análise
+                                    </button>}
+                                  </div>
+                                )}
+                              </Overlay>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -427,11 +424,11 @@ function GestaoCandidatos() {
                   ) : (
                     <tr>
                       <td
-                        colSpan={6}
+                        colSpan={7}
                         className="text-center py-5 text-secondary"
                         style={{ border: 'none' }}
                       >
-                        Nenhum candidato encontrado com os filtros selecionados.
+                        {consulta.carregando ? 'Carregando candidatos…' : consulta.dados ? 'Nenhum candidato encontrado com os filtros selecionados.' : 'Candidatos indisponíveis.'}
                       </td>
                     </tr>
                   )}
@@ -439,13 +436,14 @@ function GestaoCandidatos() {
               </table>
             </div>
 
-            <Paginacao
-              paginaAtual={paginaAtual}
-              totalPaginas={totalPaginas}
+            {consulta.dados && <Paginacao
+              paginaAtual={consulta.dados.pagina}
+              totalPaginas={consulta.dados.paginas}
               aoMudarPagina={setPaginaAtual}
-              textoResumo={`Mostrando ${candidatosPaginados.length} de ${candidatosFiltrados.length} candidatos inscritos`}
-            />
+              textoResumo={`Mostrando ${candidatosPaginados.length} de ${consulta.dados.total} candidatos inscritos`}
+            />}
           </div>
+          </>}
         </div>
       </main>
 
@@ -453,6 +451,7 @@ function GestaoCandidatos() {
         <div
           className="toast-feedback-candidato"
           style={{ backgroundColor: mensagemFeedback.cor }}
+          role={mensagemFeedback.erro ? 'alert' : 'status'}
         >
           <CheckCircle2 size={18} />
           {mensagemFeedback.texto}
@@ -460,10 +459,11 @@ function GestaoCandidatos() {
       )}
 
       <ModalDetalhesCandidato
-        aberto={modalAberto}
+        aberto={Boolean(idModal && candidatoModal)}
         candidato={candidatoModal}
-        vagaTitulo={vagaAtual.titulo}
-        aoFechar={() => setModalAberto(false)}
+        vagaTitulo={vagaAtual?.titulo}
+        bloqueado={ocupado}
+        aoFechar={() => setIdModal(null)}
         aoAprovar={lidarComAprovar}
         aoReprovar={lidarComReprovar}
       />
@@ -473,4 +473,7 @@ function GestaoCandidatos() {
   );
 }
 
-export default GestaoCandidatos;
+export default function GestaoCandidatosPagina() {
+  const { vagaId } = useParams();
+  return <GestaoCandidatos key={vagaId ?? 'lista'} vagaId={vagaId} />;
+}

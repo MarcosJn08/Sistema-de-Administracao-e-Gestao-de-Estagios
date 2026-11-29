@@ -48,6 +48,21 @@ use OpenApi\Attributes as OA;
     content: new OA\JsonContent(ref: '#/components/schemas/ValidationErrorResponse')
 )]
 #[OA\Response(
+    response: 'NotFound',
+    description: 'O recurso não existe ou não está disponível para esta conta.',
+    content: new OA\JsonContent(ref: '#/components/schemas/ErrorResponse')
+)]
+#[OA\Response(
+    response: 'Conflict',
+    description: 'A operação conflita com um registro existente.',
+    content: new OA\JsonContent(ref: '#/components/schemas/ErrorResponse')
+)]
+#[OA\Response(
+    response: 'PayloadTooLarge',
+    description: 'A requisição excede o limite do servidor para uploads.',
+    content: new OA\JsonContent(ref: '#/components/schemas/ErrorResponse')
+)]
+#[OA\Response(
     response: 'TooManyRequests',
     description: 'Limite de requisições excedido. Aguarde o intervalo indicado no cabeçalho Retry-After.',
     headers: [

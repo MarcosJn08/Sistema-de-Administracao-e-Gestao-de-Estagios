@@ -7,26 +7,17 @@ use App\Models\Turma;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
+/** @extends Factory<Aluno> */
 class AlunoFactory extends Factory
 {
-    protected $model = Aluno::class;
-
     public function definition(): array
     {
-        $matricula = fake()->unique()->numerify('2026########');
-        $cpf = fake()->unique()->numerify('###########');
-
         return [
-            'usuario_id' => User::factory()->state([
-                'role' => 'aluno',
-                'matricula' => $matricula,
-                'cpf' => $cpf,
-            ]),
-            'turma_id' => Turma::query()->inRandomOrder()->value('id'),
-            'matricula' => $matricula,
-            'cpf' => $cpf,
-            'telefone' => fake()->phoneNumber(),
-            'curso_nome' => fake()->randomElement(['Sistemas de Informação', 'Engenharia Agronômica', 'Administração']),
+            'usuario_id' => User::factory(),
+            'turma_id' => Turma::factory(),
+            'matricula' => fn (array $dados): string => User::query()->findOrFail($dados['usuario_id'])->matricula,
+            'cpf' => fake()->unique()->numerify('###########'),
+            'telefone' => fake()->numerify('339########'),
         ];
     }
 }

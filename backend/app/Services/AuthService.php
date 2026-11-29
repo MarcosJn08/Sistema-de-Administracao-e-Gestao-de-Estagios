@@ -31,7 +31,7 @@ class AuthService
             $query->where(function (Builder $query) use ($identifier): void {
                 $query->where(fn (Builder $query) => $query->where('role', 'aluno')->where('matricula', $identifier))
                     ->orWhere(fn (Builder $query) => $query->whereIn('role', ['professor', 'diretor'])->where('siape', $identifier))
-                    ->orWhere(fn (Builder $query) => $query->where('role', 'empresa')->where('cnpj', $identifier));
+                    ->orWhere(fn (Builder $query) => $query->where('role', 'empresa')->where('cnpj', Str::upper($identifier)));
             });
         }
 

@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { eventoVagasSalvas, listarVagasSalvas } from '../utils/vagasSalvasAluno.js';
+import useAuth from './useAuth.js';
 
 export default function useVagasSalvas() {
-  const [vagas, setVagas] = useState(listarVagasSalvas);
+  const { user } = useAuth();
+  const [, setVersao] = useState(0);
   useEffect(() => {
-    const atualizar = () => setVagas(listarVagasSalvas());
+    const atualizar = () => setVersao((atual) => atual + 1);
     window.addEventListener('storage', atualizar);
     window.addEventListener(eventoVagasSalvas, atualizar);
     return () => {
@@ -12,5 +14,5 @@ export default function useVagasSalvas() {
       window.removeEventListener(eventoVagasSalvas, atualizar);
     };
   }, []);
-  return vagas;
+  return listarVagasSalvas(user?.id);
 }

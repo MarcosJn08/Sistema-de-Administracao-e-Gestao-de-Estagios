@@ -2,6 +2,8 @@
 
 Sistema integrado para gestão, acompanhamento e conformidade de estágios curriculares e extracurriculares do **IFNMG (Instituto Federal do Norte de Minas Gerais)**. A plataforma atende aos fluxos de Alunos, Professores Orientadores, Empresas Concedentes e Direção Acadêmica.
 
+Veja também o [guia de Empresa, convênios, vagas e candidaturas](docs/feature-empresa-backend.md) para gerar o Swagger e rodar os seeders e testes.
+
 ---
 
 ## Sumário
@@ -202,7 +204,7 @@ php artisan migrate:fresh --seed
 ```bash
 php artisan serve
 ```
-> **Para que serve**: Inicia o servidor HTTP da API do backend.  
+> **Para que serve**: Inicia o servidor HTTP da API do backend.
 > 🌐 **URL da API**: `http://127.0.0.1:8000`
 
 ---
@@ -228,7 +230,7 @@ npm i
 ```bash
 npm run dev
 ```
-> **Para que serve**: Inicia o servidor local do Vite com Hot Reload em tempo real.  
+> **Para que serve**: Inicia o servidor local do Vite com Hot Reload em tempo real.
 > 🌐 **URL de Acesso ao Sistema**: `http://localhost:5173`
 
 ### 4. Compilar para produção (opcional)

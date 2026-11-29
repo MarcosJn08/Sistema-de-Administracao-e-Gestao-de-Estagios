@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Alert, Form, Modal } from 'react-bootstrap';
 import api from '../../services/api.js';
+import ControleSenha from '../Input/ControleSenha.jsx';
 
 export default function ModalRecuperacaoSenha({ token, emailInicial, aoFechar, aoRedefinir }) {
   const redefinindo = Boolean(token);
@@ -69,7 +70,7 @@ export default function ModalRecuperacaoSenha({ token, emailInicial, aoFechar, a
             {redefinindo && <>
               <Form.Group className="mb-3" controlId="recuperacao-nova-senha">
                 <Form.Label>Nova senha</Form.Label>
-                <Form.Control type="password" autoComplete="new-password" required minLength={8}
+                 <ControleSenha autoComplete="new-password" required minLength={8}
                   value={senha} onChange={(evento) => setSenha(evento.target.value)}
                   disabled={enviando} isInvalid={Boolean(errosCampos.password)} />
                 <Form.Text>Pelo menos 8 caracteres.</Form.Text>
@@ -77,7 +78,7 @@ export default function ModalRecuperacaoSenha({ token, emailInicial, aoFechar, a
               </Form.Group>
               <Form.Group className="mb-3" controlId="recuperacao-confirmacao-senha">
                 <Form.Label>Confirme a nova senha</Form.Label>
-                <Form.Control type="password" autoComplete="new-password" required
+                 <ControleSenha autoComplete="new-password" required
                   value={confirmacao} onChange={(evento) => setConfirmacao(evento.target.value)}
                   disabled={enviando} isInvalid={Boolean(errosCampos.password_confirmation)} />
                 <Form.Control.Feedback type="invalid">{errosCampos.password_confirmation?.[0]}</Form.Control.Feedback>

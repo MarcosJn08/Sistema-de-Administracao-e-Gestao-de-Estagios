@@ -1,17 +1,12 @@
 import Button from '../Button/Button.jsx';
 import VagaCard from '../VagaCard.jsx';
-import vagasLocais from '../../data/vagas.json';
+import useConsultaApi from '../../hooks/useConsultaApi.js';
+import { apresentarVaga, comFiltros } from '../../services/vagas.js';
 
-const normalizar = (valor) => String(valor ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-
-export default function VagasSection({ vagas = vagasLocais, modoAluno = false, cursoAluno = '', onVerDetalhes }) {
-  const abertas = vagas.filter((vaga) => vaga.inscricoes_abertas);
-  const cursoNormalizado = normalizar(cursoAluno);
-  const compativeis = abertas.filter((vaga) => {
-    const cursoVaga = normalizar(vaga.curso);
-    return cursoVaga === cursoNormalizado || cursoNormalizado.includes(cursoVaga) || cursoVaga.includes(cursoNormalizado);
-  });
-  const destaques = (modoAluno && compativeis.length ? compativeis : abertas).slice(0, 3);
+export default function VagasSection({ modoAluno = false, cursoAluno, onVerDetalhes }) {
+  const path = modoAluno && !cursoAluno ? null : comFiltros('/vagas', { curso_id: cursoAluno, per_page: 3 });
+  const consulta = useConsultaApi(path, { publica: true });
+  const destaques = consulta.dados?.items.map(apresentarVaga) ?? [];
   return (
     <section
       id="vagas"
@@ -44,7 +39,8 @@ export default function VagasSection({ vagas = vagasLocais, modoAluno = false, c
             </div>
           ))}
           {destaques.length === 0 && (
-            <p className="section-description">Novas oportunidades serão divulgadas em breve.</p>
+            <p className="section-description">{consulta.carregando ? 'Carregando vagas…'
+              : consulta.erro ? 'Não foi possível consultar as vagas.' : 'Nenhuma oportunidade disponível no momento.'}</p>
           )}
         </div>
       </div>

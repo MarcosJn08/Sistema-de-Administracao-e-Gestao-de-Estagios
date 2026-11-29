@@ -2,86 +2,61 @@ import { useState } from 'react';
 import { Modal } from 'react-bootstrap';
 import { Building2 } from 'lucide-react';
 import Button from '../Button/Button.jsx';
-import { calcularVigenciaCincoAnos } from '../../utils/convenio.js';
+import { validarDocumentoCadastro } from '../../utils/cadastroEmpresa.js';
+import { mensagemApi } from '../../services/vagas.js';
 import './ModalConvenio.css';
 
-const paraDataInput = (data) => {
-  const partes = String(data || '').split('/');
-  return partes.length === 3 ? `${partes[2]}-${partes[1]}-${partes[0]}` : data || '';
-};
-const paraDataBr = (data) => data ? data.split('-').reverse().join('/') : '';
-
-function ModalConvenio({ aberto, convenio, modo = 'novo', tipos, aoSalvar, aoFechar }) {
+export default function ModalConvenio({ convenio, modo, aoSalvar, aoFechar }) {
   const [erro, setErro] = useState('');
-  const titulo = modo === 'novo' ? 'Novo convênio' : modo === 'renovar' ? 'Renovar convênio' : 'Editar convênio';
-  const vigenciaRenovacao = calcularVigenciaCincoAnos();
+  const [salvando, setSalvando] = useState(false);
+  const renovar = modo === 'renovar';
+  const fechar = () => { if (!salvando) aoFechar(); };
 
-  const salvar = (evento) => {
+  async function salvar(evento) {
     evento.preventDefault();
-    const dados = Object.fromEntries(new FormData(evento.currentTarget).entries());
+    if (salvando) return;
+    const dados = new FormData(evento.currentTarget);
+    if (renovar) {
+      const falha = validarDocumentoCadastro(dados.get('termo_renovacao'), true);
+      if (falha) { setErro(falha); return; }
+    }
+    setErro('');
+    setSalvando(true);
     try {
-      aoSalvar({ ...dados, id: convenio?.id, inicio: paraDataBr(dados.inicio), vencimento: paraDataBr(dados.vencimento) }, modo);
-      setErro('');
+      await aoSalvar(dados);
       aoFechar();
-    } catch (error) { setErro(error.message); }
-  };
-
-  const fechar = () => { setErro(''); aoFechar(); };
+    } catch (error) {
+      setErro(mensagemApi(error));
+    } finally {
+      setSalvando(false);
+    }
+  }
 
   return (
-    <Modal show={aberto} onHide={fechar} centered scrollable size="lg" className="modal-convenio"
-      aria-labelledby="modal-convenio-titulo">
-      <Modal.Header closeButton closeLabel="Fechar">
-        <Modal.Title as="h2" id="modal-convenio-titulo"><Building2 size={21} aria-hidden="true" /> {titulo}</Modal.Title>
+    <Modal show onHide={fechar} centered className="modal-convenio" aria-labelledby="modal-convenio-titulo">
+      <Modal.Header closeButton={!salvando} closeLabel="Fechar">
+        <Modal.Title as="h2" id="modal-convenio-titulo"><Building2 size={21} aria-hidden="true" />
+          {renovar ? 'Renovar convênio' : 'Editar número do processo'}
+        </Modal.Title>
       </Modal.Header>
       <Modal.Body>
+        <p>{convenio.razaoSocial} · {convenio.documento}</p>
         {erro && <p className="modal-convenio-erro" role="alert">{erro}</p>}
         <form id="form-convenio" className="modal-convenio-formulario" onSubmit={salvar}>
-          <label>CNPJ/CPF
-            <input name="documento" defaultValue={convenio?.documento || ''} required maxLength={20} />
-          </label>
-          <label>Razão social / nome
-            <input name="razaoSocial" defaultValue={convenio?.razaoSocial || ''} required maxLength={160} />
-          </label>
-          <label>Tipo
-            <select name="tipo" defaultValue={convenio?.tipo || ''} required>
-              <option value="" disabled>Selecione</option>
-              {tipos.map((tipo) => <option key={tipo} value={tipo}>{tipo}</option>)}
-            </select>
-          </label>
-          <label>Representante legal
-            <input name="representante" defaultValue={convenio?.representante || ''} required maxLength={120} />
-          </label>
-          <label>E-mail de contato
-            <input name="email" type="email" defaultValue={convenio?.email || ''} required maxLength={160} />
-          </label>
-          <label>Telefone
-            <input name="telefone" type="tel" defaultValue={convenio?.telefone || ''} required maxLength={30} />
-          </label>
-          <label className="modal-convenio-campo-largo">Endereço principal
-            <input name="endereco" defaultValue={convenio?.endereco || ''} required maxLength={200} />
-          </label>
-          <label className="modal-convenio-campo-largo">Área de atuação principal
-            <input name="area" defaultValue={convenio?.area || ''} required maxLength={120} />
-          </label>
-          <label>Início da vigência
-            <input name="inicio" type="date" defaultValue={modo === 'renovar' ? vigenciaRenovacao.inicioInput : paraDataInput(convenio?.inicio)}
-              readOnly={modo === 'renovar'} required />
-          </label>
-          <label>Vencimento
-            <input name="vencimento" type="date" defaultValue={modo === 'renovar' ? vigenciaRenovacao.vencimentoInput : paraDataInput(convenio?.vencimento)}
-              readOnly={modo === 'renovar'} required />
-          </label>
+          {renovar ? <label className="modal-convenio-campo-largo">Termo de renovação assinado (PDF de até 5 MB)
+            <input name="termo_renovacao" type="file" accept=".pdf,application/pdf" required disabled={salvando} />
+          </label> : <label className="modal-convenio-campo-largo">Número do processo (opcional)
+            <input name="numero_processo" defaultValue={convenio.processo ?? ''} maxLength={80} disabled={salvando} />
+          </label>}
         </form>
+        {renovar && <p className="small text-secondary mt-3 mb-0">Vencimento atual: {convenio.vencimento}. A nova vigência é calculada pelo sistema.</p>}
       </Modal.Body>
       <Modal.Footer>
-        <Button tipo="botao-acao-contorno" onClick={fechar}>Cancelar</Button>
-        <button type="submit" form="form-convenio" className="botao-sage-verde">
-          {modo === 'novo' ? 'Cadastrar convênio' : modo === 'renovar' ? 'Confirmar renovação' : 'Salvar alterações'}
+        <Button tipo="botao-acao-contorno" disabled={salvando} onClick={fechar}>Cancelar</Button>
+        <button type="submit" form="form-convenio" disabled={salvando} className="botao-sage-verde">
+          {salvando ? 'Salvando…' : renovar ? 'Confirmar renovação' : 'Salvar alterações'}
         </button>
       </Modal.Footer>
     </Modal>
   );
 }
-
-export default ModalConvenio;

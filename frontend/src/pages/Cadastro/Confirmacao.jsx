@@ -2,20 +2,11 @@ import "./Confirmacao.css";
 import Button from "../../components/Button/Button.jsx";
 import InfoLinha from "../../components/cadastro/InfoLinha.jsx";
 import Footer from "../../components/Footer.jsx";
-import { Navigate } from 'react-router-dom';
-
-function obterEnvio() {
-  try {
-    const envio = sessionStorage.getItem('sage-cadastro-documento');
-    return envio ? JSON.parse(envio) : null;
-  } catch {
-    return null;
-  }
-}
+import { Navigate, useLocation } from 'react-router-dom';
 
 function Confirmacao() {
-  const envio = obterEnvio();
-  if (!envio) return <Navigate to="/sage/cadastro/documento" replace />;
+  const { state: envio } = useLocation();
+  if (!envio?.pedido || !envio.enviadoEm) return <Navigate to="/sage/cadastro/empresa" replace />;
 
   return (
     <div className="confirmacao-page">

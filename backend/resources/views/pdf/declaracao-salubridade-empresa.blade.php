@@ -1,0 +1,6 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><style>@page{margin:50px}body{font:11pt DejaVu Sans,sans-serif;line-height:1.8}h1{text-align:center;font-size:15pt;margin-bottom:45px}p{text-align:justify}.assinatura{text-align:center;margin-top:90px}</style></head><body>
+<h1>TERMO DE DECLARAÇÃO DE CONFORMIDADE DA SALUBRIDADE NO AMBIENTE DE ESTÁGIO</h1>
+<p>A(O) {{ $dados['razao_social'] }}, por meio de seu responsável legal, o senhor(a) {{ $dados['representante_legal'] ?? $dados['razao_social'] }}, CPF {{ $dados['cpf_representante'] ?? $dados['cnpj_cpf'] }}, Identidade {{ $dados['identidade_responsavel'] }}, declara formalmente que tem plena ciência, atende e adota todas as normas, diretrizes, protocolos de biossegurança e medidas de prevenção e combate aplicadas aos empregados/estagiários no ambiente de trabalho/estágio, em relação à pandemia da Covid-19, estabelecidos pelo Ministério da Saúde, Ministério do Trabalho e pelos órgãos sanitários das esferas federal, estadual e municipal, estando atualmente autorizado a funcionar normalmente.</p>
+<p>{{ $dados['cidade'] }}/{{ $dados['estado'] }}, {{ date('d/m/Y') }}.</p>
+<div class="assinatura">_________________________________________________<br>{{ $dados['razao_social'] }}<br>Assinatura do responsável legal</div>
+</body></html>

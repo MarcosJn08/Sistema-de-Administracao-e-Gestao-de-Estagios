@@ -1,14 +1,22 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\CandidaturaController;
+use App\Http\Controllers\Api\ConvenioAprovacaoController;
+use App\Http\Controllers\Api\ConvenioController;
 use App\Http\Controllers\Api\CursoController;
-use App\Http\Controllers\Api\CandidaturaVagaController;
+use App\Http\Controllers\Api\DashboardMetricsController;
+use App\Http\Controllers\Api\EmpresaCadastroController;
+use App\Http\Controllers\Api\FichaMatriculaController;
 use App\Http\Controllers\Api\FrequenciaCampoController;
 use App\Http\Controllers\Api\FrequenciaMensalController;
 use App\Http\Controllers\Api\GoogleAuthController;
 use App\Http\Controllers\Api\LandingPageController;
 use App\Http\Controllers\Api\PasswordResetController;
 use App\Http\Controllers\Api\PerfilAlunoController;
+use App\Http\Controllers\Api\TriagemCandidatoController;
+use App\Http\Controllers\Api\VagaAlunoController;
+use App\Http\Controllers\Api\VagaEmpresaController;
 use App\Http\Controllers\Api\UsuarioController;
 use App\Http\Controllers\CadastroController;
 use App\Http\Controllers\ComplementoEstagioController;
@@ -48,19 +56,77 @@ Route::prefix('auth')->name('auth.')->group(function (): void {
     });
 });
 
+Route::post('/empresas/cadastro', [EmpresaCadastroController::class, 'store'])->middleware('throttle:empresa-cadastro');
+Route::post('/empresas/cadastro/previa', [EmpresaCadastroController::class, 'previaConvenio'])->middleware('throttle:10,1');
+Route::post('/empresas/cadastro/previa-salubridade', [EmpresaCadastroController::class, 'previaSalubridade'])->middleware('throttle:10,1');
+
+Route::middleware('throttle:api')->group(function (): void {
+    Route::get('/vagas', [VagaAlunoController::class, 'index']);
+    Route::get('/vagas/cursos', [VagaAlunoController::class, 'cursos']);
+    Route::get('/vagas/{vaga}', [VagaAlunoController::class, 'show'])->whereNumber('vaga');
+});
+
+Route::middleware(['auth:sanctum', 'account.active', 'ativo', 'throttle:api'])->group(function (): void {
+    Route::middleware('role:aluno')->group(function (): void {
+        Route::get('/aluno/perfil', [PerfilAlunoController::class, 'show']);
+        Route::patch('/aluno/perfil', [PerfilAlunoController::class, 'update']);
+        Route::post('/vagas/{vaga}/candidatar', [CandidaturaController::class, 'store'])->whereNumber('vaga');
+        Route::get('/aluno/candidaturas', [CandidaturaController::class, 'index']);
+        Route::get('/aluno/candidaturas/{candidatura}/curriculo', [CandidaturaController::class, 'download'])
+            ->whereNumber('candidatura')->name('aluno.candidaturas.curriculo');
+        Route::get('/aluno/candidaturas/{candidatura}/anexos/{anexo}/download', [CandidaturaController::class, 'downloadAnexo'])
+            ->whereNumber(['candidatura', 'anexo'])->name('aluno.candidaturas.anexos.download');
+    });
+
+    Route::middleware('role:empresa')->group(function (): void {
+        Route::get('/empresas/me', [EmpresaCadastroController::class, 'show']);
+        Route::put('/empresas/me', [EmpresaCadastroController::class, 'update']);
+        Route::post('/empresas/me/reenviar', [EmpresaCadastroController::class, 'reenviar']);
+        Route::get('/empresa/candidatos/{candidatura}', [TriagemCandidatoController::class, 'show'])->whereNumber('candidatura');
+        Route::get('/empresa/candidatos/{candidatura}/curriculo', [TriagemCandidatoController::class, 'download'])
+            ->whereNumber('candidatura')->name('empresa.candidatos.curriculo');
+        Route::get('/empresa/candidatos/{candidatura}/anexos/{anexo}/download', [TriagemCandidatoController::class, 'downloadAnexo'])
+            ->whereNumber(['candidatura', 'anexo'])->name('empresa.candidatos.anexos.download');
+        Route::patch('/empresa/candidaturas/{candidatura}/status', [TriagemCandidatoController::class, 'status'])->whereNumber('candidatura');
+
+        Route::prefix('empresa/vagas')->group(function (): void {
+            Route::get('/', [VagaEmpresaController::class, 'index']);
+            Route::post('/', [VagaEmpresaController::class, 'store']);
+            Route::get('/cursos', [VagaEmpresaController::class, 'cursos']);
+            Route::get('/{vaga}', [VagaEmpresaController::class, 'show'])->whereNumber('vaga');
+            Route::put('/{vaga}', [VagaEmpresaController::class, 'update'])->whereNumber('vaga');
+            Route::patch('/{vaga}/status', [VagaEmpresaController::class, 'status'])->whereNumber('vaga');
+            Route::get('/{vaga}/candidatos', [TriagemCandidatoController::class, 'index'])->whereNumber('vaga');
+        });
+    });
+
+    Route::get('/convenios', [ConvenioController::class, 'index']);
+    Route::prefix('convenios/{convenio}')->where(['convenio' => '[0-9]+'])->group(function (): void {
+        Route::get('/', [ConvenioController::class, 'show']);
+        Route::get('/documentos/{documento}/download', [ConvenioController::class, 'download'])->whereNumber('documento');
+        Route::post('/documentos', [ConvenioController::class, 'anexarDocumento']);
+        Route::put('/', [ConvenioController::class, 'update']);
+        Route::post('/homologar', [ConvenioAprovacaoController::class, 'homologar']);
+        Route::post('/devolver', [ConvenioAprovacaoController::class, 'devolver']);
+        Route::post('/rejeitar', [ConvenioAprovacaoController::class, 'rejeitar']);
+        Route::post('/renovar', [ConvenioAprovacaoController::class, 'renovar']);
+    });
+});
+
 Route::middleware(['auth:sanctum', 'ativo', 'throttle:api'])->group(function () {
-    Route::post('/aluno/candidaturas', [CandidaturaVagaController::class, 'store']);
-    Route::get('/aluno/perfil', [PerfilAlunoController::class, 'show']);
-    Route::patch('/aluno/perfil', [PerfilAlunoController::class, 'update']);
-    Route::post('/aluno/ficha-matricula/previa', [PerfilAlunoController::class, 'pdf']);
-    Route::get('/aluno/ficha-matricula/pdf', [PerfilAlunoController::class, 'pdf']);
-    Route::post('/aluno/ficha-matricula', [PerfilAlunoController::class, 'upload']);
-    Route::post('/aluno/ficha-matricula/enviar', [PerfilAlunoController::class, 'submit']);
-    Route::get('/aluno/ficha-matricula/arquivo', [PerfilAlunoController::class, 'download']);
-    Route::get('/diretor/fichas-matricula', [PerfilAlunoController::class, 'pending']);
-    Route::patch('/diretor/fichas-matricula/{documento}', [PerfilAlunoController::class, 'review']);
-    Route::post('/diretor/fichas-matricula/{documento}/arquivo', [PerfilAlunoController::class, 'directorUpload']);
-    Route::get('/diretor/fichas-matricula/{documento}/arquivo', [PerfilAlunoController::class, 'directorDownload']);
+    Route::prefix('aluno/ficha-matricula')->middleware('account.active')->group(function (): void {
+        Route::get('/', [FichaMatriculaController::class, 'show']);
+        Route::patch('/', [FichaMatriculaController::class, 'update']);
+        Route::post('/', [FichaMatriculaController::class, 'upload']);
+        Route::post('/previa', [FichaMatriculaController::class, 'pdf']);
+        Route::get('/pdf', [FichaMatriculaController::class, 'pdf']);
+        Route::post('/enviar', [FichaMatriculaController::class, 'submit']);
+        Route::get('/arquivo', [FichaMatriculaController::class, 'download']);
+    });
+    Route::get('/diretor/fichas-matricula', [FichaMatriculaController::class, 'pending']);
+    Route::patch('/diretor/fichas-matricula/{documento}', [FichaMatriculaController::class, 'review']);
+    Route::post('/diretor/fichas-matricula/{documento}/arquivo', [FichaMatriculaController::class, 'directorUpload']);
+    Route::get('/diretor/fichas-matricula/{documento}/arquivo', [FichaMatriculaController::class, 'directorDownload']);
     Route::post('/cursos', [CursoController::class, 'store']);
     Route::put('/cursos/{curso}', [CursoController::class, 'update']);
     Route::delete('/cursos/{curso}', [CursoController::class, 'destroy']);
@@ -74,6 +140,13 @@ Route::middleware(['auth:sanctum', 'ativo', 'throttle:api'])->group(function () 
         Route::patch('/estagios/{estagio}/orientador', [OrientadorEstagioController::class, 'vincular'])->whereNumber('estagio');
         Route::delete('/estagios/{estagio}/orientador', [OrientadorEstagioController::class, 'desvincular'])->whereNumber('estagio');
         Route::get('/orientador/meus-discentes', [OrientadorEstagioController::class, 'meusDiscentes'])->middleware('perfil:PROFESSOR');
+    });
+
+    Route::prefix('dashboard')->group(function (): void {
+        Route::get('/diretor', [DashboardMetricsController::class, 'diretor'])->middleware('perfil:DIRETOR');
+        Route::get('/empresa', [DashboardMetricsController::class, 'empresa'])->middleware('perfil:EMPRESA');
+        Route::get('/professor', [DashboardMetricsController::class, 'professor'])->middleware('perfil:PROFESSOR');
+        Route::get('/aluno', [DashboardMetricsController::class, 'aluno'])->middleware('perfil:ALUNO');
     });
 
     Route::apiResource('estagios', ContratoEstagioController::class)->only(['index', 'store', 'show', 'update']);

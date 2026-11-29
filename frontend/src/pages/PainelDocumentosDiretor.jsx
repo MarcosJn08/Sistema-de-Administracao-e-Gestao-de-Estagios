@@ -12,7 +12,6 @@ import Paginacao from '../components/Paginacao.jsx';
 import SecretariaFicha from '../components/documento/SecretariaFicha.jsx';
 import DocumentoAluno from '../components/aluno/DocumentoAluno.jsx';
 import useDocumentosDiretor from '../hooks/useDocumentosDiretor.js';
-import dadosDiretor from '../data/diretor.js';
 import '../App.css';
 import './PainelDocumentosDiretor.css';
 
@@ -63,7 +62,7 @@ export default function PainelDocumentosDiretor() {
   const limparFiltros = () => { setBusca(''); setStatus(''); setTipo(''); setPagina(1); };
   return (
     <div className="painel-documentos d-flex flex-column min-vh-100">
-      <Header paginaAtiva="Documentos" usuario={dadosDiretor.diretor} />
+      <Header paginaAtiva="Documentos" />
       <main className="flex-grow-1 py-4">
         <Container className="px-3 painel-documentos-container">
           <div className="painel-documentos-cabecalho">

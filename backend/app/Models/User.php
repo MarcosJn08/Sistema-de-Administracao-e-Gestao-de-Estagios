@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\UserRole;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -102,7 +103,7 @@ class User extends Authenticatable
     protected function cnpj(): Attribute
     {
         return Attribute::make(
-            set: fn (?string $value): ?string => $value === null ? null : preg_replace('/\D/', '', $value),
+            set: fn (?string $value): ?string => $value === null ? null : Str::upper(str_replace(['.', '/', '-', ' '], '', $value)),
         );
     }
 
@@ -139,9 +140,19 @@ class User extends Authenticatable
         return $this->hasOne(Aluno::class, 'usuario_id');
     }
 
+    public function perfilAluno(): HasOne
+    {
+        return $this->hasOne(PerfilAluno::class, 'usuario_id');
+    }
+
     public function professor()
     {
         return $this->hasOne(ProfessorOrientador::class, 'usuario_id');
+    }
+
+    public function empresaConcedente(): HasOne
+    {
+        return $this->hasOne(EmpresaConcedente::class, 'user_id');
     }
 
     public function temPerfil(UserRole|string ...$perfis): bool

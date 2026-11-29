@@ -336,3 +336,13 @@ No fluxo de documentos do estágio, o catálogo lista os tipos e as permissões
 do usuário. O modelo retorna os campos ou a minuta em PDF com `?pdf=1`.
 O upload em `/documentos/arquivo` salva um rascunho. Envie a versão para
 análise com `POST /documentos/{documento}/encaminhar`, no mesmo estágio.
+
+## Perfil e ficha de matrícula do aluno
+
+- `GET/PATCH /api/aluno/perfil` consulta e salva o portfólio usado nas candidaturas (foto, contato, resumo, habilidades e experiências).
+- `GET/PATCH /api/aluno/ficha-matricula` consulta e salva os dados institucionais da ficha e retorna o `checklist` do painel. O progresso considera os dados de matrícula, o endereço residencial e a aprovação da ficha pela Direção. O PDF e o envio para análise continuam em `/api/aluno/ficha-matricula`.
+- Os dados da ficha não são enviados à empresa. As candidaturas continuam vinculadas às vagas reais, por `POST /api/vagas/{vaga}/candidatar` (com currículo de acordo com a vaga).
+
+## Dados de demonstração da empresa
+
+Com `APP_ENV=local`, execute `php artisan migrate --seed` em um banco novo ou `php artisan db:seed` em um banco já migrado. O seed padrão local vincula a conta demo da Tech Inovações a sua concedente, prepara um convênio vigente e inclui quatro vagas e três candidaturas. Em uma instalação nova, o login é `contato@techinovacoes.com.br` com senha `password123`. A execução não redefine senhas existentes nem substitui cadastros que não pertençam ao cenário demo.

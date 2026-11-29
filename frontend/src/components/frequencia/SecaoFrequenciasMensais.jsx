@@ -1,8 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { Table, Modal, Badge } from 'react-bootstrap';
+import { Table, Modal } from 'react-bootstrap';
 import { Calendar, FileText, Upload, CheckCircle2, Clock, AlertCircle } from 'lucide-react';
 import Button from '../Button/Button.jsx';
+import StatusBadge from '../StatusBadge.jsx';
 import api from '../../services/api.js';
+
+const STATUS_FREQUENCIA = {
+  PENDENTE: { status: 'Pendente', variante: 'ambar' },
+  APROVADO: { status: 'Aprovado', variante: 'verde' },
+  REJEITADO: { status: 'Rejeitado', variante: 'vermelho' },
+};
 
 export default function SecaoFrequenciasMensais({ estagioId, podeAprovar = false, podeEnviar = true }) {
   const [frequencias, setFrequencias] = useState([]);
@@ -142,22 +149,10 @@ export default function SecaoFrequenciasMensais({ estagioId, podeAprovar = false
                     {f.competencia_formatada}
                   </td>
                   <td>
-                    <Badge bg="secondary" className="px-2 py-1">
-                      {f.total_horas_mes}h
-                    </Badge>
+                    <StatusBadge variante="cinza">{f.total_horas_mes}h</StatusBadge>
                   </td>
                   <td>
-                    <span
-                      className={`badge ${
-                        f.status === 'APROVADO'
-                          ? 'bg-success'
-                          : f.status === 'REJEITADO'
-                          ? 'bg-danger'
-                          : 'bg-warning text-dark'
-                      }`}
-                    >
-                      {f.status}
-                    </span>
+                    <StatusBadge {...(STATUS_FREQUENCIA[f.status] ?? { status: f.status })} />
                   </td>
                   <td className="small text-secondary">
                     {f.status === 'APROVADO'

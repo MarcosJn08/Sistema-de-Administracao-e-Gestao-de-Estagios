@@ -55,7 +55,7 @@ class DocumentosEstagio
             'Número da apólice' => $estagio->apolice?->numero_apolice,
             'Seguradora' => $estagio->apolice?->nome_seguradora,
             'Endereço da concedente' => $empresa->endereco_completo,
-            'Cidade da concedente' => $empresa->cidade, 'UF da concedente' => $empresa->uf, 'CEP da concedente' => $empresa->cep,
+            'Cidade da concedente' => $empresa->cidade, 'UF da concedente' => $empresa->uf ?? $empresa->estado, 'CEP da concedente' => $empresa->cep,
             'Telefone da concedente' => $empresa->telefone,
             'Jornada de estágio' => $estagio->carga_horaria_diaria ? $estagio->carga_horaria_diaria.' h/dia' : null,
             'Horários de trabalho' => null, 'Horas semanais' => $estagio->carga_horaria_semanal,
@@ -97,7 +97,7 @@ class DocumentosEstagio
                 'Os conhecimentos adquiridos foram suficientes?', 'Conteúdos a acrescentar', ...self::PERCENTUAIS,
             ], null),
             'AVALIACAO_EMPRESA' => $academico + $estagioDados + [
-                'Cidade da concedente' => $empresa->cidade, 'UF da concedente' => $empresa->uf,
+                'Cidade da concedente' => $empresa->cidade, 'UF da concedente' => $empresa->uf ?? $empresa->estado,
                 'Carga horária cumprida' => $estagio->horasCumpridas(),
             ] + array_fill_keys([
                 'Iniciativa', 'Interesse pela empresa',

@@ -56,7 +56,10 @@ class LandingPageControllerTest extends TestCase
 
         $this->getJson('/api/public/estatisticas')->assertOk()->assertJsonPath('data', $contadoresZerados);
 
-        Estagio::factory()->create(['status' => StatusEstagio::EM_ANDAMENTO]);
+        $empresa = EmpresaConcedente::factory()->create(['status_convenio' => StatusConvenio::ATIVO]);
+        $supervisor = SupervisorEmpresa::factory()->for($empresa, 'empresa')->create();
+
+        Estagio::factory()->for($supervisor, 'supervisor')->create(['status' => StatusEstagio::EM_ANDAMENTO]);
 
         $this->travel(1799)->seconds();
         $this->getJson('/api/public/estatisticas')->assertOk()->assertJsonPath('data', $contadoresZerados);
