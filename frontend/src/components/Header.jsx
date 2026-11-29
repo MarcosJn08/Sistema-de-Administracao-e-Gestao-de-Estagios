@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Container from 'react-bootstrap/Container';
 import Nav from 'react-bootstrap/Nav';
 import Navbar from 'react-bootstrap/Navbar';
@@ -7,6 +7,7 @@ import Button from "./Button/Button.jsx";
 import LogoBranca from '../assets/LogoBranca.png';
 import MenuAluno from './aluno/MenuAluno.jsx';
 import useAuth from '../hooks/useAuth.js';
+import usePerfilAluno from '../hooks/usePerfilAluno.js';
 import { Link, useNavigate } from 'react-router-dom';
 
 import { Code } from 'lucide-react';
@@ -25,9 +26,18 @@ function Header({
 }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const perfilAluno = usePerfilAluno();
   const [expanded, setExpanded] = useState(false);
   const [saindo, setSaindo] = useState(false);
   const [erroSaida, setErroSaida] = useState('');
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const media = window.matchMedia('(max-width: 991.98px)');
+    const fecharAoMudarBreakpoint = () => setExpanded(false);
+    media.addEventListener('change', fecharAoMudarBreakpoint);
+    return () => media.removeEventListener('change', fecharAoMudarBreakpoint);
+  }, []);
   const usuario = user ? { nome: user.name, role: user.role, tipo: user.role } : null;
   const closeMenu = () => setExpanded(false);
   const sair = async () => {
@@ -85,6 +95,11 @@ function Header({
     ['Estágios', '/sage/aluno/estagios'],
   ];
 
+  const alunoMobileLinks = [
+    ['Meu perfil', '/sage/aluno/perfil'],
+    ['Vagas salvas', '/sage/aluno/vagas-salvas'],
+  ];
+
   const cadastroLinks = [
     ['Início', '/sage'],
   ];
@@ -94,14 +109,14 @@ function Header({
     (somenteInicio
       ? cadastroLinks
       : isDiretor
-      ? diretorLinks
-      : isProfessor
-      ? professorLinks
-      : isEmpresa
-      ? empresaLinks
-      : isDashboard
-      ? dashboardAlunoLinks
-      : publicLinks ?? landingLinks);
+        ? diretorLinks
+        : isProfessor
+          ? professorLinks
+          : isEmpresa
+            ? empresaLinks
+            : isDashboard
+              ? dashboardAlunoLinks
+              : publicLinks ?? landingLinks);
 
   const nomeExibicao = usuario?.nome ? usuario.nome.split(' ')[0] : 'Usuário';
   const letraAvatar = usuario?.nome ? usuario.nome.charAt(0).toUpperCase() : 'U';
@@ -152,32 +167,76 @@ function Header({
                   {label}
                 </Nav.Link>
               ))}
+              {isAluno && alunoMobileLinks.map(([label, href]) => (
+                <Nav.Link
+                  key={`${label}-${href}`}
+                  as={Link}
+                  to={href}
+                  onClick={closeMenu}
+                  className={`d-lg-none ${paginaAtiva === label ? 'nav-link-active' : ''}`}
+                >
+                  {label}
+                </Nav.Link>
+              ))}
             </Nav>
             {!somenteInicio && (
               <div className="botao-login">
                 {isDashboard ? (
-                  <div className="d-flex align-items-center gap-3">
-                    {isAluno ? <MenuAluno usuario={usuario} aoNavegar={closeMenu} aoSair={sair} saindo={saindo} /> : <div className="perfil-usuario-header">
-                      <div
-                        className="avatar-usuario-header"
-                        style={isEmpresa ? { backgroundColor: '#0f172a', borderColor: '#38bdf8' } : {}}
-                      >
-                        {isEmpresa ? (
-                          <Code size={18} color="#38bdf8" />
-                        ) : usuario?.foto ? (
-                          <img src={usuario.foto} alt={usuario.nome} />
-                        ) : (
-                          <span>{letraAvatar}</span>
-                        )}
+                  <>
+                    <div className="d-none d-lg-flex align-items-center gap-3">
+                      {isAluno ? (
+                        <MenuAluno usuario={usuario} aoNavegar={closeMenu} aoSair={sair} saindo={saindo} />
+                      ) : (
+                        <>
+                          <div className="perfil-usuario-header">
+                            <div
+                              className="avatar-usuario-header"
+                              style={isEmpresa ? { backgroundColor: '#0f172a', borderColor: '#38bdf8' } : {}}
+                            >
+                              {isEmpresa ? (
+                                <Code size={18} color="#38bdf8" />
+                              ) : usuario?.foto ? (
+                                <img src={usuario.foto} alt={usuario.nome} />
+                              ) : (
+                                <span>{letraAvatar}</span>
+                              )}
+                            </div>
+                            <span className="nome-usuario-header">
+                              {isEmpresa ? usuario.nome : nomeExibicao}
+                            </span>
+                          </div>
+                          <Button texto={saindo ? 'Saindo…' : 'Sair'} tipo="botao-texto-branco" onClick={sair} disabled={saindo} />
+                        </>
+                      )}
+                    </div>
+                    <div className="d-lg-none header-perfil-mobile-container">
+                      <div className="perfil-usuario-header menu-perfil-aluno-estatico">
+                        <div
+                          className="avatar-usuario-header"
+                          style={isEmpresa ? { backgroundColor: '#0f172a', borderColor: '#38bdf8' } : {}}
+                        >
+                          {isEmpresa ? (
+                            <Code size={18} color="#38bdf8" />
+                          ) : (isAluno && perfilAluno?.foto) ? (
+                            <img src={perfilAluno.foto} alt="" />
+                          ) : usuario?.foto ? (
+                            <img src={usuario.foto} alt={usuario.nome} />
+                          ) : (
+                            <span>{letraAvatar}</span>
+                          )}
+                        </div>
+                        <span className="nome-usuario-header">
+                          {isEmpresa ? usuario.nome : usuario.nome}
+                        </span>
                       </div>
-                      <span className="nome-usuario-header">
-                        {isEmpresa ? usuario.nome : (nomeExibicao)}
-                      </span>
-                    </div>}
-                    {!isAluno && (
-                      <Button texto={saindo ? 'Saindo…' : 'Sair'} tipo="botao-texto-branco" onClick={sair} disabled={saindo} />
-                    )}
-                  </div>
+                      <Button
+                        texto={saindo ? 'Saindo…' : 'Sair'}
+                        tipo="botao-texto-branco"
+                        onClick={sair}
+                        disabled={saindo}
+                      />
+                    </div>
+                  </>
                 ) : (
                   <>
                     <Button texto="Entrar" tipo="botao-texto-branco" href="/sage/login" />
