@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\CandidaturaController;
 use App\Http\Controllers\Api\ConvenioAprovacaoController;
 use App\Http\Controllers\Api\ConvenioController;
 use App\Http\Controllers\Api\CursoController;
+use App\Http\Controllers\Api\DashboardMetricsController;
 use App\Http\Controllers\Api\EmpresaCadastroController;
 use App\Http\Controllers\Api\FichaMatriculaController;
 use App\Http\Controllers\Api\FrequenciaCampoController;
@@ -136,6 +137,13 @@ Route::middleware(['auth:sanctum', 'ativo', 'throttle:api'])->group(function () 
         Route::patch('/estagios/{estagio}/orientador', [OrientadorEstagioController::class, 'vincular'])->whereNumber('estagio');
         Route::delete('/estagios/{estagio}/orientador', [OrientadorEstagioController::class, 'desvincular'])->whereNumber('estagio');
         Route::get('/orientador/meus-discentes', [OrientadorEstagioController::class, 'meusDiscentes'])->middleware('perfil:PROFESSOR');
+    });
+
+    Route::prefix('dashboard')->group(function (): void {
+        Route::get('/diretor', [DashboardMetricsController::class, 'diretor'])->middleware('perfil:DIRETOR');
+        Route::get('/empresa', [DashboardMetricsController::class, 'empresa'])->middleware('perfil:EMPRESA');
+        Route::get('/professor', [DashboardMetricsController::class, 'professor'])->middleware('perfil:PROFESSOR');
+        Route::get('/aluno', [DashboardMetricsController::class, 'aluno'])->middleware('perfil:ALUNO');
     });
 
     Route::apiResource('estagios', ContratoEstagioController::class)->only(['index', 'store', 'show', 'update']);

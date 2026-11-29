@@ -33,14 +33,23 @@ function DashboardAluno() {
   const [resumo, setResumo] = useState(null);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
+  const consultaMetricas = useConsultaApi(user?.id ? '/dashboard/aluno' : null, { escopo: user?.id });
   const fichaMatricula = useConsultaApi(user?.id ? '/aluno/ficha-matricula' : null, { escopo: user?.id });
   const { recarregar: recarregarFicha } = fichaMatricula;
   const checklist = fichaMatricula.dados?.checklist;
 
   useEffect(() => {
     window.addEventListener('focus', recarregarFicha);
-    return () => window.removeEventListener('focus', recarregarFicha);
-  }, [recarregarFicha]);
+    if (consultaMetricas?.recarregar) {
+      window.addEventListener('focus', consultaMetricas.recarregar);
+    }
+    return () => {
+      window.removeEventListener('focus', recarregarFicha);
+      if (consultaMetricas?.recarregar) {
+        window.removeEventListener('focus', consultaMetricas.recarregar);
+      }
+    };
+  }, [recarregarFicha, consultaMetricas?.recarregar]);
 
   useEffect(() => {
     const controller = new AbortController();

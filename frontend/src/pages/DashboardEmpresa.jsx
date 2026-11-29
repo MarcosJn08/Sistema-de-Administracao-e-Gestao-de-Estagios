@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Alert, Row, Col } from 'react-bootstrap';
-import { Plus, Briefcase, Users, Filter, Handshake } from 'lucide-react';
+import { Plus, Briefcase, Users, Filter, Handshake, ShieldCheck } from 'lucide-react';
 import Header from '../components/Header.jsx';
 import Footer from '../components/Footer.jsx';
 import CardMetricaEmpresa from '../components/empresa/CardMetricaEmpresa.jsx';
@@ -18,9 +18,10 @@ function DashboardEmpresa() {
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState('');
   const consulta = useConsultaApi(comFiltros('/empresa/vagas', filtros), { espera: 200 });
+  const consultaMetricas = useConsultaApi('/dashboard/empresa');
   const cursos = useConsultaApi(formulario ? '/empresa/vagas/cursos' : null);
   const dados = consulta.dados;
-  const metricas = dados?.metricas;
+  const metricas = consultaMetricas.dados || dados?.metricas;
 
   const filtrar = (campos) => setFiltros((atuais) => ({ ...atuais, ...campos, page: campos.page ?? 1 }));
   const lidarComSalvar = async (campos) => {
@@ -30,6 +31,7 @@ function DashboardEmpresa() {
       setFiltros({ busca: '', status: '', area: '', page: 1 });
     }
     consulta.recarregar();
+    consultaMetricas.recarregar();
   };
 
   const lidarComAlternarStatus = async (vaga, status) => {
@@ -42,6 +44,7 @@ function DashboardEmpresa() {
       await api.patch(`/empresa/vagas/${vaga.id}/status`, { status });
       filtrar({ page: 1 });
       consulta.recarregar();
+    consultaMetricas.recarregar();
     } catch (falha) {
       setErro(mensagemApi(falha));
     } finally {
@@ -112,17 +115,17 @@ function DashboardEmpresa() {
             <Col xs={12} sm={6} lg={3}>
               <CardMetricaEmpresa
                 titulo="Em Triagem"
-                valor={metricas?.em_analise ?? '—'}
+                valor={metricas?.candidatos_triagem ?? metricas?.em_analise ?? '—'}
                 icone={Filter}
                 variante="ambar"
               />
             </Col>
             <Col xs={12} sm={6} lg={3}>
               <CardMetricaEmpresa
-                titulo="Candidatos Aprovados"
-                valor={metricas?.aprovados ?? '—'}
+                titulo="Estagiários Ativos"
+                valor={metricas?.estagiarios_ativos ?? metricas?.aprovados ?? '—'}
                 icone={Handshake}
-                variante="verde"
+                variante="cinza"
               />
             </Col>
           </Row>
