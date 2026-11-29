@@ -12,6 +12,7 @@ import CardProximosVencimentos from '../components/diretor/CardProximosVenciment
 import ModalCadastroAluno from '../components/aluno/ModalCadastroAluno.jsx';
 import ModalProfessor from '../components/orientador/ModalProfessor.jsx';
 import ModalGerenciarCursos from '../components/curso/ModalGerenciarCursos.jsx';
+import ModalGerenciarTurmas from '../components/curso/ModalGerenciarTurmas.jsx';
 import ToastAlerta from '../components/ToastAlerta.jsx';
 import Button from '../components/Button/Button.jsx';
 import { departamentosPadrao, statusOrientadorPadrao } from '../constants/gestaoAcademica.js';
@@ -25,9 +26,11 @@ function DashboardDiretor() {
   const [cursos, setCursos] = useState([]);
   const [turmas, setTurmas] = useState([]);
   const [erroAcademico, setErroAcademico] = useState('');
+  const [versaoAcademica, setVersaoAcademica] = useState(0);
   const [cadastroAlunoAberto, setCadastroAlunoAberto] = useState(false);
   const [cadastroProfessorAberto, setCadastroProfessorAberto] = useState(false);
   const [gerenciarCursosAberto, setGerenciarCursosAberto] = useState(false);
+  const [gerenciarTurmasAberto, setGerenciarTurmasAberto] = useState(false);
   const [mensagem, setMensagem] = useState('');
 
   useEffect(() => {
@@ -42,7 +45,7 @@ function DashboardDiretor() {
       setErroAcademico('');
     }).catch(() => { if (ativo) setErroAcademico('Não foi possível carregar os cursos e turmas. Recarregue a página.'); });
     return () => { ativo = false; };
-  }, []);
+  }, [versaoAcademica]);
 
   const cadastrarAluno = async (novoAluno) => {
     if (!novoAluno.nome || !novoAluno.matricula || !novoAluno.email) {
@@ -134,6 +137,12 @@ function DashboardDiretor() {
       rotulo: 'Gerenciar cursos',
       icone: 'bi bi-book',
       aoClicar: () => setGerenciarCursosAberto(true),
+    },
+    {
+      id: 'turmas',
+      rotulo: 'Gerenciar turmas',
+      icone: 'bi bi-people',
+      aoClicar: () => setGerenciarTurmasAberto(true),
     },
   ];
 
@@ -244,9 +253,12 @@ function DashboardDiretor() {
         aoFechar={() => setGerenciarCursosAberto(false)}
         aoAtualizar={() => {
           setMensagem('Cursos atualizados com sucesso.');
+          setVersaoAcademica((atual) => atual + 1);
           recarregar();
         }}
       />
+      <ModalGerenciarTurmas aberto={gerenciarTurmasAberto} aoFechar={() => setGerenciarTurmasAberto(false)}
+        aoAtualizar={() => { setMensagem('Turmas atualizadas com sucesso.'); setVersaoAcademica((atual) => atual + 1); recarregar(); }} />
       <ToastAlerta mensagem={mensagem} aoFechar={() => setMensagem('')} />
       <Footer />
     </div>

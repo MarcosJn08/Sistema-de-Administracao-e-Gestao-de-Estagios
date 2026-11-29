@@ -12,12 +12,16 @@ class DocumentosEstagio
         'TCE' => 'Termo de Compromisso de Estágio Obrigatório',
         'AVALIACAO_ALUNO' => 'Avaliação de Estágio pelo Estagiário',
         'AVALIACAO_EMPRESA' => 'Avaliação de Estágio pela Entidade Concedente',
+        'RELATORIO_ESTAGIO' => 'Relatório de Estágio Supervisionado',
+        'CONTROLE_FREQUENCIA' => 'Controle de Frequência',
     ];
 
     public function podeEditar(User $usuario, Estagio $estagio, string $tipo): bool
     {
+        if ($tipo === 'CONTROLE_FREQUENCIA') return false;
         if ($tipo === 'AVALIACAO_EMPRESA') {
-            return $usuario->temPerfil('EMPRESA');
+            return $usuario->temPerfil('EMPRESA') && $estagio->status === \App\Enums\StatusEstagio::EM_ANDAMENTO
+                && $estagio->meta_horas_tce !== null && $estagio->horasCumpridas() >= (float) $estagio->meta_horas_tce;
         }
 
         if (! $usuario->temPerfil('ALUNO')) {
@@ -25,7 +29,14 @@ class DocumentosEstagio
         }
 
         if ($tipo === 'AVALIACAO_ALUNO') {
-            return $estagio->status !== \App\Enums\StatusEstagio::CANCELADO_DESVIO_FUNCAO;
+            return $estagio->status !== \App\Enums\StatusEstagio::CANCELADO_DESVIO_FUNCAO
+                && $estagio->meta_horas_tce !== null
+                && $estagio->horasCumpridas() >= (float) $estagio->meta_horas_tce;
+        }
+
+        if ($tipo === 'RELATORIO_ESTAGIO') {
+            return $estagio->status === \App\Enums\StatusEstagio::EM_ANDAMENTO
+                && $estagio->meta_horas_tce !== null && $estagio->horasCumpridas() >= (float) $estagio->meta_horas_tce;
         }
 
         return ! $estagio->estaFinalizado();
@@ -124,6 +135,17 @@ class DocumentosEstagio
                 'Interesse técnico', 'Organização', 'Pontualidade', 'Zelo pelo ambiente', 'Relacionamento com funcionários',
                 'Relacionamento com supervisor', 'Conhecimentos gerais', 'Conhecimentos técnicos',
                 'Assimilação de novos conhecimentos', 'Observações do supervisor',
+            ], null),
+            'RELATORIO_ESTAGIO' => $estagioDados + [
+                'Turma' => $aluno->turma?->nome,
+                'Carga horária realizada' => $estagio->horasRegistradas(),
+                'Endereço da empresa' => $empresa->endereco_completo,
+            ] + array_fill_keys([
+                'Introdução', 'Histórico da empresa', 'Número aproximado de funcionários',
+                'Ramo de atividade', 'Principais produtos ou serviços', 'Missão da empresa',
+                'Visão da empresa', 'Valores da empresa',
+                'Atividades desenvolvidas no estágio', 'Considerações finais',
+                'Cronograma de estágio', 'Anexos (descrição opcional)',
             ], null),
         };
 

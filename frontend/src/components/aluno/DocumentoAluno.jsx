@@ -48,7 +48,7 @@ export default function DocumentoAluno({ documento, perfil = 'professor', aoAtua
   const podeAvaliar = typeof aoAtualizar === 'function'
     && (integrado ? documento.podeAvaliar : podeAvaliarDocumentoAluno(documento, perfil));
   const exigePdfOrientador = perfil === 'professor' && integrado
-    && ['TCE', 'PLANO_ATIVIDADES'].includes(documento.tipo);
+    && ['TCE', 'PLANO_ATIVIDADES', 'RELATORIO_ESTAGIO'].includes(documento.tipo);
   const exigePdfDirecao = diretor && integrado && ['TCE', 'PLANO_ATIVIDADES'].includes(documento.tipo);
   const pendencias = diretor && homologacaoFinal ? pendenciasAssinaturas(documento) : [];
   const aprovado = homologacaoFinal
@@ -169,8 +169,8 @@ export default function DocumentoAluno({ documento, perfil = 'professor', aoAtua
       {podeAvaliar && exigePdfOrientador && !temArquivoOrientador && <p className="perfil-aluno-ajuda">Anexe um PDF revisado para habilitar a aprovação.</p>}
       {podeAvaliar && exigePdfDirecao && !temArquivoDirecao && <p className="perfil-aluno-ajuda">Anexe um PDF revisado para habilitar a aprovação.</p>}
       {diretor && !aprovado && pendencias.length > 0 && <p className="perfil-aluno-ajuda">A aprovação aguarda assinatura: {pendencias.map((parte) => assinaturaPartes[parte]).join(', ')}.</p>}
-      {documento.estagioId && documento.podeAvaliar && (diretor || (perfil === 'professor'
-        && ['TCE', 'PLANO_ATIVIDADES'].includes(documento.tipo))) && <form className="mt-3" onSubmit={atualizarPdf}>
+      {documento.estagioId && documento.podeAvaliar && ((diretor && !['RELATORIO_ESTAGIO', 'AVALIACAO_EMPRESA', 'CONTROLE_FREQUENCIA'].includes(documento.tipo)) || (perfil === 'professor'
+        && ['TCE', 'PLANO_ATIVIDADES', 'RELATORIO_ESTAGIO'].includes(documento.tipo))) && <form className="mt-3" onSubmit={atualizarPdf}>
         <label className="d-block">{diretor ? 'Atualizar PDF' : 'Anexar PDF revisado'} (até 10 MB)
           <input className="form-control" type="file" accept="application/pdf,.pdf" required disabled={salvando}
             onChange={(evento) => setArquivoRevisado(evento.target.files?.[0] || null)} />
@@ -192,9 +192,11 @@ export default function DocumentoAluno({ documento, perfil = 'professor', aoAtua
         const dados = new FormData(evento.currentTarget);
         atualizar({ tipo: 'devolver', motivo: dados.get('motivo'), destinatario: dados.get('destinatario') });
       }}>
-        {diretor && documento.estagioId && ['TCE', 'PLANO_ATIVIDADES'].includes(documento.tipo) && <label>Devolver para
-          <select name="destinatario" className="form-select" defaultValue="aluno">
-            <option value="empresa">Empresa</option><option value="aluno">Aluno</option><option value="orientador">Professor orientador</option>
+        {diretor && documento.estagioId && ['TCE', 'PLANO_ATIVIDADES', 'RELATORIO_ESTAGIO', 'AVALIACAO_EMPRESA', 'CONTROLE_FREQUENCIA'].includes(documento.tipo) && <label>Devolver para
+          <select name="destinatario" className="form-select" defaultValue={['AVALIACAO_EMPRESA', 'CONTROLE_FREQUENCIA'].includes(documento.tipo) ? 'empresa' : 'aluno'}>
+            {['TCE', 'PLANO_ATIVIDADES', 'AVALIACAO_EMPRESA', 'CONTROLE_FREQUENCIA'].includes(documento.tipo) && <option value="empresa">Empresa</option>}
+            <option value="aluno">Aluno</option>
+            {['TCE', 'PLANO_ATIVIDADES', 'RELATORIO_ESTAGIO'].includes(documento.tipo) && <option value="orientador">Professor orientador</option>}
           </select>
         </label>}
         <label>Justificativa obrigatória<textarea name="motivo" rows={3} required maxLength={1000} placeholder="Descreva os ajustes necessários neste documento." /></label>

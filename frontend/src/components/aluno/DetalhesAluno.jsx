@@ -90,6 +90,17 @@ function DetalhesAluno({
 
   const { progresso = {} } = aluno;
   const documentos = consultarDocumentos ? consulta.documentos : aluno.documentos || [];
+  const gruposDocumentos = [...documentos.reduce((grupos, documento) => {
+    const id = documento.estagioId ?? documento.estagio_id ?? null;
+    const chave = id == null ? 'aluno' : `estagio-${id}`;
+    if (!grupos.has(chave)) {
+      const contrato = contratos.find((item) => String(item.id) === String(id));
+      const empresa = contrato?.empresa || documento.empresa || (String(estagio?.id) === String(id) ? estagio?.empresa : null);
+      grupos.set(chave, { chave, titulo: id == null ? 'Documentos do aluno' : `Estágio #${id}${empresa ? ` · ${empresa}` : ''}`, documentos: [] });
+    }
+    grupos.get(chave).documentos.push(documento);
+    return grupos;
+  }, new Map()).values()];
   const { metaHoras = 0, horasEstagio = 0, horasProjeto = 0 } = progresso;
   const horasConcluidas = estagioFinalizado && estagioFinalizado.id === estagio?.id && estagioAtual?.status !== estagioFinalizado.status
     ? (estagioFinalizado.horasCurriculares ?? 0) : (progresso.horasConcluidas ?? 0);
@@ -227,16 +238,21 @@ function DetalhesAluno({
 
           <section className="perfil-aluno-cartao perfil-aluno-documentos" aria-labelledby="perfil-aluno-documentos">
             <h3 id="perfil-aluno-documentos" className="perfil-aluno-titulo">Documentos</h3>
-            <p className="perfil-aluno-subtitulo">Documentos e relatórios do aluno</p>
+            <p className="perfil-aluno-subtitulo">Documentos organizados por estágio</p>
             {consulta.erro && <p role="alert">{consulta.erro}</p>}
             {consulta.carregando && <p role="status">Carregando documentos…</p>}
-            {documentos.length > 0 ? (
-              <ul className="perfil-aluno-documentos-lista">
-                {documentos.map((documento) => (
-                  <DocumentoAluno key={documento.id} documento={documento} perfil={perfil}
-                    aoAtualizar={consultarDocumentos ? (alteracao) => consulta.avaliar(documento, alteracao.tipo === 'aprovar', alteracao.motivo) : typeof aoAtualizar === 'function' ? salvar : undefined} />
-                ))}
-              </ul>
+            {gruposDocumentos.length > 0 ? (
+              <div className="perfil-aluno-documentos-grupos">
+                {gruposDocumentos.map((grupo) => <section key={grupo.chave} className="perfil-aluno-documentos-grupo" aria-label={grupo.titulo}>
+                  <h4 className="perfil-aluno-documentos-grupo-titulo">{grupo.titulo}</h4>
+                  <ul className="perfil-aluno-documentos-lista">
+                    {grupo.documentos.map((documento) => (
+                      <DocumentoAluno key={documento.id} documento={documento} perfil={perfil}
+                        aoAtualizar={consultarDocumentos ? (alteracao) => consulta.avaliar(documento, alteracao.tipo === 'aprovar', alteracao.motivo, alteracao.destinatario) : typeof aoAtualizar === 'function' ? salvar : undefined} />
+                    ))}
+                  </ul>
+                </section>)}
+              </div>
             ) : !consulta.carregando && !consulta.erro && (
               <div className="perfil-aluno-documentos-vazio">
                 <FileText size={30} strokeWidth={1.5} aria-hidden="true" />
