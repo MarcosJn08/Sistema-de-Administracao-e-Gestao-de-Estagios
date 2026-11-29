@@ -69,6 +69,9 @@ class PerfilAlunoController extends Controller
         $rules['uf'] = $rules['uf_naturalidade'] = ['sometimes', 'nullable', Rule::in(explode(' ', 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'))];
         $rules['cep'] = ['sometimes', 'nullable', 'regex:/^\d{5}-?\d{3}$/'];
         $rules['tipo_curso'] = ['sometimes', 'nullable', Rule::in(['Técnico', 'Superior'])];
+        $rules['sexo'] = ['sometimes', 'nullable', Rule::in(['Feminino', 'Masculino', 'Intersexo', 'Não informado'])];
+        $rules['estado_civil'] = ['sometimes', 'nullable', Rule::in(['Solteiro(a)', 'Casado(a)', 'Divorciado(a)', 'Viúvo(a)', 'União estável', 'Separado(a)'])];
+        $rules['turno'] = ['sometimes', 'nullable', Rule::in(['Matutino', 'Vespertino', 'Noturno', 'Integral'])];
         $rules['identidade'] = ['sometimes', 'nullable', 'regex:/^[0-9Xx.\-]{1,20}$/'];
         $rules['numero'] = ['sometimes', 'nullable', 'regex:/^[0-9a-zA-Z\/ -]{1,15}$/'];
         $rules['orgao_expedidor'] = ['sometimes', 'nullable', 'regex:/^[a-zA-Z\/ -]{1,20}$/'];
