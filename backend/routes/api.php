@@ -100,6 +100,7 @@ Route::middleware(['auth:sanctum', 'account.active', 'ativo', 'throttle:api'])->
     Route::prefix('convenios/{convenio}')->where(['convenio' => '[0-9]+'])->group(function (): void {
         Route::get('/', [ConvenioController::class, 'show']);
         Route::get('/documentos/{documento}/download', [ConvenioController::class, 'download'])->whereNumber('documento');
+        Route::post('/documentos', [ConvenioController::class, 'anexarDocumento']);
         Route::put('/', [ConvenioController::class, 'update']);
         Route::post('/homologar', [ConvenioAprovacaoController::class, 'homologar']);
         Route::post('/devolver', [ConvenioAprovacaoController::class, 'devolver']);

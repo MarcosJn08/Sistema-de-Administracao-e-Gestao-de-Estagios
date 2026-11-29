@@ -7,12 +7,14 @@
 <p>Olá, {{ $representante }}.</p>
 @switch($registro->acao)
     @case('devolucao')
-        <p>A Direção devolveu sua proposta pelos seguintes motivos:</p>
+        <p>A Direção solicitou correções na sua proposta:</p>
+        @if ($registro->itens_pendencia)
         <ul>
         @foreach($registro->itens_pendencia as $item)
             <li>{{ $item }}</li>
         @endforeach
         </ul>
+        @endif
         <p>{{ $registro->parecer }}</p>
         <p>Corrija as pendências antes de reenviar a proposta. Em caso de dúvida, procure o Núcleo de Estágio.</p>
         @break

@@ -75,6 +75,28 @@ trait ConvenioDocs
     )]
     abstract public function download(Convenio $convenio, DocumentoEmpresa $documento): StreamedResponse;
 
+    #[OA\Post(
+        path: '/api/convenios/{convenio}/documentos',
+        operationId: 'conveniosAnexarDocumentoDirecao',
+        summary: 'Anexar um dos dois PDFs revisados pela Direção',
+        description: 'Apenas a Direção. O arquivo fica disponível para consulta da empresa titular.',
+        security: [['bearerAuth' => []]],
+        tags: ['Convênios'],
+        parameters: [new OA\Parameter(ref: '#/components/parameters/ConvenioId')],
+        requestBody: new OA\RequestBody(required: true, content: new OA\MediaType(
+            mediaType: 'multipart/form-data', schema: new OA\Schema(type: 'object', required: ['tipo', 'arquivo'], properties: [
+                new OA\Property(property: 'tipo', type: 'string', enum: ['solicitacao_direcao', 'salubridade_direcao']),
+                new OA\Property(property: 'arquivo', type: 'string', format: 'binary'),
+            ])
+        )),
+        responses: [
+            new OA\Response(response: 200, description: 'Documento anexado.', content: new OA\JsonContent(ref: '#/components/schemas/ConvenioResponse')),
+            new OA\Response(ref: '#/components/responses/Forbidden', response: 403),
+            new OA\Response(ref: '#/components/responses/ValidationError', response: 422),
+        ]
+    )]
+    abstract public function anexarDocumento(Request $request, Convenio $convenio): JsonResponse;
+
     #[OA\Put(
         path: '/api/convenios/{convenio}',
         operationId: 'conveniosAtualizarProcesso',

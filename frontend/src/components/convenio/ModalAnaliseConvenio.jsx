@@ -1,17 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { Modal } from 'react-bootstrap';
-import { Building2, CheckCircle2, FileText, RotateCcw, XCircle } from 'lucide-react';
+import { Building2, CheckCircle2, Download, Eye, FileText, RotateCcw, Upload, XCircle } from 'lucide-react';
 import StatusBadge from '../StatusBadge.jsx';
 import Button from '../Button/Button.jsx';
-import DevolucaoParaAjustes from '../DevolucaoParaAjustes.jsx';
-import { pendenciasConvenio } from '../../utils/devolucao.js';
 import { dataBr, mensagemApi } from '../../services/vagas.js';
 import { nomesAcoes, nomesDocumentos, obterAnexoConvenio } from '../../services/convenios.js';
 import './ModalAnaliseConvenio.css';
 
-const opcoes = ['Solicitação de convênio assinada', ...pendenciasConvenio];
+const tiposDirecao = [
+  ['solicitacao_direcao', 'Ficha cadastral ou convênio revisado'],
+  ['salubridade_direcao', 'Termo de salubridade revisado'],
+];
 
-export default function ModalAnaliseConvenio({ convenio, aoDecidir, aoFechar }) {
+export default function ModalAnaliseConvenio({ convenio, aoDecidir, aoAnexar, aoFechar }) {
   const [decisao, setDecisao] = useState(null);
   const [observacoes, setObservacoes] = useState('');
   const [anexo, setAnexo] = useState(null);
@@ -19,6 +20,9 @@ export default function ModalAnaliseConvenio({ convenio, aoDecidir, aoFechar }) 
   const [erroAnexo, setErroAnexo] = useState('');
   const [erro, setErro] = useState('');
   const [salvando, setSalvando] = useState(false);
+  const [arquivosDirecao, setArquivosDirecao] = useState({});
+  const [anexando, setAnexando] = useState('');
+  const [mensagemAnexo, setMensagemAnexo] = useState('');
   const requisicao = useRef(null);
   const arquivoUrl = useRef(null);
 
@@ -49,6 +53,39 @@ export default function ModalAnaliseConvenio({ convenio, aoDecidir, aoFechar }) 
     }
   }
 
+  async function baixarAnexo(documento) {
+    try {
+      setErroAnexo('');
+      const blob = await obterAnexoConvenio(convenio.id, documento.id);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = documento.nome;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      setErroAnexo(mensagemApi(error));
+    }
+  }
+
+  async function enviarAnexo(evento, tipo) {
+    evento.preventDefault();
+    if (!arquivosDirecao[tipo] || anexando) return;
+    const formulario = evento.currentTarget;
+    setAnexando(tipo);
+    setErroAnexo('');
+    try {
+      const resposta = await aoAnexar(tipo, arquivosDirecao[tipo]);
+      setMensagemAnexo(resposta.message || 'Documento anexado.');
+      setArquivosDirecao((atuais) => ({ ...atuais, [tipo]: null }));
+      formulario.reset();
+    } catch (error) {
+      setErroAnexo(mensagemApi(error));
+    } finally {
+      setAnexando('');
+    }
+  }
+
   function fecharAnexo() {
     if (arquivoUrl.current) URL.revokeObjectURL(arquivoUrl.current);
     arquivoUrl.current = null;
@@ -63,8 +100,12 @@ export default function ModalAnaliseConvenio({ convenio, aoDecidir, aoFechar }) 
 
   async function registrar(tipo, valores) {
     if (salvando) return;
-    if (tipo === 'reprovar' && !observacoes.trim()) {
-      setErro('Informe o motivo da reprovação.');
+    if (tipo === 'aprovar' && !podeHomologar) {
+      setErro('Anexe os dois documentos revisados antes de homologar.');
+      return;
+    }
+    if (['reprovar', 'devolver'].includes(tipo) && !observacoes.trim()) {
+      setErro(tipo === 'devolver' ? 'Descreva o que deve ser corrigido.' : 'Informe o motivo da reprovação.');
       return;
     }
     setErro('');
@@ -79,10 +120,10 @@ export default function ModalAnaliseConvenio({ convenio, aoDecidir, aoFechar }) 
     }
   }
 
-  const resumo = [
-    ['Razão social / nome', convenio.razaoSocial], ['CNPJ/CPF', convenio.documento],
-    ['Representante legal', convenio.representante], ['Submetido em', convenio.submetidoEm],
-  ];
+  const ultimaSubmissao = convenio.historico.find((evento) => ['cadastro', 'reenvio'].includes(evento.acao))?.id ?? 0;
+  const tiposEnviados = convenio.historico.filter((evento) => evento.acao === 'anexo_direcao' && evento.id > ultimaSubmissao)
+    .map((evento) => evento.dados?.tipo);
+  const podeHomologar = tiposDirecao.every(([tipo]) => tiposEnviados.includes(tipo));
 
   return (
     <Modal show onHide={() => { if (!salvando) aoFechar(); }} centered scrollable size="xl" className="modal-analise-convenio"
@@ -98,12 +139,14 @@ export default function ModalAnaliseConvenio({ convenio, aoDecidir, aoFechar }) 
           <p>{convenio.razaoSocial} · Protocolo #{convenio.id}</p>
         </div>
       </Modal.Header>
-      <Modal.Body>
+      <Modal.Body className={anexo ? 'com-previa' : 'sem-previa'}>
         <div className="analise-convenio-grid">
           <section className="analise-convenio-cartao" aria-labelledby="dados-proponente-titulo">
             <h3 id="dados-proponente-titulo"><Building2 size={18} aria-hidden="true" /> Dados do proponente</h3>
             <dl className="analise-convenio-dados">
-              {[...resumo, ['Tipo', convenio.tipo], ['E-mail', convenio.email || '—'], ['Telefone', convenio.telefone],
+              {[[ 'Razão social / nome', convenio.razaoSocial ], [ 'CNPJ/CPF', convenio.documento ],
+                [ 'Representante legal', convenio.representante ], [ 'Submetido em', convenio.submetidoEm ],
+                ['Tipo', convenio.tipo], ['E-mail', convenio.email || '—'], ['Telefone', convenio.telefone],
                 ['Endereço', convenio.endereco], ['Área de atuação', convenio.area], ['Processo', convenio.processo || '—'],
                 ['Vigência', convenio.inicio === '—' ? 'Não definida' : `${convenio.inicio} a ${convenio.vencimento}`],
               ].map(([rotulo, valor]) => <div key={rotulo}><dt>{rotulo}</dt><dd>{valor}</dd></div>)}
@@ -114,34 +157,45 @@ export default function ModalAnaliseConvenio({ convenio, aoDecidir, aoFechar }) 
             <h3 id="documentos-convenio-titulo"><FileText size={18} aria-hidden="true" /> Documentos anexados</h3>
             {!convenio.documentos.length && <p className="text-secondary mb-0">Nenhum documento anexado.</p>}
             {erroAnexo && <p className="analise-convenio-erro" role="alert">{erroAnexo}</p>}
+            {mensagemAnexo && <p className="text-success" role="status">{mensagemAnexo}</p>}
             {carregandoAnexo && <p role="status">Carregando anexo…</p>}
             <ul className="analise-convenio-documentos">
               {convenio.documentos.map((documento) => <li key={documento.id}>
                 <FileText size={16} className="analise-convenio-documento-icone" aria-hidden="true" />
-                <button type="button" disabled={carregandoAnexo} onClick={() => abrirAnexo(documento)}>
-                  <strong>{nomesDocumentos[documento.tipo] || documento.nome}</strong>
-                  <span>Enviado em {dataBr(documento.enviado_em)} · Visualizar arquivo</span>
-                </button>
+                <div className="analise-convenio-arquivo-info"><strong>{nomesDocumentos[documento.tipo] || documento.nome}</strong>
+                  <span>Enviado em {dataBr(documento.enviado_em)}</span></div>
+                <div className="analise-convenio-arquivo-acoes">
+                  <button type="button" disabled={carregandoAnexo} onClick={() => abrirAnexo(documento)}><Eye size={15} /> Visualizar</button>
+                  <button type="button" onClick={() => baixarAnexo(documento)}><Download size={15} /> Baixar</button>
+                </div>
               </li>)}
             </ul>
+            {convenio.podeDecidir && <div className="analise-convenio-uploads">
+              <p>Envie os dois documentos revisados para liberar a homologação.</p>
+              {tiposDirecao.map(([tipo, titulo]) => <form key={tipo} className="analise-convenio-upload" onSubmit={(evento) => enviarAnexo(evento, tipo)}>
+                <label htmlFor={`anexo-${tipo}`}>{titulo} {tiposEnviados.includes(tipo) ? '· Enviado' : '· Pendente'}</label>
+                <input id={`anexo-${tipo}`} type="file" accept=".pdf,application/pdf" onChange={(evento) => setArquivosDirecao((atuais) => ({ ...atuais, [tipo]: evento.target.files?.[0] || null }))} />
+                <button type="submit" disabled={!arquivosDirecao[tipo] || Boolean(anexando)}><Upload size={15} /> {anexando === tipo ? 'Enviando…' : 'Enviar PDF'}</button>
+              </form>)}
+            </div>}
           </section>
         </div>
 
-        {anexo && <section className="analise-convenio-cartao mt-3" aria-label="Prévia do anexo">
+        {anexo && <section className="analise-convenio-cartao analise-convenio-area-previa" aria-label="Prévia do anexo">
           <h3>{nomesDocumentos[anexo.tipo] || anexo.nome}</h3>
-          {anexo.pdf ? <iframe src={anexo.url} title={anexo.nome} className="analise-convenio-previa" />
-            : <img src={anexo.url} alt={nomesDocumentos[anexo.tipo] || anexo.nome} className="img-fluid" />}
-          <div className="d-flex gap-2 flex-wrap mt-2">
-            <Button tipo="botao-acao-contorno" href={anexo.url} download={anexo.nome}>Baixar arquivo</Button>
-            <Button tipo="botao-acao-contorno" onClick={fecharAnexo}>Fechar prévia</Button>
-          </div>
+            {anexo.pdf ? <iframe src={anexo.url} title={anexo.nome} className="analise-convenio-previa" />
+              : <img src={anexo.url} alt={nomesDocumentos[anexo.tipo] || anexo.nome} className="img-fluid" />}
+            <div className="d-flex gap-2 flex-wrap mt-2">
+              <Button tipo="botao-acao-contorno" href={anexo.url} download={anexo.nome}>Baixar arquivo</Button>
+              <Button tipo="botao-acao-contorno" onClick={fecharAnexo}>Fechar prévia</Button>
+            </div>
         </section>}
 
-        <section className="analise-convenio-cartao mt-3" aria-label="Histórico do convênio">
+        <section className="analise-convenio-cartao analise-convenio-historico-card" aria-label="Histórico do convênio">
           <h3>Histórico do convênio</h3>
           {!convenio.historico.length ? <p className="text-secondary mb-0">Nenhum evento registrado.</p> :
-            <ul className="list-unstyled mb-0 d-grid gap-2">{convenio.historico.map((evento) => <li key={evento.id}>
-              <strong>{nomesAcoes[evento.acao] ?? evento.acao}</strong> · {dataBr(evento.registrado_em)}
+            <ul className="analise-convenio-historico">{convenio.historico.map((evento) => <li key={evento.id}>
+              <strong>{nomesAcoes[evento.acao] ?? evento.acao}</strong><span>{dataBr(evento.registrado_em)}</span>
               {evento.itens_pendencia?.length > 0 && <ul>{evento.itens_pendencia.map((item) => <li key={item}>{item}</li>)}</ul>}
               {evento.parecer && <p className="mb-0">{evento.parecer}</p>}
             </li>)}</ul>}
@@ -151,34 +205,30 @@ export default function ModalAnaliseConvenio({ convenio, aoDecidir, aoFechar }) 
           <h3 id="decisao-diretor-titulo">Decisão do diretor</h3>
           {!decisao && <div className="analise-convenio-decisoes-grid">
             {[
-              ['aprovar', 'Aprovar proposta', 'Homologa o convênio por cinco anos.', CheckCircle2],
-              ['reprovar', 'Reprovar proposta', 'Registra a recusa com justificativa.', XCircle],
-              ['devolver', 'Devolver para ajustes', 'Solicita correções antes de uma nova análise.', RotateCcw],
-            ].map(([tipo, rotulo, descricao, Icone]) => <div key={tipo} className={`analise-convenio-decisao analise-convenio-${tipo}`}>
-              <div className="analise-convenio-decisao-titulo">
-                <span className="analise-convenio-decisao-icone"><Icone size={18} aria-hidden="true" /></span><h4>{rotulo}</h4>
-              </div>
-              <p className="analise-convenio-decisao-descricao">{descricao}</p>
-              <button type="button" onClick={() => escolher(tipo)}>{rotulo}</button>
-            </div>)}
+              ['aprovar', 'Aprovar proposta', CheckCircle2],
+              ['devolver', 'Solicitar correção', RotateCcw],
+              ['reprovar', 'Rejeitar proposta', XCircle],
+            ].map(([tipo, rotulo, Icone]) => <button key={tipo} type="button" className={`analise-convenio-botao-${tipo}`}
+              disabled={tipo === 'aprovar' && !podeHomologar}
+              title={tipo === 'aprovar' && !podeHomologar ? 'Envie os dois documentos revisados antes de aprovar' : undefined}
+              onClick={() => escolher(tipo)}><Icone size={17} /> {rotulo}</button>)}
           </div>}
 
+          {!podeHomologar && <p className="analise-convenio-aviso">A homologação fica disponível após o envio da ficha ou convênio revisado e do termo de salubridade revisado.</p>}
+
           {erro && <p className="analise-convenio-erro" role="alert">{erro}</p>}
-          {decisao && decisao !== 'devolver' && <section className="analise-convenio-cartao analise-convenio-form-decisao">
+          {decisao && <section className="analise-convenio-cartao analise-convenio-form-decisao">
             {decisao === 'aprovar' ? <p>Confirme a homologação de <strong>{convenio.razaoSocial}</strong>. A vigência será calculada pelo sistema.</p> :
-              <label>Motivo obrigatório<textarea rows={4} maxLength={2000} value={observacoes} disabled={salvando}
+              <label>{decisao === 'devolver' ? 'O que a empresa deve corrigir?' : 'Motivo da rejeição'}<textarea rows={4} maxLength={2000} value={observacoes} disabled={salvando}
                 onChange={(evento) => setObservacoes(evento.target.value)} /></label>}
             <div className="analise-convenio-acoes">
-              <button type="button" className={decisao === 'aprovar' ? 'botao-sage-verde' : 'analise-botao-perigo'}
+              <button type="button" className={decisao === 'aprovar' ? 'botao-sage-verde' : decisao === 'devolver' ? 'analise-botao-correcao' : 'analise-botao-perigo'}
                 disabled={salvando} onClick={() => registrar(decisao, { observacoes: observacoes.trim() })}>
-                {salvando ? 'Registrando…' : decisao === 'aprovar' ? 'Confirmar homologação' : 'Confirmar reprovação'}
+                {salvando ? 'Registrando…' : decisao === 'aprovar' ? 'Confirmar homologação' : decisao === 'devolver' ? 'Enviar solicitação de correção' : 'Confirmar reprovação'}
               </button>
               <button type="button" className="analise-botao-neutro" disabled={salvando} onClick={() => escolher(null)}>Cancelar</button>
             </div>
           </section>}
-          {decisao === 'devolver' && <DevolucaoParaAjustes resumo={resumo} status={convenio.status} opcoes={opcoes}
-            email={convenio.email} responsavel={convenio.representante} referencia="Proposta de convênio"
-            ocupado={salvando} aoCancelar={() => escolher(null)} aoConfirmar={(dados) => registrar('devolver', dados)} />}
         </section>}
       </Modal.Body>
       <Modal.Footer><Button tipo="botao-acao-contorno" disabled={salvando} onClick={aoFechar}>Fechar</Button></Modal.Footer>

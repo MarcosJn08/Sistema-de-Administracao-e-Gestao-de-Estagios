@@ -40,6 +40,8 @@ class ConvenioResource extends JsonResource
                 ] : []),
             ],
             'documentos' => $this->when($empresa->relationLoaded('documentosCadastro'), fn () => $empresa->documentosCadastro
+                ->unique(fn (DocumentoEmpresa $doc) => in_array($doc->tipo, ['solicitacao_direcao', 'salubridade_direcao'], true) ? $doc->tipo : $doc->id)
+                ->values()
                 ->map(fn (DocumentoEmpresa $doc) => [
                     'id' => $doc->id,
                     'tipo' => $doc->tipo,

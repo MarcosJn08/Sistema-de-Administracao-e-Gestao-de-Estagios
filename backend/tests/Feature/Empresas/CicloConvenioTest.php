@@ -29,11 +29,11 @@ class CicloConvenioTest extends CasoEmpresa
     {
         // Saídas esperadas. Valor nulo significa que a ação deve falhar sem efeito colateral.
         $tabela = [
-            'pendente' => ['ATIVO', 'AJUSTES_SOLICITADOS', 'REJEITADO', null, null],
+            'pendente' => [null, 'AJUSTES_SOLICITADOS', 'REJEITADO', null, null],
             'ajustes' => [null, null, null, null, 'PENDENTE_ANALISE'],
             'vigente' => [null, null, null, 'ATIVO', null],
             'vencido' => [null, null, null, 'ATIVO', null],
-            'rejeitado' => [null, null, null, null, null],
+            'rejeitado' => [null, null, null, null, 'PENDENTE_ANALISE'],
             'sem datas' => [null, null, null, null, null],
         ];
         $acoes = ['homologar', 'devolver', 'rejeitar', 'renovar', 'reenviar'];
@@ -58,12 +58,12 @@ class CicloConvenioTest extends CasoEmpresa
             'devolver' => ['itens_pendencia' => ['Endereço', 'Representante'], 'parecer' => 'Corrigir dados.'],
             'rejeitar' => ['parecer' => 'Motivo da rejeição.'],
             'renovar' => ['termo_renovacao' => $this->pdf('termo.pdf')],
-            'reenviar' => ['declaracao' => '1', 'comprovante_endereco' => $this->pdf('endereco.pdf')],
+            'reenviar' => ['declaracao' => '1', 'solicitacao_assinada' => $this->pdf('ficha.pdf')],
             default => [],
         };
         $resposta = $this->post($url, $dados, ['Accept' => 'application/json']);
         if ($esperado === null) {
-            $resposta->assertUnprocessable()->assertJsonValidationErrors('status');
+            $resposta->assertUnprocessable()->assertJsonValidationErrors($situacao === 'pendente' && $acao === 'homologar' ? 'documentos' : 'status');
             $this->assertSame($registroOriginal, $convenio->fresh()->getRawOriginal());
             $this->assertDatabaseEmpty('historicos_convenio');
             $this->assertDatabaseEmpty('documentos_empresa');
@@ -146,6 +146,16 @@ class CicloConvenioTest extends CasoEmpresa
         Queue::assertNothingPushed();
     }
 
+    public function test_diretor_pode_descrever_correcao_em_um_unico_campo(): void
+    {
+        $convenio = $this->convenio($this->empresa(), 'pendente');
+        $this->autenticar(User::factory()->diretor()->create());
+        $this->postJson("/api/convenios/{$convenio->id}/devolver", [
+            'parecer' => 'Corrija o endereço e reenvie o convênio assinado.',
+        ])->assertOk()->assertJsonPath('data.status', 'AJUSTES_SOLICITADOS');
+        $this->assertSame([], $convenio->historico()->sole()->itens_pendencia);
+    }
+
     public static function termosInvalidos(): iterable
     {
         yield 'ausente' => ['ausente'];
@@ -195,8 +205,9 @@ class CicloConvenioTest extends CasoEmpresa
         $empresa = $this->empresa();
         $convenio = $this->convenio($empresa, 'ajustes');
         $anterior = $this->documento($empresa);
+        $anterior->update(['tipo' => 'solicitacao_assinada']);
         $this->autenticar($empresa->user);
-        $this->post('/api/empresas/me/reenviar', ['declaracao' => '1', 'contrato_social' => $this->pdf('contrato.pdf', 'Versão revisada')])
+        $this->post('/api/empresas/me/reenviar', ['declaracao' => '1', 'solicitacao_assinada' => $this->pdf('ficha.pdf', 'Versão revisada')])
             ->assertOk()->assertJsonPath('data.convenio.status', 'PENDENTE_ANALISE');
         $novo = $empresa->documentosCadastro()->firstOrFail();
         $this->assertNotSame($anterior->id, $novo->id);

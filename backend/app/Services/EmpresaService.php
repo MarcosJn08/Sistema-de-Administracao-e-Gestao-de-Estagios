@@ -65,8 +65,12 @@ class EmpresaService
             $empresa = $usuario->empresaConcedente()->lockForUpdate()->firstOrFail();
             $convenio = $empresa->convenio()->lockForUpdate()->firstOrFail();
 
-            if ($convenio->status !== StatusConvenio::AJUSTES_SOLICITADOS) {
-                throw ValidationException::withMessages(['status' => 'Só é possível reenviar uma proposta devolvida para ajustes.']);
+            if (! in_array($convenio->status, [StatusConvenio::AJUSTES_SOLICITADOS, StatusConvenio::REJEITADO], true)) {
+                throw ValidationException::withMessages(['status' => 'Só é possível reenviar uma proposta devolvida ou rejeitada.']);
+            }
+
+            if (empty($dados['solicitacao_assinada']) && empty($dados['salubridade_assinada'])) {
+                throw ValidationException::withMessages(['documentos' => 'Envie ao menos um dos documentos corrigidos.']);
             }
 
             $ids = $this->salvarDocumentos($empresa, $dados, $paths);

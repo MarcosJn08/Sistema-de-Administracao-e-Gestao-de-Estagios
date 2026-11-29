@@ -13,7 +13,7 @@ import ModalConvenio from '../components/convenio/ModalConvenio.jsx';
 import ModalAnaliseConvenio from '../components/convenio/ModalAnaliseConvenio.jsx';
 import useConsultaApi from '../hooks/useConsultaApi.js';
 import { comFiltros, mensagemApi } from '../services/vagas.js';
-import { apresentarConvenio, decidirConvenio, salvarConvenio, statusConvenio } from '../services/convenios.js';
+import { anexarDocumentoDirecao, apresentarConvenio, decidirConvenio, salvarConvenio, statusConvenio } from '../services/convenios.js';
 import '../App.css';
 import './PainelConveniosDiretor.css';
 
@@ -26,6 +26,7 @@ export default function PainelConveniosDiretor() {
   const [pagina, setPagina] = useState(1);
   const [formulario, setFormulario] = useState(null);
   const [analiseId, setAnaliseId] = useState(null);
+  const [detalheAtualizado, setDetalheAtualizado] = useState(null);
   const [mensagem, setMensagem] = useState('');
   const lista = useConsultaApi(comFiltros('/convenios', { busca: busca.trim(), status, page: pagina, per_page: 10 }), { espera: 200 });
   const recarregarLista = lista.recarregar;
@@ -104,7 +105,7 @@ export default function PainelConveniosDiretor() {
                     <td>{convenio.inicio}</td><td>{convenio.vencimento}</td>
                     <td><StatusBadge status={convenio.status} variante={convenio.variante} /></td>
                     <td><div className="painel-convenios-acoes">
-                      <button type="button" className="convenio-acao convenio-acao-principal" onClick={() => setAnaliseId(convenio.id)}>
+                      <button type="button" className="convenio-acao convenio-acao-principal" onClick={() => { setDetalheAtualizado(null); setAnaliseId(convenio.id); }}>
                         {convenio.podeDecidir ? 'Avaliar proposta' : 'Ver detalhes'}
                       </button>
                       <button type="button" className="convenio-acao-icone" title="Editar número do processo"
@@ -132,8 +133,14 @@ export default function PainelConveniosDiretor() {
       {formulario && <ModalConvenio convenio={formulario.convenio} modo={formulario.modo}
         aoSalvar={async (valores) => atualizarLista(await salvarConvenio(formulario.convenio.id, formulario.modo, valores))}
         aoFechar={() => setFormulario(null)} />}
-      {analiseId && (detalhe.dados ? <ModalAnaliseConvenio key={analiseId} convenio={apresentarConvenio(detalhe.dados)}
+      {analiseId && (detalheAtualizado || detalhe.dados ? <ModalAnaliseConvenio key={analiseId} convenio={apresentarConvenio(detalheAtualizado || detalhe.dados)}
         aoDecidir={async (tipo, valores) => atualizarLista(await decidirConvenio(analiseId, tipo, valores))}
+        aoAnexar={async (tipo, arquivo) => {
+          const resposta = await anexarDocumentoDirecao(analiseId, tipo, arquivo);
+          setDetalheAtualizado(resposta.data);
+          lista.recarregar();
+          return resposta;
+        }}
         aoFechar={() => setAnaliseId(null)} /> : <Modal show onHide={() => setAnaliseId(null)} centered>
         <Modal.Header closeButton closeLabel="Fechar"><Modal.Title>Detalhes do convênio</Modal.Title></Modal.Header>
         <Modal.Body>{detalhe.erro ? <Alert variant="danger">{mensagemApi(detalhe.erro)}{' '}

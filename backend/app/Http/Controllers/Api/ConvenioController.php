@@ -9,6 +9,7 @@ use App\Http\Resources\ConvenioResource;
 use App\Models\Convenio;
 use App\Models\DocumentoEmpresa;
 use App\Services\ConvenioService;
+use App\Services\ArquivosEmpresaService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -20,7 +21,7 @@ class ConvenioController extends Controller
 {
     use ConvenioDocs;
 
-    public function __construct(private readonly ConvenioService $service) {}
+    public function __construct(private readonly ConvenioService $service, private readonly ArquivosEmpresaService $arquivos) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -84,5 +85,21 @@ class ConvenioController extends Controller
             'X-Content-Type-Options' => 'nosniff',
             'Cache-Control' => 'private, no-store',
         ]);
+    }
+
+    public function anexarDocumento(Request $request, Convenio $convenio): JsonResponse
+    {
+        Gate::authorize('update', $convenio);
+        $dados = $request->validate([
+            'tipo' => ['required', Rule::in(['solicitacao_direcao', 'salubridade_direcao'])],
+            'arquivo' => ['required', 'file', 'max:5120', 'mimetypes:application/pdf', 'extensions:pdf'],
+        ]);
+        $this->arquivos->emTransacao(function (array &$paths) use ($convenio, $request, $dados): void {
+            $empresa = $convenio->empresa()->lockForUpdate()->firstOrFail();
+            $documento = $this->arquivos->salvar($empresa, $dados['tipo'], $dados['arquivo'], $paths);
+            $this->service->registrar($convenio, $request->user()->id, 'anexo_direcao', dados: ['tipo' => $dados['tipo']], documentoId: $documento->id);
+        });
+
+        return $this->successResponse(new ConvenioResource($convenio->refresh()->load(['empresa.user', 'empresa.documentosCadastro', 'historico'])), 'Documento anexado ao convênio.');
     }
 }

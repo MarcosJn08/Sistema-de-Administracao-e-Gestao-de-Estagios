@@ -6,6 +6,7 @@ import Footer from '../components/Footer.jsx';
 import CardMetricaEmpresa from '../components/empresa/CardMetricaEmpresa.jsx';
 import TabelaVagasEmpresa from '../components/empresa/TabelaVagasEmpresa.jsx';
 import ModalNovaVaga from '../components/empresa/ModalNovaVaga.jsx';
+import ConvenioEmpresa from '../components/empresa/ConvenioEmpresa.jsx';
 import api from '../services/api.js';
 import useConsultaApi from '../hooks/useConsultaApi.js';
 import { comFiltros, mensagemApi } from '../services/vagas.js';
@@ -90,6 +91,8 @@ function DashboardEmpresa() {
           {erro && <Alert variant="danger">{erro}</Alert>}
           {dados && !dados.cadastro_vinculado && <Alert variant="warning">Esta conta ainda não está vinculada a uma empresa concedente. Procure o Núcleo de Estágio.</Alert>}
           {dados?.cadastro_vinculado && !dados.pode_publicar && <Alert variant="warning">É preciso um convênio vigente para publicar vagas. Você ainda pode salvar rascunhos.</Alert>}
+
+          <ConvenioEmpresa />
 
           <Row className="g-4 mb-4">
             <Col xs={12} sm={6} lg={3}>

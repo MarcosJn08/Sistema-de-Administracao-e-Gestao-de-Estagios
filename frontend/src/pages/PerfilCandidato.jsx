@@ -1,11 +1,12 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { Row, Col } from 'react-bootstrap';
-import { ArrowLeft, CheckCircle2, User } from 'lucide-react';
+import { ArrowLeft, User } from 'lucide-react';
 import Header from '../components/Header.jsx';
 import Footer from '../components/Footer.jsx';
 import HabilidadesBadges from '../components/aluno/HabilidadesBadges.jsx';
 import ExperienciaPerfil from '../components/aluno/ExperienciaPerfil.jsx';
+import ToastAlerta from '../components/ToastAlerta.jsx';
 import useConsultaApi from '../hooks/useConsultaApi.js';
 import { arquivosDaCandidatura, baixarAnexoCandidatura, mensagemApi, apresentarCandidato, salvarTriagem } from '../services/vagas.js';
 import './PerfilCandidato.css';
@@ -19,21 +20,15 @@ function PerfilCandidato({ vagaId, candidatoId }) {
   const candidato = atualizado ?? (consulta.dados ? apresentarCandidato(consulta.dados) : null);
   const vagaAtual = candidato?.vaga;
 
-  useEffect(() => {
-    if (!mensagemFeedback || mensagemFeedback.erro) return;
-    const timer = window.setTimeout(() => setMensagemFeedback(null), 3000);
-    return () => window.clearTimeout(timer);
-  }, [mensagemFeedback]);
-
   const atualizarStatus = async (status) => {
     if (ocupado) return;
     setOcupado(true);
     setMensagemFeedback(null);
     try {
       setAtualizado(await salvarTriagem(candidato.id, status));
-      setMensagemFeedback({ texto: `Status de ${candidato.nome} atualizado.`, cor: '#2e7d32' });
+      setMensagemFeedback({ texto: `Status de ${candidato.nome} atualizado.`, tipo: 'sucesso' });
     } catch (erro) {
-      setMensagemFeedback({ texto: mensagemApi(erro), cor: '#dc2626', erro: true });
+      setMensagemFeedback({ texto: mensagemApi(erro), tipo: 'erro' });
     } finally {
       setOcupado(false);
     }
@@ -237,16 +232,7 @@ function PerfilCandidato({ vagaId, candidatoId }) {
         </div>
       </main>
 
-      {mensagemFeedback && (
-        <div
-          className="toast-feedback-candidato"
-          style={{ backgroundColor: mensagemFeedback.cor }}
-          role={mensagemFeedback.erro ? 'alert' : 'status'}
-        >
-          <CheckCircle2 size={18} />
-          {mensagemFeedback.texto}
-        </div>
-      )}
+      <ToastAlerta key={mensagemFeedback?.texto} mensagem={mensagemFeedback?.texto} tipo={mensagemFeedback?.tipo} aoFechar={() => setMensagemFeedback(null)} />
 
       <Footer />
     </div>

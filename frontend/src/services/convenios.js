@@ -12,6 +12,9 @@ export const statusConvenio = {
 export const nomesDocumentos = {
   solicitacao_assinada: 'Ficha cadastral ou convênio assinado',
   salubridade_assinada: 'Termo de salubridade assinado',
+  anexo_direcao: 'Documento anexado pela Direção',
+  solicitacao_direcao: 'Ficha cadastral ou convênio revisado pela Direção',
+  salubridade_direcao: 'Termo de salubridade revisado pela Direção',
   contrato_social: 'Contrato social',
   certidao_receita: 'Certidão da Receita',
   registro_profissional: 'Documento profissional',
@@ -27,6 +30,7 @@ export const nomesAcoes = {
   rejeicao: 'Convênio rejeitado',
   reenvio: 'Proposta reenviada',
   renovacao: 'Convênio renovado',
+  anexo_direcao: 'Documento anexado pela Direção',
 };
 
 export function apresentarConvenio(item) {
@@ -59,11 +63,19 @@ export async function obterAnexoConvenio(convenioId, documentoId, signal) {
   return data;
 }
 
+export async function anexarDocumentoDirecao(convenioId, tipo, arquivo) {
+  const dados = new FormData();
+  dados.append('tipo', tipo);
+  dados.append('arquivo', arquivo);
+  const { data } = await api.post(`/convenios/${convenioId}/documentos`, dados);
+  return data;
+}
+
 export async function decidirConvenio(id, tipo, { observacoes, itens } = {}) {
   const operacoes = {
     aprovar: ['homologar'],
     reprovar: ['rejeitar', { parecer: observacoes }],
-    devolver: ['devolver', { parecer: observacoes, itens_pendencia: itens }],
+    devolver: ['devolver', { parecer: observacoes, ...(itens?.length ? { itens_pendencia: itens } : {}) }],
   };
   const [acao, dados] = operacoes[tipo];
   const { data } = await api.post(`/convenios/${id}/${acao}`, dados);

@@ -14,7 +14,7 @@ trait ConvenioAprovacaoDocs
         path: '/api/convenios/{convenio}/homologar',
         operationId: 'conveniosHomologar',
         summary: 'Homologar um convênio pendente',
-        description: 'Apenas a Direção. A vigência começa na data da decisão (fuso de Almenara) e termina cinco anos depois, inclusive.',
+        description: 'Apenas a Direção. Exige o envio da ficha ou convênio revisado e do termo de salubridade revisado após o cadastro ou último reenvio. A vigência começa na data da decisão (fuso de Almenara) e termina cinco anos depois, inclusive.',
         security: [['bearerAuth' => []]],
         tags: ['Convênios'],
         parameters: [new OA\Parameter(ref: '#/components/parameters/ConvenioId')],
@@ -39,7 +39,7 @@ trait ConvenioAprovacaoDocs
         parameters: [new OA\Parameter(ref: '#/components/parameters/ConvenioId')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(allOf: [
             new OA\Schema(ref: '#/components/schemas/ConvenioParecerRequest'),
-            new OA\Schema(required: ['itens_pendencia'], properties: [
+            new OA\Schema(properties: [
                 new OA\Property(property: 'itens_pendencia', type: 'array', items: new OA\Items(type: 'string', maxLength: 160), maxItems: 12, minItems: 1, uniqueItems: true),
             ], type: 'object'),
         ])),

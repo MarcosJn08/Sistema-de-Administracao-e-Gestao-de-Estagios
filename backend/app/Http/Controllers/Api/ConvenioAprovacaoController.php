@@ -27,7 +27,7 @@ class ConvenioAprovacaoController extends Controller
 
     public function devolver(DevolucaoConvenioRequest $request, Convenio $convenio): JsonResponse
     {
-        $registro = $this->service->devolver($convenio, $request->user(), $request->validated('itens_pendencia'), $request->validated('parecer'));
+        $registro = $this->service->devolver($convenio, $request->user(), $request->validated('itens_pendencia') ?? [], $request->validated('parecer'));
 
         return $this->successResponse(new ConvenioResource($registro), 'Convênio devolvido para ajustes.');
     }

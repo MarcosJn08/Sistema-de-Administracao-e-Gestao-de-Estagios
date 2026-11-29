@@ -5,6 +5,8 @@ namespace Tests\Feature\Empresas;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Auth;
 use App\Models\User;
 use Tests\TestCase;
 
@@ -79,5 +81,67 @@ class PreviaDocumentosCadastroTest extends TestCase
             $this->get("/api/convenios/{$id}/documentos/{$documento['id']}/download")
                 ->assertOk()->assertHeader('Content-Type', 'application/pdf');
         }
+
+        $this->post("/api/convenios/{$id}/documentos", [
+            'tipo' => 'solicitacao_direcao',
+            'arquivo' => UploadedFile::fake()->create('parecer.pdf', 10, 'application/pdf'),
+        ])->assertOk();
+        $this->assertDatabaseCount('documentos_empresa', 3);
+        $primeiraVersao = $this->getJson("/api/convenios/{$id}")->json('data.documentos');
+        $primeiroId = collect($primeiraVersao)->firstWhere('tipo', 'solicitacao_direcao')['id'];
+        $this->post("/api/convenios/{$id}/documentos", [
+            'tipo' => 'solicitacao_direcao',
+            'arquivo' => UploadedFile::fake()->create('parecer-atualizado.pdf', 12, 'application/pdf'),
+        ])->assertOk();
+        $documentosAtuais = $this->getJson("/api/convenios/{$id}")->json('data.documentos');
+        $this->assertCount(1, collect($documentosAtuais)->where('tipo', 'solicitacao_direcao'));
+        $this->assertNotSame($primeiroId, collect($documentosAtuais)->firstWhere('tipo', 'solicitacao_direcao')['id']);
+        $this->assertDatabaseCount('documentos_empresa', 4);
+        $this->postJson("/api/convenios/{$id}/homologar")->assertUnprocessable()->assertJsonValidationErrors('documentos');
+
+        Queue::fake();
+        $this->postJson("/api/convenios/{$id}/rejeitar", ['parecer' => 'Corrigir a assinatura da ficha.'])->assertOk();
+        $empresa = User::where('email', 'teste@example.com')->firstOrFail();
+        Auth::forgetGuards();
+        $this->withToken($empresa->createToken('consulta-empresa')->plainTextToken);
+        $situacao = $this->getJson("/api/convenios/{$id}");
+        $situacao->assertOk()->assertJsonPath('data.status', 'REJEITADO');
+        $this->assertSame('Corrigir a assinatura da ficha.', collect($situacao->json('data.historico'))->first()['parecer']);
+        $this->putJson('/api/empresas/me', ['endereco' => 'Rua Corrigida, 20'])->assertOk()
+            ->assertJsonPath('data.endereco', 'Rua Corrigida, 20');
+        $this->post('/api/empresas/me/reenviar', [
+            'declaracao' => '1',
+            'solicitacao_assinada' => UploadedFile::fake()->create('ficha-corrigida.pdf', 10, 'application/pdf'),
+        ])->assertOk();
+        $this->assertDatabaseHas('convenios', ['id' => $id, 'status' => 'PENDENTE_ANALISE']);
+
+        Auth::forgetGuards();
+        $this->withToken($diretor->createToken('devolucao-diretor')->plainTextToken);
+        $this->postJson("/api/convenios/{$id}/devolver", [
+            'itens_pendencia' => ['Termo de salubridade ilegível'],
+            'parecer' => 'Reenviar o termo legível.',
+        ])->assertOk();
+        Auth::forgetGuards();
+        $this->withToken($empresa->createToken('reenvio-empresa')->plainTextToken);
+        $this->post('/api/empresas/me/reenviar', [
+            'declaracao' => '1',
+            'salubridade_assinada' => UploadedFile::fake()->create('salubridade-corrigida.pdf', 10, 'application/pdf'),
+        ])->assertOk();
+        $this->assertDatabaseHas('convenios', ['id' => $id, 'status' => 'PENDENTE_ANALISE']);
+
+        Auth::forgetGuards();
+        $this->withToken($diretor->createToken('homologacao-diretor')->plainTextToken);
+        $this->postJson("/api/convenios/{$id}/homologar")->assertUnprocessable()->assertJsonValidationErrors('documentos');
+        $this->post("/api/convenios/{$id}/documentos", [
+            'tipo' => 'solicitacao_direcao',
+            'arquivo' => UploadedFile::fake()->create('ficha-revisada.pdf', 10, 'application/pdf'),
+        ])->assertOk();
+        $this->postJson("/api/convenios/{$id}/homologar")->assertUnprocessable()->assertJsonValidationErrors('documentos');
+        $this->post("/api/convenios/{$id}/documentos", [
+            'tipo' => 'salubridade_direcao',
+            'arquivo' => UploadedFile::fake()->create('salubridade-revisada.pdf', 10, 'application/pdf'),
+        ])->assertOk();
+        $this->postJson("/api/convenios/{$id}/homologar")->assertOk();
+        $this->assertDatabaseHas('convenios', ['id' => $id, 'status' => 'ATIVO']);
     }
 }

@@ -23,6 +23,12 @@ class ConvenioAprovacaoService
     public function homologar(Convenio $convenio, User $autor): Convenio
     {
         return $this->decidir($convenio, $autor, function (Convenio $registro, User $autor): HistoricoConvenio {
+            $ultimaSubmissao = $registro->historico()->whereIn('acao', ['cadastro', 'reenvio'])->max('id') ?? 0;
+            $tiposEnviados = $registro->historico()->where('acao', 'anexo_direcao')->where('id', '>', $ultimaSubmissao)
+                ->get()->pluck('dados')->map(fn (?array $dados) => $dados['tipo'] ?? null)->all();
+            if (! in_array('solicitacao_direcao', $tiposEnviados, true) || ! in_array('salubridade_direcao', $tiposEnviados, true)) {
+                throw ValidationException::withMessages(['documentos' => 'Anexe a ficha ou convênio e o termo de salubridade revisados antes de homologar.']);
+            }
             $hoje = Convenio::hoje();
             $registro->update([
                 'status' => StatusConvenio::ATIVO,

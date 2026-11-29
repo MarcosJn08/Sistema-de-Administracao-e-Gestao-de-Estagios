@@ -14,7 +14,7 @@ class DevolucaoConvenioRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'itens_pendencia' => ['required', 'array', 'list', 'min:1', 'max:12'],
+            'itens_pendencia' => ['sometimes', 'array', 'list', 'min:1', 'max:12'],
             'itens_pendencia.*' => ['required', 'string', 'max:160', 'distinct:ignore_case'],
             'parecer' => ['required', 'string', 'max:2000'],
         ];

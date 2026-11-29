@@ -10,7 +10,7 @@ class DocumentoEmpresa extends Model
     use HasFactory;
 
     public const TIPOS_CADASTRO = [
-        'contrato_social', 'certidao_receita', 'registro_profissional', 'comprovante_endereco', 'solicitacao_assinada', 'salubridade_assinada',
+        'contrato_social', 'certidao_receita', 'registro_profissional', 'comprovante_endereco', 'solicitacao_assinada', 'salubridade_assinada', 'anexo_direcao', 'solicitacao_direcao', 'salubridade_direcao',
     ];
 
     protected $table = 'documentos_empresa';
