@@ -13,6 +13,7 @@ use App\Http\Controllers\CadastroController;
 use App\Http\Controllers\ComplementoEstagioController;
 use App\Http\Controllers\ContratoEstagioController;
 use App\Http\Controllers\DocumentoController;
+use App\Http\Controllers\EncerramentoEstagioController;
 use App\Http\Controllers\EstagioController;
 use App\Http\Controllers\FrequenciaController;
 use App\Http\Controllers\OrientadorEstagioController;
@@ -74,6 +75,8 @@ Route::middleware(['auth:sanctum', 'ativo', 'throttle:api'])->group(function () 
 
     Route::apiResource('estagios', ContratoEstagioController::class)->only(['index', 'store', 'show', 'update']);
     Route::patch('/estagios/{estagio}/status', [EstagioController::class, 'status']);
+    Route::post('/estagios/{estagio}/cancelar-desvio-funcao', [EncerramentoEstagioController::class, 'cancelarDesvioFuncao'])->whereNumber('estagio');
+    Route::post('/estagios/{estagio}/encerrar', [EncerramentoEstagioController::class, 'encerrar'])->whereNumber('estagio');
     Route::get('/diretor/documentos-estagio', [DocumentoController::class, 'recebidos']);
     Route::get('/estagios/{estagio}/catalogo-documentos', [DocumentoController::class, 'catalogo']);
     Route::match(['get', 'patch'], '/estagios/{estagio}/modelos-documentos/{tipo}', [DocumentoController::class, 'modelo']);

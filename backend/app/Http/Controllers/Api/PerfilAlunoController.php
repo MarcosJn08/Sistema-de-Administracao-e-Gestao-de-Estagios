@@ -70,7 +70,7 @@ class PerfilAlunoController extends Controller
         $rules['cep'] = ['sometimes', 'nullable', 'regex:/^\d{5}-?\d{3}$/'];
         $rules['tipo_curso'] = ['sometimes', 'nullable', Rule::in(['Técnico', 'Superior'])];
         $rules['sexo'] = ['sometimes', 'nullable', Rule::in(['Feminino', 'Masculino', 'Intersexo', 'Não informado'])];
-        $rules['estado_civil'] = ['sometimes', 'nullable', Rule::in(['Solteiro(a)', 'Casado(a)', 'Divorciado(a)', 'Viúvo(a)', 'União estável', 'Separado(a)'])];
+        $rules['estado_civil'] = ['sometimes', 'nullable', Rule::in(['Solteiro(a)', 'Casado(a)', 'Divorciado(a)', 'Viúvo(a)', 'União estável', 'Separado(a)', 'Solteiro', 'Casado', 'Divorciado', 'Viúvo', 'Separado'])];
         $rules['turno'] = ['sometimes', 'nullable', Rule::in(['Matutino', 'Vespertino', 'Noturno', 'Integral'])];
         $rules['identidade'] = ['sometimes', 'nullable', 'regex:/^[0-9Xx.\-]{1,20}$/'];
         $rules['numero'] = ['sometimes', 'nullable', 'regex:/^[0-9a-zA-Z\/ -]{1,15}$/'];
