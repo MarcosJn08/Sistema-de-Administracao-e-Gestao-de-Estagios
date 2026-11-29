@@ -44,7 +44,7 @@ export default function LandingPage() {
           </div>
         </section>
         <PerfisSection />
-        <VagasSection />
+        <VagasSection recentes />
         <ComoFuncionaSection consultaEstatisticas={consultaEstatisticas} />
         <section id="portal" className="cta-section" aria-labelledby="cta-titulo">
           <div className="container sage-container text-center" data-reveal>

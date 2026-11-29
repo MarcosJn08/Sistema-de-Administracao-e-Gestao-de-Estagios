@@ -29,6 +29,7 @@ const etapas = [
 const indicadores = [
   { chave: 'estagios_vigentes', rotulo: 'Estágios vigentes' },
   { chave: 'empresas_conveniadas_ativas', rotulo: 'Empresas conveniadas ativas' },
+  { chave: 'vagas_abertas', rotulo: 'Vagas abertas' },
 ];
 const formatador = new Intl.NumberFormat('pt-BR');
 
@@ -86,7 +87,7 @@ export default function ComoFuncionaSection({ consultaEstatisticas }) {
             {!carregando && !falhou && (
               <div className="row g-3">
                 {indicadores.map(({ chave, rotulo }) => (
-                  <div className="col-12 col-sm-6" key={chave}>
+                  <div className="col-12 col-md-4" key={chave}>
                     <dl className="card etapa-card h-100 mb-0 p-3">
                       <dt>{rotulo}</dt>
                       <dd className="fs-3 fw-bold mb-0">{formatador.format(dados[chave])}</dd>

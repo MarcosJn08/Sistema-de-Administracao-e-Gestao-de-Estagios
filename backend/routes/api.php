@@ -31,6 +31,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/status', fn () => response()->json(['success' => true, 'message' => 'API funcionando corretamente.', 'data' => ['version' => '1.0.0'], 'errors' => []]));
 
 Route::get('/public/estatisticas', [LandingPageController::class, 'estatisticas']);
+Route::get('/public/vagas-recentes', [LandingPageController::class, 'vagasRecentes']);
 
 Route::get('/cursos', [CursoController::class, 'index']);
 Route::get('/cursos/{curso}', [CursoController::class, 'show']);

@@ -21,4 +21,9 @@ class LandingPageController extends Controller
             'Estatísticas consultadas com sucesso.'
         );
     }
+
+    public function vagasRecentes(): JsonResponse
+    {
+        return $this->successResponse($this->service->vagasRecentes());
+    }
 }
