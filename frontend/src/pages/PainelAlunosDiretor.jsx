@@ -14,8 +14,7 @@ import ModalCadastroAluno from '../components/aluno/ModalCadastroAluno.jsx';
 import ModalVinculoOrientador from '../components/orientador/ModalVinculoOrientador.jsx';
 import ToastAlerta from '../components/ToastAlerta.jsx';
 import useConsultaApi from '../hooks/useConsultaApi.js';
-import dadosDiretor from '../data/diretor.js';
-import { situacoesEstagio } from '../data/alunos.js';
+import { situacoesEstagioPadrao as situacoesEstagio } from '../constants/gestaoAcademica.js';
 import { aplicarAcaoAluno, situacoesEstagio as situacoesEstagioApi } from '../utils/gestaoAluno.js';
 import { listarVinculosOrientacao, vinculoPodeSerAlterado } from '../utils/vinculosOrientacao.js';
 import api from '../services/api.js';
@@ -149,7 +148,7 @@ function PainelAlunosDiretor() {
       } : aluno));
       return;
     }
-    const atualizado = aplicarAcaoAluno(alunoEmEdicao, acao, { perfil: dadosDiretor.diretor.role, alunos });
+    const atualizado = aplicarAcaoAluno(alunoEmEdicao, acao, { perfil: 'diretor', alunos });
     setAlunos((atuais) => atuais.map((aluno) => aluno.id === atualizado.id ? atualizado : aluno));
   };
   const registrarFinalizacao = (estagio) => {
@@ -248,7 +247,6 @@ function PainelAlunosDiretor() {
         pagina05="Documentos"
         pagina06="Relatórios"
         paginaAtiva="Alunos"
-        usuario={dadosDiretor.diretor}
       />
       <main className="flex-grow-1 py-4">
         <Container className="px-3 painel-alunos-container">
@@ -349,7 +347,7 @@ function PainelAlunosDiretor() {
           carregando={carregandoVinculos} erroConsulta={erroVinculos} aoRecarregar={recarregarVinculos}
           aoSalvar={vinculoSalvo} aoDesvincular={desvincularOrientador} aoFechar={() => setVinculoAberto(false)} />
       ) : (
-        <DetalhesAluno key={alunoSelecionadoId} aberto aluno={alunoSelecionado} perfil={dadosDiretor.diretor.role}
+        <DetalhesAluno key={alunoSelecionadoId} aberto aluno={alunoSelecionado} perfil="diretor"
           aoAtualizar={atualizarAluno} cursos={cursos} turmas={turmas} aoVincularProfessor={() => setVinculoAberto(true)}
           contratos={vinculosDoAluno.map(({ estagio }) => estagio)} contratoSelecionadoId={estagioSelecionadoId}
           aoSelecionarContrato={setEstagioSelecionadoId} carregandoContratos={carregandoVinculos}

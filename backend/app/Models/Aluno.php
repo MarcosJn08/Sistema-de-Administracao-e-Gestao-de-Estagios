@@ -95,7 +95,7 @@ class Aluno extends Model
 
     public function cargaHorariaExigida(): int
     {
-        return $this->turma->curso->carga_horaria_estagio;
+        return (int) ($this->turma?->curso?->carga_horaria_estagio ?? $this->curso?->carga_horaria_estagio ?? 200);
     }
 
     public function cargaHorariaRestante(): float

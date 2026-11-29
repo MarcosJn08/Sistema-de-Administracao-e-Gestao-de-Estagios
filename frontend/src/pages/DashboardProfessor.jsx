@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Alert, Col, Container, Row, Table } from 'react-bootstrap';
-import { BriefcaseBusiness, CheckCircle2, RotateCcw, Search, TriangleAlert, Users } from 'lucide-react';
+import { BriefcaseBusiness, CheckCircle2, RotateCcw, Search, TriangleAlert, Users, UserX } from 'lucide-react';
 import Header from '../components/Header.jsx';
 import Footer from '../components/Footer.jsx';
 import CardPequeno from '../components/CardPequeno.jsx';
@@ -75,6 +75,7 @@ function prepararVinculo(discente, estagio) {
 
 export default function DashboardProfessor() {
   const { dados, carregando, erro, recarregar } = useConsultaApi('/orientador/meus-discentes');
+  const { dados: metricasDashboard, recarregar: recarregarMetricas } = useConsultaApi('/dashboard/professor');
   const { dados: catalogoCursos } = useConsultaApi('/cursos?per_page=100');
   const discentes = dados ?? [];
   const alunos = discentes.flatMap((discente) => discente.estagios.map((estagio) => prepararVinculo(discente, estagio)));
@@ -98,10 +99,34 @@ export default function DashboardProfessor() {
   const inicio = (paginaAtual - 1) * ITENS_POR_PAGINA;
   const visiveis = filtrados.slice(inicio, inicio + ITENS_POR_PAGINA);
   const indicadores = [
-    { titulo: 'Total de alunos', valor: discentes.length, texto: 'Discentes vinculados à sua orientação', icone: <Users size={23} />, variante: 'azul' },
-    { titulo: 'Estágios ativos', valor: alunos.filter((aluno) => aluno.situacao === 'Em estágio ativo').length, texto: 'Vínculos regulares vigentes', icone: <BriefcaseBusiness size={23} />, variante: 'verde' },
-    { titulo: 'Pendências documentais', valor: alunos.reduce((total, aluno) => total + aluno.documentos.filter((documento) => !['Aprovado', 'Deferido'].includes(documento.status)).length, 0), texto: 'Documentos aguardando análise ou ajuste', icone: <TriangleAlert size={23} />, variante: 'ambar' },
-    { titulo: 'Estágios concluídos', valor: alunos.filter((aluno) => aluno.situacao === 'Concluído').length, texto: 'Vínculos concluídos sob sua orientação', icone: <CheckCircle2 size={23} />, variante: 'cinza' },
+    {
+      titulo: 'Discentes orientados',
+      valor: metricasDashboard?.total_discentes_orientados ?? discentes.length,
+      texto: 'Discentes vinculados à sua orientação',
+      icone: <Users size={23} />,
+      variante: 'azul',
+    },
+    {
+      titulo: 'Estágios ativos',
+      valor: metricasDashboard?.estagiarios_ativos ?? alunos.filter((aluno) => aluno.situacao === 'Em estágio ativo').length,
+      texto: 'Vínculos regulares vigentes',
+      icone: <BriefcaseBusiness size={23} />,
+      variante: 'verde',
+    },
+    {
+      titulo: 'Pendências de relatórios',
+      valor: metricasDashboard?.pendencias_relatorios ?? alunos.reduce((total, aluno) => total + aluno.documentos.filter((documento) => !['Aprovado', 'Deferido'].includes(documento.status)).length, 0),
+      texto: 'Relatórios pendentes de análise',
+      icone: <TriangleAlert size={23} />,
+      variante: 'ambar',
+    },
+    {
+      titulo: 'Alunos sem vínculo',
+      valor: metricasDashboard?.alunos_sem_vinculo ?? alunos.filter((aluno) => aluno.situacao === 'Concluído').length,
+      texto: 'Discentes disponíveis para estágio',
+      icone: <UserX size={23} />,
+      variante: 'cinza',
+    },
   ];
   const limparFiltros = () => { setBusca(''); setCurso(''); setPeriodo(''); setPagina(1); };
   const atualizarAluno = async ({ tipo, documentoId, motivo }) => {
@@ -112,6 +137,7 @@ export default function DashboardProfessor() {
         observacoes: motivo?.trim() || null,
       });
       recarregar();
+      recarregarMetricas();
     } catch (error) {
       if (error.status === 403) recarregar();
       throw new Error(error.errors?.observacoes?.[0] || error.errors?.status?.[0] || error.message, { cause: error });

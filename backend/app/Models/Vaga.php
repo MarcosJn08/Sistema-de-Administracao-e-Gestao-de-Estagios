@@ -24,6 +24,7 @@ class Vaga extends Model
         'bolsa', 'carga_horaria_semanal', 'horario', 'quantidade', 'descricao', 'requisitos', 'beneficios', 'curriculo_obrigatorio',
         'supervisor_empresa_id', 'data_inicio_prevista', 'data_termino_prevista', 'carga_horaria_diaria', 'meta_horas_tce', 'modalidade_estagio',
         'atividades_principais', 'numero_apolice', 'nome_seguradora',
+        'status', 'data_publicacao',
     ];
 
     protected $attributes = ['status' => 'rascunho', 'curriculo_obrigatorio' => false];
