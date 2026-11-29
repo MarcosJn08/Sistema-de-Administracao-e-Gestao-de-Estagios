@@ -29,6 +29,7 @@ export default function useDocumentosDiretor({ ativo = true, alunoId } = {}) {
     return {
       ...doc, integrado: true, status: situacoes[doc.status] || doc.status,
       estagioId: doc.estagio_id, podeAvaliar: doc.pode_analisar, temArquivo: doc.tem_arquivo,
+      temArquivoDirecao: doc.tem_arquivo_direcao,
       descricao: doc.status === 'NECESSITA_AJUSTES' ? null : doc.observacoes,
       justificativa: doc.status === 'NECESSITA_AJUSTES' ? doc.observacoes : null,
       data: doc.created_at ? new Date(doc.created_at).toLocaleDateString('pt-BR') : '',
@@ -37,8 +38,8 @@ export default function useDocumentosDiretor({ ativo = true, alunoId } = {}) {
     };
   });
 
-  async function avaliar(doc, aprovar, motivo) {
-    await api.patch(doc.analise, { status: aprovar ? 'DEFERIDO' : 'NECESSITA_AJUSTES', observacoes: motivo });
+  async function avaliar(doc, aprovar, motivo, destinatario) {
+    await api.patch(doc.analise, { status: aprovar ? 'DEFERIDO' : 'NECESSITA_AJUSTES', observacoes: motivo, destinatario });
     setConsulta((anterior) => anterior?.dados ? {
       ...anterior,
       dados: anterior.dados.map((item) => item.id === doc.id ? {

@@ -154,7 +154,9 @@ class VagaEmpresaTest extends TestCase
             'curso_id' => $curso->id, 'titulo' => 'Desenvolvimento Web', 'area' => 'Tecnologia',
             'modalidade' => 'hibrido', 'tipo_estagio' => 'nao_obrigatorio', 'localizacao' => 'Almenara - MG',
             'bolsa' => 900, 'carga_horaria_semanal' => 20, 'quantidade' => 1,
-            'descricao' => 'Apoio ao desenvolvimento em equipe.', 'requisitos' => ['PHP'], 'beneficios' => ['Seguro de vida'],
+            'descricao' => 'Apoio ao desenvolvimento em equipe.', 'atividades_principais' => 'Desenvolver sistemas.',
+            'numero_apolice' => 'AP-456', 'nome_seguradora' => 'Seguradora Teste',
+            'requisitos' => ['PHP'], 'beneficios' => ['Seguro de vida'],
         ];
     }
 }

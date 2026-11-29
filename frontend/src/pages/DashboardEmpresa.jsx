@@ -20,6 +20,8 @@ function DashboardEmpresa() {
   const consulta = useConsultaApi(comFiltros('/empresa/vagas', filtros), { espera: 200 });
   const consultaMetricas = useConsultaApi('/dashboard/empresa');
   const cursos = useConsultaApi(formulario ? '/empresa/vagas/cursos' : null);
+  const supervisores = useConsultaApi(formulario ? '/empresa/vagas/supervisores' : null);
+  const convenios = useConsultaApi(formulario ? '/convenios?per_page=1' : null);
   const dados = consulta.dados;
   const metricas = consultaMetricas.dados || dados?.metricas;
 
@@ -146,6 +148,8 @@ function DashboardEmpresa() {
         aberto
         vaga={formulario.vaga}
         cursos={cursos}
+        supervisores={supervisores}
+        convenio={convenios.dados?.items?.[0]}
         aoFechar={() => setFormulario(null)}
         aoSalvar={lidarComSalvar}
       />}

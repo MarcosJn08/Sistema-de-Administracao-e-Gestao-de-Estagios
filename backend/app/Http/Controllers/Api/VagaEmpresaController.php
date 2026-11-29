@@ -36,7 +36,7 @@ class VagaEmpresaController extends Controller
         $metricas = $this->service->metricas($base);
         $areas = (clone $base)->distinct()->orderBy('area')->pluck('area');
         $empresa = $request->user()->empresaConcedente;
-        $paginador = $this->service->filtrar($base, $filtros)->with(['curso', 'empresa.convenio'])->comMetricas()->latest('id')
+        $paginador = $this->service->filtrar($base, $filtros)->with(['curso', 'empresa.convenio', 'supervisor'])->comMetricas()->latest('id')
             ->paginate($filtros['per_page'] ?? 10);
 
         return $this->successResponse([
@@ -56,6 +56,13 @@ class VagaEmpresaController extends Controller
     public function cursos(): JsonResponse
     {
         return $this->successResponse(Curso::query()->where('status', StatusCurso::ATIVO)->orderBy('nome')->get(['id', 'nome']));
+    }
+
+    public function supervisores(Request $request): JsonResponse
+    {
+        $empresa = $request->user()->empresaConcedente()->firstOrFail();
+
+        return $this->successResponse($empresa->supervisores()->orderBy('nome')->get(['id', 'nome', 'cargo', 'formacao', 'telefone', 'email']));
     }
 
     public function store(StoreVagaRequest $request): JsonResponse
@@ -90,6 +97,6 @@ class VagaEmpresaController extends Controller
 
     private function resource(Vaga $vaga): VagaResource
     {
-        return new VagaResource(Vaga::query()->with(['curso', 'empresa.convenio'])->comMetricas()->findOrFail($vaga->id));
+        return new VagaResource(Vaga::query()->with(['curso', 'empresa.convenio', 'supervisor'])->comMetricas()->findOrFail($vaga->id));
     }
 }

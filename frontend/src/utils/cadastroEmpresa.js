@@ -89,6 +89,8 @@ export function validarCadastroEmpresa(dados) {
   } else if (!texto('cargoRepresentante')) erros.cargoRepresentante = 'Informe o cargo do representante.';
   if (texto('nomeSupervisor').length < 3) erros.nomeSupervisor = 'Informe o nome completo do supervisor.';
   if (texto('cargoSupervisor').length < 2) erros.cargoSupervisor = 'Informe o cargo do supervisor.';
+  if (texto('formacaoSupervisor').length < 2) erros.formacaoSupervisor = 'Informe a formação do supervisor.';
+  if (![10, 11].includes(somenteDigitos(dados.telefoneSupervisor).length)) erros.telefoneSupervisor = 'Informe o telefone do supervisor com DDD.';
   if (!emailValido(texto('emailSupervisor'))) erros.emailSupervisor = 'Informe um e-mail válido.';
 
   return erros;
@@ -101,7 +103,7 @@ export const cadastroEmpresaVazio = {
   habilitacao: '', conselho: '', registro: '', cursos: [], limiteEstagiarios: '', periodoOferta: '',
   remuneracao: false, alimentacao: false, hospedagem: false, transporte: false,
   cep: '', cidade: '', uf: '', telefone: '', dataInicio: '', dataFim: '',
-  nomeSupervisor: '', cargoSupervisor: '', emailSupervisor: '',
+  nomeSupervisor: '', cargoSupervisor: '', formacaoSupervisor: '', telefoneSupervisor: '', emailSupervisor: '',
 };
 
 export function dadosEmpresaApi(dados) {

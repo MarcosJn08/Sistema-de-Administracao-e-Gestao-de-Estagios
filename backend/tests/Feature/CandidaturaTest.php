@@ -6,6 +6,7 @@ use App\Enums\StatusConvenio;
 use App\Enums\StatusCurso;
 use App\Models\Aluno;
 use App\Models\Candidatura;
+use App\Models\Estagio;
 use App\Models\Convenio;
 use App\Models\Curso;
 use App\Models\User;
@@ -86,10 +87,43 @@ class CandidaturaTest extends TestCase
         $this->getJson('/api/aluno/candidaturas')->assertOk()->assertJsonPath('data.total', 0);
     }
 
+    public function test_candidatura_exige_perfil_completo_e_ficha_encaminhada(): void
+    {
+        Storage::fake('local');
+        $vaga = $this->vaga();
+        $aluno = $this->aluno($vaga->curso);
+        $url = "/api/vagas/{$vaga->id}/candidatar";
+        $this->autenticar($aluno->usuario);
+        $aluno->forceFill(['dados_perfil' => []])->save();
+        $this->post($url, $this->inscricao())->assertUnprocessable()->assertJsonValidationErrors('vaga');
+        $aluno->forceFill(['dados_perfil' => array_fill_keys(array_merge(...array_values(\App\Services\PerfilAlunoService::CAMPOS)), 'Teste')])->save();
+        $aluno->hasMany(\App\Models\Documento::class)->where('tipo', 'FICHA_MATRICULA')->update(['status' => 'EM_ANALISE']);
+        $this->post($url, $this->inscricao())->assertCreated();
+        $aluno->hasMany(\App\Models\Documento::class)->where('tipo', 'FICHA_MATRICULA')->update(['status' => 'DEFERIDO']);
+        $this->post($url, $this->inscricao())->assertConflict();
+    }
+
+    public function test_aluno_com_estagio_em_andamento_nao_pode_se_candidatar_a_outra_vaga(): void
+    {
+        Storage::fake('local');
+        $vaga = $this->vaga();
+        $aluno = $this->aluno($vaga->curso);
+        $estagio = Estagio::factory()->create(['aluno_id' => $aluno->id, 'status' => 'EM_ANDAMENTO']);
+        $this->autenticar($aluno->usuario);
+
+        $this->post("/api/vagas/{$vaga->id}/candidatar", $this->inscricao())
+            ->assertUnprocessable()->assertJsonValidationErrors('vaga');
+        $this->assertDatabaseCount('candidaturas', 0);
+
+        $estagio->update(['status' => 'CONCLUIDO']);
+        $this->post("/api/vagas/{$vaga->id}/candidatar", $this->inscricao())->assertCreated();
+    }
+
     public function test_empresa_so_triage_suas_vagas_e_baixa_curriculo_privado(): void
     {
         Storage::fake('local');
         $vaga = $this->vaga();
+        $vaga->update(['horario' => '08:00 às 12:00']);
         $aluno = $this->aluno($vaga->curso);
         $this->autenticar($aluno->usuario);
         $id = $this->post("/api/vagas/{$vaga->id}/candidatar", $this->inscricao())->assertCreated()->json('data.id');
@@ -116,12 +150,164 @@ class CandidaturaTest extends TestCase
             ->assertJsonMissingPath('data.curriculo_path')->assertJsonMissingPath('data.cpf');
         $this->getJson("$detalhe/curriculo")->assertOk()->assertDownload('curriculo.pdf')
             ->assertHeader('Content-Type', 'application/pdf');
+        $this->putJson('/api/empresa/vagas/'.$vaga->id, [
+            'data_inicio_prevista' => now()->addDay()->toDateString(),
+            'data_termino_prevista' => now()->addMonths(2)->toDateString(),
+            'carga_horaria_diaria' => 4,
+            'meta_horas_tce' => 160,
+            'supervisor' => ['nome' => 'Supervisora', 'cargo' => 'Analista', 'formacao' => 'TI',
+                'telefone' => '38999999999', 'email' => 'supervisora@example.test'],
+        ])->assertOk()->assertJsonPath('data.supervisor.nome', 'Supervisora');
         $this->patchJson($status, ['status' => 'outro'])->assertUnprocessable()->assertJsonValidationErrors('status');
         foreach (['aprovado', 'em_analise', 'reprovado'] as $novo) {
             $this->patchJson($status, ['status' => $novo])->assertOk()->assertJsonPath('data.status', $novo);
+            if ($novo === 'aprovado') {
+                $estagio = Estagio::where('candidatura_id', $id)->sole();
+                $this->assertSame('RASCUNHO', $estagio->status->value);
+                $this->assertSame($vaga->id, $estagio->candidatura->vaga_id);
+                $this->assertSame('Supervisora', $estagio->supervisor->nome);
+                $this->assertSame('ORIENTADO', $estagio->modalidade->value);
+                $this->assertSame(now()->addDay()->toDateString(), $estagio->data_inicio->toDateString());
+                $this->autenticar($aluno->usuario);
+                $this->getJson('/api/estagios/'.$estagio->id)->assertOk()
+                    ->assertJsonPath('data.candidatura_id', $id)->assertJsonPath('data.status', 'RASCUNHO');
+                $this->getJson('/api/estagios/'.$estagio->id.'/catalogo-documentos')->assertOk()->assertJsonCount(4, 'data');
+                $campos = $this->getJson('/api/estagios/'.$estagio->id.'/modelos-documentos/TCE')->assertOk()->json('data');
+                $this->assertSame('08:00 às 12:00', collect($campos)->firstWhere('rotulo', 'Horários de trabalho')['valor']);
+                $this->getJson('/api/aluno/candidaturas?excluir_aprovadas=1')->assertOk()->assertJsonPath('data.total', 0);
+                $this->getJson('/api/aluno/candidaturas?status=aprovado')->assertOk()
+                    ->assertJsonPath('data.total', 1)->assertJsonPath('data.items.0.id', $id);
+                $this->autenticar($vaga->empresa->user);
+                $this->getJson('/api/estagios')->assertOk()->assertJsonPath('data.0.id', $estagio->id);
+                $this->getJson('/api/estagios/'.$estagio->id)->assertOk()->assertJsonPath('data.aluno.id', $aluno->id);
+                $this->autenticar($aluno->usuario);
+                $campos = $this->getJson('/api/estagios/'.$estagio->id.'/modelos-documentos/TCE')->assertOk()->json('data');
+                $this->assertSame('Empresa Parceira', collect($campos)->firstWhere('rotulo', 'Empresa concedente')['valor']);
+                $this->assertSame('Supervisora', collect($campos)->firstWhere('rotulo', 'Supervisor')['valor']);
+                $this->autenticar($vaga->empresa->user);
+                $this->patchJson($status, ['status' => 'aprovado'])->assertOk();
+                $this->assertSame(1, Estagio::where('candidatura_id', $id)->count());
+            }
         }
         $this->autenticar($aluno->usuario);
         $this->getJson('/api/aluno/candidaturas')->assertOk()->assertJsonPath('data.items.0.status', 'reprovado');
+    }
+
+    public function test_nova_vaga_leva_dados_faltantes_para_o_estagio_aprovado(): void
+    {
+        Storage::fake('local');
+        $base = $this->vaga();
+        $base->curso->update(['modalidade_estagio' => 'supervisionado_campo']);
+        $this->autenticar($base->empresa->user);
+        $supervisor = $base->empresa->supervisores()->create([
+            'nome' => 'Supervisora', 'cargo' => 'Analista', 'formacao' => 'TI',
+            'telefone' => '38999999999', 'email' => 'supervisora@example.test',
+        ]);
+        $this->getJson('/api/empresa/vagas/supervisores')->assertOk()->assertJsonPath('data.0.id', $supervisor->id);
+        $vagaId = $this->postJson('/api/empresa/vagas', [
+            'curso_id' => $base->curso_id, 'titulo' => 'Estágio em tecnologia', 'area' => 'TI',
+            'modalidade' => 'presencial', 'tipo_estagio' => 'obrigatorio', 'localizacao' => 'Almenara',
+            'carga_horaria_semanal' => 20, 'horario' => '08:00 às 12:00', 'quantidade' => 1,
+            'descricao' => 'Apoio à equipe.', 'atividades_principais' => 'Apoiar a equipe de desenvolvimento.',
+            'numero_apolice' => 'AP-789', 'nome_seguradora' => 'Seguradora Teste',
+            'requisitos' => ['PHP'], 'beneficios' => [],
+            'data_inicio_prevista' => now()->addDay()->toDateString(),
+            'data_termino_prevista' => now()->addMonths(2)->toDateString(),
+            'carga_horaria_diaria' => 4, 'meta_horas_tce' => 160,
+            'supervisor_empresa_id' => $supervisor->id,
+        ])->assertCreated()->assertJsonPath('data.modalidade_estagio', 'SUPERVISIONADO_CAMPO')
+            ->assertJsonPath('data.supervisor.nome', 'Supervisora')->json('data.id');
+        $outraEmpresa = $this->vaga()->empresa;
+        $outroSupervisor = $outraEmpresa->supervisores()->create([
+            'nome' => 'Outro supervisor', 'cargo' => 'Analista', 'formacao' => 'TI',
+            'telefone' => '38988887777', 'email' => 'outro@example.test',
+        ]);
+        $this->putJson('/api/empresa/vagas/'.$vagaId, ['supervisor_empresa_id' => $outroSupervisor->id])
+            ->assertUnprocessable()->assertJsonValidationErrors('supervisor_empresa_id');
+        $this->patchJson('/api/empresa/vagas/'.$vagaId.'/status', ['status' => 'ativa'])->assertOk();
+
+        $aluno = $this->aluno($base->curso);
+        $this->autenticar($aluno->usuario);
+        $candidaturaId = $this->post('/api/vagas/'.$vagaId.'/candidatar', $this->inscricao())->assertCreated()->json('data.id');
+        $this->autenticar($base->empresa->user);
+        $this->patchJson('/api/empresa/candidaturas/'.$candidaturaId.'/status', ['status' => 'aprovado'])->assertOk();
+
+        $estagio = Estagio::where('candidatura_id', $candidaturaId)->sole();
+        $this->assertSame('SUPERVISIONADO_CAMPO', $estagio->modalidade->value);
+        $this->assertSame('Supervisora', $estagio->supervisor->nome);
+        $this->assertSame('AP-789', $estagio->apolice->numero_apolice);
+        $this->assertSame('Apoiar a equipe de desenvolvimento.', $estagio->plano->atividades_previstas);
+        $diasUteis = collect(\Carbon\CarbonPeriod::create(now()->addDay()->startOfDay(), now()->addMonths(2)->startOfDay()))->filter(fn ($dia) => $dia->isWeekday())->count();
+        $this->assertSame(number_format($diasUteis * 4, 2, '.', ''), $estagio->meta_horas_tce);
+        $this->assertSame(now()->addDay()->toDateString(), $estagio->data_inicio->toDateString());
+        $baseDocumentos = "/api/estagios/{$estagio->id}";
+        $arquivo = fn () => UploadedFile::fake()->createWithContent('documento.pdf', "%PDF-1.4\n%%EOF\n");
+        $this->autenticar($aluno->usuario);
+        $this->post($baseDocumentos.'/documentos/arquivo', ['tipo' => 'TCE', 'arquivo' => $arquivo()])->assertUnprocessable()->assertJsonValidationErrors('orientador');
+        $this->putJson($baseDocumentos.'/complementos/plano', ['objetivos' => 'Aprender', 'atividades_previstas' => 'Programar', 'cronograma' => 'Semanal'])
+            ->assertUnprocessable()->assertJsonValidationErrors('orientador');
+        $this->getJson($baseDocumentos.'/catalogo-documentos')->assertOk()->assertJsonPath('data.0.editavel', false);
+        $professor = User::factory()->create(['perfil' => \App\Enums\UserRole::PROFESSOR]);
+        $orientador = \App\Models\ProfessorOrientador::create(['usuario_id' => $professor->id, 'siape_matricula' => 'P99', 'departamento_area' => 'TI', 'max_orientados' => 10]);
+        $pedido = $this->postJson($baseDocumentos.'/solicitacao-orientador', ['professor_orientador_id' => $orientador->id])
+            ->assertCreated()->assertJsonPath('data.status', 'PENDENTE')->json('data.id');
+        $this->postJson($baseDocumentos.'/solicitacao-orientador', ['professor_orientador_id' => $orientador->id])
+            ->assertUnprocessable()->assertJsonValidationErrors('orientador');
+        $this->patchJson('/api/orientador/solicitacoes/'.$pedido, ['decisao' => 'aceitar'])->assertForbidden();
+        $this->autenticar($professor);
+        $this->getJson('/api/orientador/solicitacoes')->assertOk()->assertJsonPath('data.0.id', $pedido);
+        $this->patchJson('/api/orientador/solicitacoes/'.$pedido, ['decisao' => 'recusar'])->assertOk()->assertJsonPath('data.status', 'RECUSADA');
+        $this->autenticar($aluno->usuario);
+        $this->getJson($baseDocumentos.'/solicitacao-orientador')->assertOk()->assertJsonPath('data.status', 'RECUSADA');
+        $pedido = $this->postJson($baseDocumentos.'/solicitacao-orientador', ['professor_orientador_id' => $orientador->id])
+            ->assertCreated()->json('data.id');
+        $this->autenticar($professor);
+        $this->patchJson('/api/orientador/solicitacoes/'.$pedido, ['decisao' => 'aceitar'])->assertOk()->assertJsonPath('data.status', 'ACEITA');
+        $this->autenticar($aluno->usuario);
+        $this->post($baseDocumentos.'/documentos/arquivo', ['tipo' => 'TCE', 'arquivo' => $arquivo()])->assertForbidden();
+        $this->autenticar($base->empresa->user);
+        $this->getJson($baseDocumentos.'/catalogo-documentos')->assertOk()->assertJsonPath('data.1.tipo', 'TCE')
+            ->assertJsonPath('data.1.editavel', true);
+        $documentoId = $this->post($baseDocumentos.'/documentos/arquivo', ['tipo' => 'TCE', 'arquivo' => $arquivo()])->assertCreated()->json('data.id');
+        $this->postJson("$baseDocumentos/documentos/$documentoId/encaminhar")->assertOk()->assertJsonPath('data.etapa', 'aluno');
+        $this->autenticar($aluno->usuario);
+        $this->getJson($baseDocumentos.'/catalogo-documentos')->assertOk()->assertJsonPath('data.1.editavel', true);
+        $this->postJson("$baseDocumentos/documentos/$documentoId/encaminhar")->assertUnprocessable()->assertJsonValidationErrors('arquivo');
+        $this->post($baseDocumentos.'/documentos/arquivo', ['tipo' => 'TCE', 'arquivo' => $arquivo()])->assertCreated()->assertJsonPath('data.id', $documentoId);
+        $this->postJson("$baseDocumentos/documentos/$documentoId/encaminhar")->assertOk()->assertJsonPath('data.etapa', 'orientador');
+        $this->autenticar($professor);
+        $this->patchJson("$baseDocumentos/documentos/$documentoId/analise", ['status' => 'DEFERIDO'])->assertUnprocessable()->assertJsonValidationErrors('arquivo');
+        $this->post("$baseDocumentos/documentos/$documentoId/arquivo-orientador", ['arquivo' => $arquivo()])->assertOk();
+        $this->patchJson("$baseDocumentos/documentos/$documentoId/analise", ['status' => 'DEFERIDO'])->assertOk()->assertJsonPath('data.etapa', 'diretor');
+        $diretor = User::factory()->create(['perfil' => \App\Enums\UserRole::DIRETOR]);
+        $this->autenticar($diretor);
+        $this->patchJson("$baseDocumentos/documentos/$documentoId/analise", ['status' => 'DEFERIDO'])->assertUnprocessable()->assertJsonValidationErrors('arquivo');
+        $this->patchJson("$baseDocumentos/documentos/$documentoId/analise", ['status' => 'NECESSITA_AJUSTES', 'observacoes' => 'Corrija a assinatura.', 'destinatario' => 'empresa'])
+            ->assertOk()->assertJsonPath('data.etapa', 'empresa');
+        $this->autenticar($base->empresa->user);
+        $this->getJson($baseDocumentos.'/catalogo-documentos')->assertOk()->assertJsonPath('data.1.editavel', true);
+        $this->post($baseDocumentos.'/documentos/arquivo', ['tipo' => 'TCE', 'arquivo' => $arquivo()])->assertCreated()->assertJsonPath('data.id', $documentoId);
+        $this->postJson("$baseDocumentos/documentos/$documentoId/encaminhar")->assertOk();
+        $this->autenticar($aluno->usuario);
+        $this->post($baseDocumentos.'/documentos/arquivo', ['tipo' => 'TCE', 'arquivo' => $arquivo()])->assertCreated();
+        $this->postJson("$baseDocumentos/documentos/$documentoId/encaminhar")->assertOk();
+        foreach (['TCE' => $documentoId, 'PLANO_ATIVIDADES' => null] as $tipo => $id) {
+            if ($id === null) {
+                $this->autenticar($base->empresa->user);
+                $id = $this->post($baseDocumentos.'/documentos/arquivo', ['tipo' => $tipo, 'arquivo' => $arquivo()])->assertCreated()->json('data.id');
+                $this->postJson("$baseDocumentos/documentos/$id/encaminhar")->assertOk();
+                $this->autenticar($aluno->usuario);
+                $this->post($baseDocumentos.'/documentos/arquivo', ['tipo' => $tipo, 'arquivo' => $arquivo()])->assertCreated();
+                $this->postJson("$baseDocumentos/documentos/$id/encaminhar")->assertOk();
+            }
+            $this->autenticar($professor);
+            $this->post("$baseDocumentos/documentos/$id/arquivo-orientador", ['arquivo' => $arquivo()])->assertOk();
+            $this->patchJson("$baseDocumentos/documentos/$id/analise", ['status' => 'DEFERIDO'])->assertOk();
+            $this->autenticar($diretor);
+            $this->post("$baseDocumentos/documentos/$id/arquivo-direcao", ['arquivo' => $arquivo()])->assertOk();
+            $this->patchJson("$baseDocumentos/documentos/$id/analise", ['status' => 'DEFERIDO'])->assertOk();
+        }
+        $this->assertSame('EM_ANDAMENTO', $estagio->fresh()->status->value);
     }
 
     private function vaga(array $atributos = []): Vaga
@@ -151,9 +337,12 @@ class CandidaturaTest extends TestCase
         $user = User::factory()->create(['name' => 'Nome Teste']);
         $turma = $curso->turmas()->firstOrCreate(['nome' => 'Turma teste', 'ano' => 2026, 'semestre' => 1]);
 
-        return $user->aluno()->create([
+        $aluno = $user->aluno()->create([
             'turma_id' => $turma->id, 'matricula' => $user->matricula, 'cpf' => fake()->unique()->numerify('###########'),
         ]);
+        $aluno->forceFill(['dados_perfil' => array_fill_keys(array_merge(...array_values(\App\Services\PerfilAlunoService::CAMPOS)), 'Teste')])->save();
+        $aluno->hasMany(\App\Models\Documento::class)->create(['tipo' => 'FICHA_MATRICULA', 'status' => 'DEFERIDO']);
+        return $aluno;
     }
 
     private function autenticar(User $user): void

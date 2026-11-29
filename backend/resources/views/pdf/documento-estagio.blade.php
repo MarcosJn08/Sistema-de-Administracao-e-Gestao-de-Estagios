@@ -40,14 +40,15 @@
     <p>( X ) Obrigatório &nbsp;&nbsp; ( &nbsp; ) Não obrigatório</p>
     @include('pdf.estagio.campos', ['secoes' => [
         'Dados do seguro contra acidentes pessoais' => ['Número da apólice', 'Seguradora'],
-        'Dados da entidade concedente de estágio' => ['Empresa concedente', 'Endereço da concedente', 'Telefone da concedente', 'Fax (se aplicável)', 'Cidade da concedente', 'UF da concedente', 'CEP da concedente', 'Responsável pela concedente', 'Cargo do responsável', 'E-mail de contato'],
-        'Dados do estágio' => ['Estagiário', 'Curso', 'Setor ou unidade', 'Supervisor', 'Habilitação do supervisor', 'Orientador', 'Início', 'Término', 'Jornada de estágio', 'Horários de trabalho', 'Horas semanais'],
+        'Dados da entidade concedente de estágio' => ['Empresa concedente', 'Nome fantasia da concedente', 'CNPJ da concedente', 'Endereço da concedente', 'Número da concedente', 'Complemento da concedente', 'Bairro da concedente', 'Cidade da concedente', 'UF da concedente', 'CEP da concedente', 'Telefone da concedente', 'Responsável pela concedente', 'CPF do responsável legal', 'Identidade do responsável legal', 'Cargo do responsável', 'E-mail de contato'],
+        'Dados do estágio' => ['Estagiário', 'Curso', 'Supervisor', 'Habilitação do supervisor', 'Orientador', 'Início', 'Término', 'Jornada de estágio', 'Horários de trabalho', 'Horas semanais'],
     ]])
     <h2>Atividades principais a serem desenvolvidas</h2>
     @include('pdf.estagio.resposta', ['campo' => 'Atividades principais', 'linhas' => 4])
     @include('pdf.estagio.assinaturas', ['assinaturas' => ['Estagiário', 'Professor(a) orientador(a) – IFNMG', 'Supervisor do estágio', 'Coordenador do curso']])
 @elseif ($tipo === 'AVALIACAO_ALUNO' || $tipo === 'AVALIACAO_EMPRESA')
     @include('pdf.estagio.campos', ['secoes' => ['Informações básicas' => ['Estagiário', 'Curso']]])
+    @include('pdf.estagio.campos', ['secoes' => ['Entidade concedente' => ['Empresa concedente', 'CNPJ da concedente', 'Cidade da concedente', 'UF da concedente', 'Supervisor', 'Início', 'Término']]])
     <p>{{ isset($valores['Situação acadêmica']) && $valores['Situação acadêmica'] !== 'ICHC' ? '(X)' : '( )' }} Cursando — série, módulo ou período: {{ ($valores['Situação acadêmica'] ?? null) === 'ICHC' ? '__________' : $valor('Situação acadêmica') }}</p>
     <p>{{ $opcao('Situação acadêmica', 'ICHC') }} Integralizou a carga horária do curso (ICHC)*</p>
     @if ($tipo === 'AVALIACAO_ALUNO')
@@ -60,7 +61,7 @@
     <p>Minuta de trabalho do SAGE. A assinatura exige o modelo institucional com as cláusulas oficiais.</p>
     @include('pdf.estagio.campos', ['secoes' => [
         'Dados do estagiário' => ['Estagiário', 'Curso', 'Turma', 'RG', 'CPF', 'Nascimento', 'Endereço residencial', 'Número residencial', 'Complemento (se aplicável)', 'Bairro', 'Cidade', 'UF', 'CEP', 'Telefone', 'Responsável legal do aluno (se aplicável)', 'RG e órgão emissor do responsável (se aplicável)'],
-        'Dados da entidade concedente' => ['Empresa concedente', 'CNPJ da concedente', 'Endereço da concedente', 'Número da concedente', 'Bairro da concedente', 'Cidade da concedente', 'UF da concedente', 'CEP da concedente', 'Telefone da concedente', 'Registro da concedente', 'Conselho de fiscalização'],
+        'Dados da entidade concedente' => ['Empresa concedente', 'Nome fantasia da concedente', 'CNPJ da concedente', 'Endereço da concedente', 'Número da concedente', 'Complemento da concedente', 'Bairro da concedente', 'Cidade da concedente', 'UF da concedente', 'CEP da concedente', 'Telefone da concedente', 'E-mail da concedente', 'Responsável legal da concedente', 'CPF do responsável legal', 'Identidade do responsável legal'],
         'Instituição de ensino' => ['Instituição de ensino', 'Endereço da instituição', 'Município e UF da instituição', 'CEP da instituição', 'Telefone da instituição'],
         'Dados do estágio' => ['Início', 'Término', 'Jornada de estágio', 'Horários de trabalho', 'Horas semanais', 'Supervisor', 'Cargo do supervisor', 'Orientador', 'Número da apólice', 'Seguradora', 'Atividades principais', 'Remuneração', 'Valor da remuneração', 'Valor por extenso (se aplicável)', 'Auxílio-transporte', 'Valor do auxílio (se aplicável)', 'Data de assinatura'],
     ]])

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Estagio;
+use App\Enums\StatusEstagio;
 use App\Models\ProfessorOrientador;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
@@ -25,6 +26,7 @@ class OrientadorService
     public function semOrientador(): Collection
     {
         return $this->carregarEstagios(Estagio::query())
+            ->whereIn('status', [StatusEstagio::EM_ANALISE, StatusEstagio::EM_ANDAMENTO])
             ->whereNull('professor_orientador_id')
             ->get();
     }
@@ -66,6 +68,10 @@ class OrientadorService
 
             if ($estagio->estaFinalizado()) {
                 throw ValidationException::withMessages(['estagio' => 'O orientador de um estágio finalizado não pode ser alterado.']);
+            }
+
+            if (! in_array($estagio->status, [StatusEstagio::EM_ANALISE, StatusEstagio::EM_ANDAMENTO], true)) {
+                throw ValidationException::withMessages(['estagio' => 'O estágio precisa estar em análise ou em andamento para vincular um orientador.']);
             }
 
             if (! $orientador->podeOrientarMais()) {

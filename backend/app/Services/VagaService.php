@@ -10,6 +10,7 @@ use App\Models\Curso;
 use App\Models\EmpresaConcedente;
 use App\Models\User;
 use App\Models\Vaga;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -65,7 +66,10 @@ class VagaService
     {
         return DB::transaction(function () use ($usuario, $dados): Vaga {
             $empresa = $usuario->empresaConcedente()->lockForUpdate()->firstOrFail();
-            $this->exigirCursoAtivo($dados['curso_id']);
+            $this->validarPeriodoECalcularHoras($empresa, $dados);
+            $curso = $this->exigirCursoAtivo($dados['curso_id']);
+            $dados['modalidade_estagio'] ??= $curso->modalidade_estagio === 'supervisionado_campo' ? 'SUPERVISIONADO_CAMPO' : 'ORIENTADO';
+            $dados = $this->prepararSupervisor($empresa, $dados);
 
             return Vaga::create([...$dados, 'empresa_id' => $empresa->id, 'beneficios' => $dados['beneficios'] ?? []]);
         }, attempts: 3);
@@ -74,7 +78,8 @@ class VagaService
     public function atualizar(Vaga $vaga, User $usuario, array $dados): Vaga
     {
         return DB::transaction(function () use ($vaga, $usuario, $dados): Vaga {
-            [, $registro] = $this->bloquear($vaga, $usuario);
+            [$empresa, $registro] = $this->bloquear($vaga, $usuario);
+            $this->validarPeriodoECalcularHoras($empresa, $dados, $registro);
             if ($registro->status === StatusVaga::ENCERRADA) {
                 throw ValidationException::withMessages(['status' => 'Uma vaga encerrada não pode ser editada.']);
             }
@@ -86,8 +91,13 @@ class VagaService
                 throw ValidationException::withMessages(['quantidade' => 'A quantidade de vagas não pode ser menor que o número de candidatos aprovados.']);
             }
             if (isset($dados['curso_id'])) {
-                $this->exigirCursoAtivo($dados['curso_id']);
+                $curso = $this->exigirCursoAtivo($dados['curso_id']);
+                $dados['modalidade_estagio'] ??= $curso->modalidade_estagio === 'supervisionado_campo' ? 'SUPERVISIONADO_CAMPO' : 'ORIENTADO';
+            } elseif ($registro->modalidade_estagio === null) {
+                $curso = Curso::findOrFail($registro->curso_id);
+                $dados['modalidade_estagio'] ??= $curso->modalidade_estagio === 'supervisionado_campo' ? 'SUPERVISIONADO_CAMPO' : 'ORIENTADO';
             }
+            $dados = $this->prepararSupervisor($registro->empresa, $dados);
             $registro->update($dados);
 
             return $registro;
@@ -103,6 +113,8 @@ class VagaService
                     throw ValidationException::withMessages(['status' => 'É necessário ter um convênio homologado e vigente para publicar vagas.']);
                 }
                 $this->exigirCursoAtivo($registro->curso_id);
+                $dadosPeriodo = [];
+                $this->validarPeriodoECalcularHoras($empresa, $dadosPeriodo, $registro);
             }
             if ($registro->status === $destino) {
                 return $registro;
@@ -120,12 +132,64 @@ class VagaService
         }, attempts: 3);
     }
 
-    private function exigirCursoAtivo(int $id): void
+    private function exigirCursoAtivo(int $id): Curso
     {
         $curso = Curso::query()->lockForUpdate()->find($id);
         if ($curso?->status !== StatusCurso::ATIVO) {
             throw ValidationException::withMessages(['curso_id' => 'Selecione um curso ativo.']);
         }
+
+        return $curso;
+    }
+
+    private function validarPeriodoECalcularHoras(EmpresaConcedente $empresa, array &$dados, ?Vaga $vaga = null): void
+    {
+        $inicio = $dados['data_inicio_prevista'] ?? $vaga?->data_inicio_prevista?->toDateString();
+        $termino = $dados['data_termino_prevista'] ?? $vaga?->data_termino_prevista?->toDateString();
+        if (isset($dados['carga_horaria_diaria'])) {
+            $dados['carga_horaria_semanal'] = round(5 * (float) $dados['carga_horaria_diaria'], 2);
+        }
+        if ($inicio && $termino) {
+            $convenio = $empresa->convenio;
+            if (! $convenio?->data_inicio || ! $convenio->data_vencimento
+                || $inicio < $convenio->data_inicio->toDateString() || $termino > $convenio->data_vencimento->toDateString()) {
+                throw ValidationException::withMessages(['data_inicio_prevista' => 'O início e o término previstos devem estar dentro da vigência do convênio.']);
+            }
+            $horasDia = $dados['carga_horaria_diaria'] ?? $vaga?->carga_horaria_diaria;
+            if ($horasDia !== null) {
+                $diasUteis = 0;
+                for ($dia = CarbonImmutable::parse($inicio); $dia->toDateString() <= $termino; $dia = $dia->addDay()) {
+                    if ($dia->isWeekday()) $diasUteis++;
+                }
+                if ($diasUteis === 0) {
+                    throw ValidationException::withMessages(['data_termino_prevista' => 'O período precisa incluir ao menos um dia útil.']);
+                }
+                $dados['meta_horas_tce'] = round($diasUteis * (float) $horasDia, 2);
+            }
+        }
+    }
+
+    private function prepararSupervisor(EmpresaConcedente $empresa, array $dados): array
+    {
+        if (isset($dados['supervisor_empresa_id'])) {
+            if (! $empresa->supervisores()->whereKey($dados['supervisor_empresa_id'])->exists()) {
+                throw ValidationException::withMessages(['supervisor_empresa_id' => 'Selecione um supervisor desta empresa.']);
+            }
+            unset($dados['supervisor']);
+
+            return $dados;
+        }
+        if (! isset($dados['supervisor'])) {
+            return $dados;
+        }
+
+        $supervisor = $empresa->supervisores()->firstOrNew(['email' => $dados['supervisor']['email']]);
+        $supervisor->fill($dados['supervisor']);
+        $supervisor->save();
+        $dados['supervisor_empresa_id'] = $supervisor->id;
+        unset($dados['supervisor']);
+
+        return $dados;
     }
 
     /** @return array{EmpresaConcedente, Vaga} */

@@ -166,6 +166,14 @@ function Dados() {
             <Input id="cargoSupervisor" titulo="Cargo" tipo="text" placeholder="Ex.: Analista de sistemas"
               maxLength={100} autoComplete="organization-title" {...propriedadesCampo('cargoSupervisor')} onChange={alterar('cargoSupervisor')} />
           </Campo>
+          <Campo nome="formacaoSupervisor" erro={erroVisivel('formacaoSupervisor')}>
+            <Input id="formacaoSupervisor" titulo="Formação" tipo="text" placeholder="Ex.: Tecnologia em Sistemas"
+              maxLength={120} {...propriedadesCampo('formacaoSupervisor')} onChange={alterar('formacaoSupervisor')} />
+          </Campo>
+          <Campo nome="telefoneSupervisor" erro={erroVisivel('telefoneSupervisor')}>
+            <Input id="telefoneSupervisor" titulo="Telefone" tipo="tel" placeholder="(00) 00000-0000"
+              maxLength={15} {...propriedadesCampo('telefoneSupervisor')} onChange={alterar('telefoneSupervisor', mascararTelefone)} />
+          </Campo>
           <Campo nome="emailSupervisor" erro={erroVisivel('emailSupervisor')} className="campo-full">
             <Input id="emailSupervisor" titulo="E-mail" tipo="email" placeholder="supervisor@empresa.com.br"
               maxLength={160} {...propriedadesCampo('emailSupervisor')} onChange={alterar('emailSupervisor')} />

@@ -25,6 +25,25 @@ class EmpresaCadastroTest extends TestCase
         Storage::fake('local');
     }
 
+    public function test_supervisor_informado_no_cadastro_fica_disponivel_para_vagas(): void
+    {
+        $dados = [
+            ...$this->dados(false),
+            'numero' => '10', 'bairro' => 'Centro', 'identidade_responsavel' => 'MG12345',
+            'cargo_representante' => 'Diretora', 'remuneracao' => true, 'alimentacao' => false,
+            'hospedagem' => false, 'transporte' => false,
+            'inicio_pretendido' => now()->addDay()->toDateString(),
+            'fim_pretendido' => now()->addYear()->toDateString(),
+            'comprovante_endereco' => UploadedFile::fake()->create('endereco.pdf', 10, 'application/pdf'),
+            'solicitacao_assinada' => UploadedFile::fake()->create('solicitacao.pdf', 10, 'application/pdf'),
+            'salubridade_assinada' => UploadedFile::fake()->create('salubridade.pdf', 10, 'application/pdf'),
+        ];
+        $resposta = $this->post('/api/empresas/cadastro', $dados)->assertCreated();
+        $empresa = EmpresaConcedente::findOrFail($resposta->json('data.id'));
+        $this->assertSame('Supervisora Exemplo', $empresa->supervisores()->sole()->nome);
+        $this->assertSame('Sistemas de Informação', $empresa->supervisores()->sole()->formacao);
+    }
+
     public function test_gera_previa_sem_cadastrar_e_envia_a_solicitacao_assinada_para_analise(): void
     {
         $dados = $this->dados();
@@ -71,6 +90,7 @@ class EmpresaCadastroTest extends TestCase
             ->assertJsonMissingPath('data.password');
 
         $empresa = EmpresaConcedente::findOrFail($resposta->json('data.id'));
+        $this->assertSame('Supervisora Exemplo', $empresa->supervisores()->sole()->nome);
         $this->assertSame('empresa', $empresa->user->role);
         $this->assertSame('empresa@nova.example', $empresa->user->email);
         $this->assertTrue(Hash::check('SenhaDeEmpresa2026!', $empresa->user->password));
@@ -149,17 +169,20 @@ class EmpresaCadastroTest extends TestCase
         $this->withToken($usuario->createToken('teste')->plainTextToken)->getJson('/api/empresas/me')->assertForbidden();
     }
 
-    private function dados(): array
+    private function dados(bool $imagem = true): array
     {
         return [
             'tipo' => 'juridica', 'razao_social' => 'Concedente de Teste Ltda', 'nome_fantasia' => 'Concedente teste',
             'cnpj_cpf' => '12.abc.345/01de-35', 'ramo_atividade' => 'Tecnologia',
             'representante_legal' => 'Representante Teste', 'cpf_representante' => '529.982.247-25',
             'email' => 'EMPRESA@NOVA.EXAMPLE', 'password' => 'SenhaDeEmpresa2026!', 'telefone' => '(33) 90000-2222',
+            'supervisor_nome' => 'Supervisora Exemplo', 'supervisor_cargo' => 'Analista',
+            'supervisor_formacao' => 'Sistemas de Informação', 'supervisor_telefone' => '33988887777',
+            'supervisor_email' => 'supervisora@nova.example',
             'endereco' => 'Rua Exemplo, 10', 'cidade' => 'Almenara', 'estado' => 'mg', 'cep' => '39900-000', 'declaracao' => '1',
             'contrato_social' => UploadedFile::fake()->create('contrato.pdf', 20, 'application/pdf'),
             'certidao_receita' => UploadedFile::fake()->create('certidao.pdf', 20, 'application/pdf'),
-            'comprovante_endereco' => UploadedFile::fake()->image('endereco.jpg'),
+            'comprovante_endereco' => $imagem ? UploadedFile::fake()->image('endereco.jpg') : UploadedFile::fake()->create('endereco.pdf', 20, 'application/pdf'),
         ];
     }
 }

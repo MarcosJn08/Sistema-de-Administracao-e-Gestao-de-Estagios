@@ -22,7 +22,7 @@ class CurriculoCandidaturaTest extends CasoEmpresa
         $this->getJson("/api/vagas/$vaga")->assertOk()->assertJsonPath('data.curriculo_obrigatorio', false);
 
         $this->autenticar($this->aluno($curso)->usuario);
-        $this->getJson('/api/aluno/ficha-matricula')->assertOk()->assertJsonPath('data.checklist.completo', false);
+        $this->getJson('/api/aluno/ficha-matricula')->assertOk()->assertJsonPath('data.checklist.completo', true);
         $id = $this->post("/api/vagas/$vaga/candidatar", [
             'carta_apresentacao' => 'Carta de apresentação.',
             'anexos' => [$this->pdf('certificado.pdf')],

@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\FrequenciaMensalController;
 use App\Http\Controllers\Api\GoogleAuthController;
 use App\Http\Controllers\Api\PasswordResetController;
 use App\Http\Controllers\Api\PerfilAlunoController;
+use App\Http\Controllers\Api\SolicitacaoOrientacaoController;
 use App\Http\Controllers\Api\TriagemCandidatoController;
 use App\Http\Controllers\Api\VagaAlunoController;
 use App\Http\Controllers\Api\VagaEmpresaController;
@@ -90,6 +91,7 @@ Route::middleware(['auth:sanctum', 'account.active', 'ativo', 'throttle:api'])->
             Route::get('/', [VagaEmpresaController::class, 'index']);
             Route::post('/', [VagaEmpresaController::class, 'store']);
             Route::get('/cursos', [VagaEmpresaController::class, 'cursos']);
+            Route::get('/supervisores', [VagaEmpresaController::class, 'supervisores']);
             Route::get('/{vaga}', [VagaEmpresaController::class, 'show'])->whereNumber('vaga');
             Route::put('/{vaga}', [VagaEmpresaController::class, 'update'])->whereNumber('vaga');
             Route::patch('/{vaga}/status', [VagaEmpresaController::class, 'status'])->whereNumber('vaga');
@@ -133,6 +135,11 @@ Route::middleware(['auth:sanctum', 'ativo', 'throttle:api'])->group(function () 
     Route::post('/usuarios', [UsuarioController::class, 'store']);
 
     Route::middleware('account.active')->group(function (): void {
+        Route::get('/aluno/orientadores-disponiveis', [SolicitacaoOrientacaoController::class, 'orientadores']);
+        Route::get('/estagios/{estagio}/solicitacao-orientador', [SolicitacaoOrientacaoController::class, 'atual'])->whereNumber('estagio');
+        Route::post('/estagios/{estagio}/solicitacao-orientador', [SolicitacaoOrientacaoController::class, 'solicitar'])->whereNumber('estagio');
+        Route::get('/orientador/solicitacoes', [SolicitacaoOrientacaoController::class, 'pendentes']);
+        Route::patch('/orientador/solicitacoes/{solicitacao}', [SolicitacaoOrientacaoController::class, 'responder'])->whereNumber('solicitacao');
         Route::get('/orientadores', [OrientadorEstagioController::class, 'index'])->middleware('perfil:DIRETOR');
         Route::patch('/estagios/{estagio}/orientador', [OrientadorEstagioController::class, 'vincular'])->whereNumber('estagio');
         Route::delete('/estagios/{estagio}/orientador', [OrientadorEstagioController::class, 'desvincular'])->whereNumber('estagio');

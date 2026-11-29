@@ -116,6 +116,8 @@ class UsuarioControllerTest extends TestCase
 
     public function test_diretor_can_create_user_with_role_and_institutional_identifier(): void
     {
+        $curso = Curso::create(['nome' => 'Sistemas de Informação', 'codigo' => 'SI02', 'carga_horaria_estagio' => 400, 'status' => 'ativo']);
+        $turma = Turma::create(['curso_id' => $curso->id, 'nome' => 'SI 2026.1', 'ano' => 2026, 'semestre' => 1, 'status' => 'ativa']);
         $payload = [
             'nome'      => 'Novo Aluno Teste',
             'email'     => 'aluno.novo@aluno.ifnmg.edu.br',
@@ -123,6 +125,8 @@ class UsuarioControllerTest extends TestCase
             'perfil'    => 'ALUNO',
             'matricula' => '20269999',
             'cpf'       => '999.888.777-66',
+            'curso_id'  => $curso->id,
+            'turma_id'  => $turma->id,
         ];
 
         $response = $this->actingAs($this->diretor, 'sanctum')
@@ -137,6 +141,32 @@ class UsuarioControllerTest extends TestCase
             'matricula' => '20269999',
             'cpf'       => '99988877766',
         ]);
+        $this->assertDatabaseHas('alunos', ['usuario_id' => $response->json('data.id'), 'turma_id' => $turma->id, 'curso_nome' => $curso->nome]);
+    }
+
+    public function test_cadastro_de_aluno_exige_turma_do_curso_selecionado(): void
+    {
+        $curso = Curso::create(['nome' => 'Sistemas de Informação', 'codigo' => 'SI03', 'carga_horaria_estagio' => 400, 'status' => 'ativo']);
+        $outroCurso = Curso::create(['nome' => 'Enfermagem', 'codigo' => 'ENF03', 'carga_horaria_estagio' => 300, 'status' => 'ativo']);
+        $turma = Turma::create(['curso_id' => $outroCurso->id, 'nome' => 'ENF 2026.1', 'ano' => 2026, 'semestre' => 1, 'status' => 'ativa']);
+        $dados = ['nome' => 'Aluno Teste', 'email' => 'aluno.teste@aluno.ifnmg.edu.br', 'password' => 'SenhaForte123!', 'perfil' => 'ALUNO'];
+
+        $this->actingAs($this->diretor, 'sanctum')->postJson('/api/usuarios', $dados)
+            ->assertUnprocessable()->assertJsonValidationErrors(['curso_id', 'turma_id']);
+        $this->postJson('/api/usuarios', [...$dados, 'curso_id' => $curso->id, 'turma_id' => $turma->id])
+            ->assertUnprocessable()->assertJsonValidationErrors('turma_id');
+    }
+
+    public function test_diretor_pode_vincular_aluno_existente_a_turma_do_curso(): void
+    {
+        $curso = Curso::create(['nome' => 'Sistemas de Informação', 'codigo' => 'SI04', 'carga_horaria_estagio' => 400, 'status' => 'ativo']);
+        $turma = Turma::create(['curso_id' => $curso->id, 'nome' => 'SI 2026.1', 'ano' => 2026, 'semestre' => 1, 'status' => 'ativa']);
+        $aluno = Aluno::create(['usuario_id' => $this->aluno->id, 'matricula' => $this->aluno->matricula, 'cpf' => $this->aluno->cpf, 'curso_nome' => $curso->nome]);
+
+        $this->actingAs($this->diretor, 'sanctum')->patchJson('/api/usuarios/'.$this->aluno->id, [
+            'curso_id' => $curso->id, 'turma_id' => $turma->id,
+        ])->assertOk()->assertJsonPath('data.turma_id', $turma->id)->assertJsonPath('data.curso_id', $curso->id);
+        $this->assertDatabaseHas('alunos', ['id' => $aluno->id, 'turma_id' => $turma->id, 'curso_nome' => $curso->nome]);
     }
 
     public function test_diretor_can_view_and_update_user(): void

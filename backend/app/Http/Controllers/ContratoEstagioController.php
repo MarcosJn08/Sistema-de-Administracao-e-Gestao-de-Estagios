@@ -25,10 +25,15 @@ class ContratoEstagioController extends Controller
         $f = $request->validate(['curso_id' => 'sometimes|integer|exists:cursos,id', 'empresa_concedente_id' => 'sometimes|integer|exists:empresas_concedentes,id', 'status' => ['sometimes', Rule::enum(StatusEstagio::class)], 'per_page' => 'sometimes|integer|min:1|max:100', 'page' => 'sometimes|integer|min:1']);
         $query = Estagio::with(self::RELATIONS);
         if (! $request->user()->temPerfil('DIRETOR')) {
-            $relation = match ($request->user()->role) {
-                'aluno' => 'aluno', 'professor' => 'orientador', 'empresa' => 'supervisor', default => abort(403)
-            };
-            $query->whereHas($relation, fn ($q) => $q->where('usuario_id', $request->user()->id));
+            if ($request->user()->role === 'empresa') {
+                $query->where(fn ($q) => $q->whereHas('empresa', fn ($empresa) => $empresa->where('user_id', $request->user()->id))
+                    ->orWhereHas('supervisor', fn ($supervisor) => $supervisor->where('usuario_id', $request->user()->id)));
+            } else {
+                $relation = match ($request->user()->role) {
+                    'aluno' => 'aluno', 'professor' => 'orientador', default => abort(403)
+                };
+                $query->whereHas($relation, fn ($q) => $q->where('usuario_id', $request->user()->id));
+            }
         }
         foreach (['curso_id', 'empresa_concedente_id', 'status'] as $campo) {
             if (isset($f[$campo])) {

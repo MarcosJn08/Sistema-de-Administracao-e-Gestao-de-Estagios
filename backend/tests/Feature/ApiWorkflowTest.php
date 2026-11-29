@@ -92,15 +92,32 @@ class ApiWorkflowTest extends TestCase
         $this->actingAs($this->alunoUser, 'sanctum');
         $this->getJson($base.'/catalogo-documentos')->assertOk()->assertJsonCount(4, 'data');
         $stage->empresa->update(['telefone' => '38999999999']);
+        $stage->empresa->update(['nome_fantasia' => 'Empresa Exemplo', 'cpf_representante' => '12345678901',
+            'dados_documentais' => ['complemento' => 'Sala 2', 'identidade_responsavel' => 'MG123456']]);
         $campos = $this->getJson($base.'/modelos-documentos/PLANO_ATIVIDADES')->assertOk()->json('data');
         $telefone = collect($campos)->firstWhere('rotulo', 'Telefone da concedente');
         $this->assertSame('38999999999', $telefone['valor']);
         $this->assertFalse($telefone['editavel']);
+        $this->assertSame('Sala 2', collect($campos)->firstWhere('rotulo', 'Complemento da concedente')['valor']);
+        $this->assertSame('MG123456', collect($campos)->firstWhere('rotulo', 'Identidade do responsável legal')['valor']);
+        $this->assertFalse(collect($campos)->firstWhere('rotulo', 'CPF do responsável legal')['editavel']);
         $this->patchJson($base.'/modelos-documentos/PLANO_ATIVIDADES', [
             'campos' => ['Cidade da concedente' => 'Outro município'],
         ])->assertUnprocessable();
 
-        $this->patchJson($base.'/modelos-documentos/AVALIACAO_ALUNO', ['campos' => ['Dedicação pessoal (%)' => '90']])->assertForbidden();
+        $this->getJson($base.'/catalogo-documentos')->assertJsonPath('data.2.editavel', true);
+        $avaliacaoCampos = $this->getJson($base.'/modelos-documentos/AVALIACAO_ALUNO')->assertOk()->json('data');
+        $this->assertSame('Empresa', collect($avaliacaoCampos)->firstWhere('rotulo', 'Empresa concedente')['valor']);
+        $this->assertSame('12345678000190', collect($avaliacaoCampos)->firstWhere('rotulo', 'CNPJ da concedente')['valor']);
+        $this->get($base.'/modelos-documentos/AVALIACAO_ALUNO?pdf=1')->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->patchJson($base.'/modelos-documentos/AVALIACAO_ALUNO', ['campos' => ['Dedicação pessoal (%)' => '90']])->assertOk();
+        $avaliacaoId = $this->postJson($base.'/documentos/arquivo', [
+            'tipo' => 'AVALIACAO_ALUNO', 'arquivo' => UploadedFile::fake()->create('avaliacao.pdf', 10, 'application/pdf'),
+        ])->assertCreated()->assertJsonPath('data.status', 'PENDENTE')->json('data.id');
+        $this->postJson($base.'/documentos/'.$avaliacaoId.'/encaminhar')->assertOk()->assertJsonPath('data.status', 'EM_ANALISE');
+        $this->actingAs($this->diretor, 'sanctum')->getJson('/api/diretor/documentos-estagio')->assertOk()
+            ->assertJsonFragment(['id' => $avaliacaoId, 'tipo' => 'AVALIACAO_ALUNO']);
+        $this->actingAs($this->alunoUser, 'sanctum');
         $this->patchJson($base.'/modelos-documentos/AVALIACAO_EMPRESA', ['campos' => ['Iniciativa' => 'Boa']])->assertForbidden();
         $this->patchJson($base.'/modelos-documentos/PLANO_ATIVIDADES', ['campos' => ['Horários de trabalho' => '08:00–11:00']])->assertOk();
         $this->get($base.'/modelos-documentos/PLANO_ATIVIDADES?pdf=1')->assertOk()->assertHeader('Content-Type', 'application/pdf');
@@ -136,7 +153,7 @@ class ApiWorkflowTest extends TestCase
             'aluno_id' => $stage->aluno_id, 'tipo' => 'FICHA_MATRICULA', 'status' => 'PENDENTE',
         ]);
         $this->getJson('/api/diretor/documentos-estagio?aluno_id='.$stage->aluno_id)
-            ->assertOk()->assertJsonCount(2, 'data')->assertJsonPath('data.0.id', $ficha->id)
+            ->assertOk()->assertJsonCount(3, 'data')->assertJsonPath('data.0.id', $ficha->id)
             ->assertJsonPath('data.0.pode_analisar', false);
         $this->getJson('/api/diretor/documentos-estagio?aluno_id='.($stage->aluno_id + 1))
             ->assertOk()->assertJsonCount(0, 'data');
@@ -282,7 +299,8 @@ class ApiWorkflowTest extends TestCase
     public function test_admin_crud_validation_and_token_revocation(): void
     {
         $this->actingAs($this->diretor, 'sanctum');
-        $id = $this->postJson('/api/usuarios', ['nome' => 'Novo', 'email' => 'novo@example.test', 'password' => 'SenhaSegura1234', 'perfil' => 'ALUNO'])->assertCreated()->assertJsonMissingPath('data.password')->json('data.id');
+        $turma = Turma::firstOrFail();
+        $id = $this->postJson('/api/usuarios', ['nome' => 'Novo', 'email' => 'novo@example.test', 'password' => 'SenhaSegura1234', 'perfil' => 'ALUNO', 'curso_id' => $turma->curso_id, 'turma_id' => $turma->id])->assertCreated()->assertJsonMissingPath('data.password')->json('data.id');
         $user = Usuario::find($id);
         $user->createToken('test');
         $this->patchJson('/api/usuarios/'.$id, ['status' => 'inativo'])->assertOk();
@@ -465,6 +483,7 @@ class ApiWorkflowTest extends TestCase
         $origem = User::factory()->create(['perfil' => UserRole::PROFESSOR]);
         $orientador = $origem->professor()->create(['siape_matricula' => 'P2', 'departamento_area' => 'Pesquisa', 'max_orientados' => 2]);
         $estagio = Estagio::create(array_replace($this->payload, ['professor_orientador_id' => $orientador->id, 'status' => StatusEstagio::RASCUNHO]));
+        $estagio->update(['status' => StatusEstagio::EM_ANALISE]);
         $url = '/api/estagios/'.$estagio->id.'/orientador';
         $this->actingAs($this->diretor, 'sanctum');
 

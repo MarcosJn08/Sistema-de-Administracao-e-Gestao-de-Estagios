@@ -31,6 +31,11 @@ class CadastroEmpresaRequest extends DadosEmpresaRequest
                 }
             }],
             'declaracao' => ['accepted'],
+            'supervisor_nome' => ['required_with:supervisor_email', 'string', 'min:3', 'max:120'],
+            'supervisor_cargo' => ['required_with:supervisor_email', 'string', 'min:2', 'max:100'],
+            'supervisor_formacao' => ['required_with:supervisor_email', 'string', 'min:2', 'max:120'],
+            'supervisor_telefone' => ['required_with:supervisor_email', 'regex:/^[0-9]{10,11}$/D'],
+            'supervisor_email' => ['sometimes', 'required', 'email:rfc', 'max:254'],
             ...self::regrasDocumentos($pessoaFisica, true),
         ];
     }

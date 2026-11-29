@@ -38,6 +38,7 @@ class CandidaturaController extends Controller
         $filtros = $request->validate([
             'vaga_id' => ['sometimes', 'integer', 'min:1'],
             'status' => ['sometimes', Rule::enum(StatusCandidatura::class)],
+            'excluir_aprovadas' => ['sometimes', 'boolean'],
             'busca' => ['sometimes', 'nullable', 'string', 'max:100'],
             'page' => ['sometimes', 'integer', 'min:1'],
             'per_page' => ['sometimes', 'integer', 'between:1,50'],

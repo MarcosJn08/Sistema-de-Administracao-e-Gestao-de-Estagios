@@ -3,7 +3,7 @@ import api from '../services/api.js';
 export const assinaturaPartes = { empresa: 'Empresa', aluno: 'Aluno', direcao: 'Direção' };
 
 export const situacoesEstagio = {
-  RASCUNHO: 'Rascunho',
+  RASCUNHO: 'Em preparação',
   EM_ANALISE: 'Em análise',
   EM_ANDAMENTO: 'Em estágio ativo',
   CONCLUIDO: 'Concluído',

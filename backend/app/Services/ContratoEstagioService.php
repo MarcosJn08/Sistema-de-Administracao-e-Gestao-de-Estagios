@@ -17,6 +17,10 @@ class ContratoEstagioService
 
     public function validar(Estagio $contrato): void
     {
+        if (! $contrato->supervisor_empresa_id || ! $contrato->modalidade || ! $contrato->data_inicio
+            || ! $contrato->data_termino || ! $contrato->carga_horaria_diaria) {
+            $this->fail('estagio', 'Preencha supervisor, modalidade, período e carga diária antes de movimentar este estágio.');
+        }
         Aluno::whereKey($contrato->aluno_id)->lockForUpdate()->firstOrFail();
         $supervisor = SupervisorEmpresa::whereKey($contrato->supervisor_empresa_id)->lockForUpdate()->firstOrFail();
         if ($supervisor->empresa_concedente_id != $contrato->empresa_concedente_id) {

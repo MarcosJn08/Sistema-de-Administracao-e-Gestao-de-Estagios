@@ -14,7 +14,7 @@ import ModalProfessor from '../components/orientador/ModalProfessor.jsx';
 import ModalGerenciarCursos from '../components/curso/ModalGerenciarCursos.jsx';
 import ToastAlerta from '../components/ToastAlerta.jsx';
 import Button from '../components/Button/Button.jsx';
-import { cursosPadrao, departamentosPadrao, statusOrientadorPadrao } from '../constants/gestaoAcademica.js';
+import { departamentosPadrao, statusOrientadorPadrao } from '../constants/gestaoAcademica.js';
 import useConsultaApi from '../hooks/useConsultaApi.js';
 import api from '../services/api.js';
 import '../App.css';
@@ -22,10 +22,27 @@ import '../App.css';
 function DashboardDiretor() {
   const navigate = useNavigate();
   const { dados: dashboardData, carregando, erro, recarregar } = useConsultaApi('/dashboard/diretor');
+  const [cursos, setCursos] = useState([]);
+  const [turmas, setTurmas] = useState([]);
+  const [erroAcademico, setErroAcademico] = useState('');
   const [cadastroAlunoAberto, setCadastroAlunoAberto] = useState(false);
   const [cadastroProfessorAberto, setCadastroProfessorAberto] = useState(false);
   const [gerenciarCursosAberto, setGerenciarCursosAberto] = useState(false);
   const [mensagem, setMensagem] = useState('');
+
+  useEffect(() => {
+    let ativo = true;
+    Promise.all([
+      api.get('/cursos', { params: { status: 'ativo', per_page: 100 } }),
+      api.get('/turmas', { params: { per_page: 100 } }),
+    ]).then(([resCursos, resTurmas]) => {
+      if (!ativo) return;
+      setCursos(resCursos.data.data ?? []);
+      setTurmas((resTurmas.data.data?.data ?? []).filter((turma) => turma.status === 'ativa'));
+      setErroAcademico('');
+    }).catch(() => { if (ativo) setErroAcademico('Não foi possível carregar os cursos e turmas. Recarregue a página.'); });
+    return () => { ativo = false; };
+  }, []);
 
   const cadastrarAluno = async (novoAluno) => {
     if (!novoAluno.nome || !novoAluno.matricula || !novoAluno.email) {
@@ -40,8 +57,13 @@ function DashboardDiretor() {
       perfil: 'ALUNO',
       matricula: novoAluno.matricula,
       cpf: novoAluno.cpf,
-      curso: novoAluno.curso,
+      curso_id: Number(novoAluno.curso_id),
+      turma_id: Number(novoAluno.turma_id),
       telefone: novoAluno.telefone,
+      dataNascimento: novoAluno.dataNascimento,
+      semestre: novoAluno.semestre,
+      periodoAno: novoAluno.periodoAno,
+      turno: novoAluno.turno,
     });
 
     setMensagem('Aluno cadastrado com sucesso.');
@@ -202,7 +224,9 @@ function DashboardDiretor() {
       <ModalCadastroAluno
         key={cadastroAlunoAberto ? 'cadastro-aluno-aberto' : 'cadastro-aluno-fechado'}
         aberto={cadastroAlunoAberto}
-        cursos={cursosPadrao}
+        cursos={cursos}
+        turmas={turmas}
+        erroAcademico={erroAcademico}
         aoCadastrar={cadastrarAluno}
         aoFechar={() => setCadastroAlunoAberto(false)}
       />

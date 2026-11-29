@@ -32,7 +32,7 @@ function AnaliseDocumento({ documento, avaliar }) {
     {ficha && <SecretariaFicha ficha={documento} aoAtualizarArquivo={() => setVersao((atual) => atual + 1)} />}
     <ul className="perfil-aluno-documentos-lista">
       <DocumentoAluno key={versao} documento={exibido} perfil="diretor" abrirPrevia
-        aoAtualizar={(acao) => avaliar(documento, acao.tipo === 'aprovar', acao.motivo)} />
+        aoAtualizar={(acao) => avaliar(documento, acao.tipo === 'aprovar', acao.motivo, acao.destinatario)} />
     </ul>
   </>;
 }

@@ -34,7 +34,7 @@ class UserResource extends JsonResource
             ]),
             'progresso' => $this->when($role === 'aluno', [
                 'horas_cumpridas' => $aluno?->carga_horaria_cumprida ?? 0,
-                'meta_horas' => $curso?->carga_horaria_estagio,
+                'meta_horas' => $curso?->carga_horaria_estagio ?? $curso?->horas_minimas_estagio,
             ]),
             'siape' => $this->when(in_array($role, ['professor', 'diretor'], true), $this->siape),
             'cnpj' => $this->when($role === 'empresa', $this->cnpj),

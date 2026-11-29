@@ -23,7 +23,7 @@ const STATUS_REPROVAVEIS = ['EM_ANALISE', 'EM_ANDAMENTO'];
 
 function DetalhesAluno({
   aberto, aluno, aoFechar, perfil = 'professor', aoAtualizar, aoVincularProfessor, aoFinalizarEstagio,
-  contratos = [], contratoSelecionadoId, aoSelecionarContrato, carregandoContratos = false,
+  contratos = [], contratoSelecionadoId, aoSelecionarContrato, carregandoContratos = false, cursos = [], turmas = [],
 }) {
   const [acao, setAcao] = useState(null);
   const [mensagem, setMensagem] = useState('');
@@ -54,12 +54,15 @@ function DetalhesAluno({
     setMensagem('');
   };
 
-  const salvar = (alteracao) => {
+  const salvar = async (alteracao) => {
     if (!diretor) return aoAtualizar(alteracao);
-    aoAtualizar(alteracao);
-    if (alteracao.tipo === 'homologar') baixarPreviaCertidao(aluno);
-    setAcao(null);
-    setMensagem('Alteração registrada nesta sessão.');
+    setSalvando(true);
+    try {
+      await aoAtualizar(alteracao);
+      if (alteracao.tipo === 'homologar') baixarPreviaCertidao(aluno);
+      setAcao(null);
+      setMensagem(alteracao.tipo === 'cadastro' ? 'Cadastro atualizado.' : 'Alteração registrada nesta sessão.');
+    } finally { setSalvando(false); }
   };
 
   const salvarAcao = async (alteracao) => {
@@ -141,7 +144,7 @@ function DetalhesAluno({
           {faltaEscolher && <p id="contrato-detalhes-ajuda" className="form-text">Selecione o contrato antes de reprovar ou encerrar.</p>}
         </div>}
         {mensagem && <p className="perfil-aluno-sucesso" role="status">{mensagem}</p>}
-        {acao && <FormAcaoDiretor key={acao} acao={acao} aluno={aluno} estagio={estagio} salvando={salvando}
+        {acao && <FormAcaoDiretor key={acao} acao={acao} aluno={aluno} estagio={estagio} salvando={salvando} cursos={cursos} turmas={turmas}
           aoSalvar={salvarAcao} aoCancelar={() => setAcao(null)} />}
 
         <div className="perfil-aluno-layout">
