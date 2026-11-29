@@ -207,6 +207,9 @@ class DocumentoController extends Controller
         Gate::authorize('review', $estagio);
         abort_unless($documento->estagio_id === $estagio->id, 404);
         $data = $request->validate(['status' => ['required', Rule::in(['DEFERIDO', 'NECESSITA_AJUSTES'])], 'observacoes' => 'required_if:status,NECESSITA_AJUSTES|nullable|string|max:2000']);
+        if ($data['status'] === 'NECESSITA_AJUSTES' && trim($data['observacoes'] ?? '') === '') {
+            throw ValidationException::withMessages(['observacoes' => 'Descreva o que precisa ser corrigido antes de devolver o documento.']);
+        }
 
         return DB::transaction(function () use ($request, $estagio, $documento, $data) {
             $estagio = Estagio::whereKey($estagio->id)->lockForUpdate()->firstOrFail();
