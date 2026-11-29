@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { X, FileText, ArrowLeft, Plus, Check } from 'lucide-react';
+import api from '../../services/api.js';
 import SecaoFrequenciasMensais from '../frequencia/SecaoFrequenciasMensais.jsx';
 import './ModalDetalhesEstagiario.css';
 
@@ -12,6 +13,8 @@ function ModalDetalhesEstagiario({
   const [formAvaliacaoAberto, setFormAvaliacaoAberto] = useState(false);
   const [novaNota, setNovaNota] = useState('');
   const [novasObservacoes, setNovasObservacoes] = useState('');
+  const [salvando, setSalvando] = useState(false);
+  const [erroAvaliacao, setErroAvaliacao] = useState(null);
   const [mensagemSucesso, setMensagemSucesso] = useState(null);
 
   useEffect(() => {
@@ -52,28 +55,48 @@ function ModalDetalhesEstagiario({
     }
   };
 
-  const lidarComSalvarAvaliacao = (e) => {
+  const lidarComSalvarAvaliacao = async (e) => {
     e.preventDefault();
-    if (!novaNota) return;
+    if (!novaNota || salvando) return;
 
-    const dataAtual = new Date().toLocaleDateString('pt-BR');
-    const novaAvaliacao = {
-      id: Date.now(),
-      data: dataAtual,
-      nota: parseFloat(novaNota),
-      notaMax: 10,
-      observacoes: novasObservacoes || 'Desempenho avaliado pelo supervisor.',
-    };
+    setSalvando(true);
+    setErroAvaliacao(null);
 
-    if (aoSalvarAvaliacao) {
-      aoSalvarAvaliacao(estagiario.id, novaAvaliacao);
+    const estagioId = estagiario.estagioId || estagiario.id;
+    const notaNum = parseFloat(novaNota);
+    const observacoesTexto = novasObservacoes || 'Desempenho avaliado pelo supervisor.';
+
+    try {
+      // Chama o endpoint de avaliação
+      const { data: resposta } = await api.put(`/estagios/${estagioId}/avaliacao`, {
+        nota_desempenho: notaNum,
+        conceito_atitude: notaNum >= 7 ? 'Satisfatório' : 'Regular',
+        parecer_final: observacoesTexto,
+      });
+
+      const dataAtual = new Date().toLocaleDateString('pt-BR');
+      const novaAvaliacao = {
+        id: resposta?.data?.id || Date.now(),
+        data: dataAtual,
+        nota: notaNum,
+        notaMax: 10,
+        observacoes: observacoesTexto,
+      };
+
+      if (aoSalvarAvaliacao) {
+        aoSalvarAvaliacao(estagiario.id, novaAvaliacao);
+      }
+
+      setNovaNota('');
+      setNovasObservacoes('');
+      setFormAvaliacaoAberto(false);
+      setMensagemSucesso('Avaliação registrada com sucesso!');
+      setTimeout(() => setMensagemSucesso(null), 3000);
+    } catch (err) {
+      setErroAvaliacao(err.message || 'Erro ao registrar avaliação.');
+    } finally {
+      setSalvando(false);
     }
-
-    setNovaNota('');
-    setNovasObservacoes('');
-    setFormAvaliacaoAberto(false);
-    setMensagemSucesso('Avaliação registrada com sucesso!');
-    setTimeout(() => setMensagemSucesso(null), 3000);
   };
 
   const avaliacaoRecente = estagiario.avaliacoes?.[0] || {
@@ -281,6 +304,11 @@ function ModalDetalhesEstagiario({
 
                 {formAvaliacaoAberto && (
                   <form onSubmit={lidarComSalvarAvaliacao} className="form-nova-avaliacao mb-3">
+                    {erroAvaliacao && (
+                      <div className="alert alert-danger py-1 px-2 small mb-2" role="alert">
+                        {erroAvaliacao}
+                      </div>
+                    )}
                     <div className="mb-2">
                       <label htmlFor="nota-input" className="form-label-pequeno">
                         Nota (0 a 10)
@@ -296,6 +324,7 @@ function ModalDetalhesEstagiario({
                         onChange={(e) => setNovaNota(e.target.value)}
                         placeholder="Ex: 9.0"
                         required
+                        disabled={salvando}
                       />
                     </div>
                     <div className="mb-2">
@@ -310,18 +339,23 @@ function ModalDetalhesEstagiario({
                         onChange={(e) => setNovasObservacoes(e.target.value)}
                         placeholder="Descreva o desempenho do estagiário..."
                         required
+                        disabled={salvando}
                       />
                     </div>
                     <div className="d-flex justify-content-end gap-2">
                       <button
                         type="button"
                         className="btn-cancelar-avaliacao"
-                        onClick={() => setFormAvaliacaoAberto(false)}
+                        onClick={() => {
+                          setFormAvaliacaoAberto(false);
+                          setErroAvaliacao(null);
+                        }}
+                        disabled={salvando}
                       >
                         Cancelar
                       </button>
-                      <button type="submit" className="btn-salvar-avaliacao">
-                        Salvar Avaliação
+                      <button type="submit" className="btn-salvar-avaliacao" disabled={salvando}>
+                        {salvando ? 'Salvando...' : 'Salvar Avaliação'}
                       </button>
                     </div>
                   </form>
