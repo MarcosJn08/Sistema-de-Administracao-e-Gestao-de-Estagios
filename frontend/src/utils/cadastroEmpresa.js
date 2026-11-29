@@ -47,7 +47,7 @@ export function validarCadastroEmpresa(dados) {
   const texto = (campo) => String(dados[campo] ?? '').trim();
   const emailValido = (valor) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valor);
 
-  if (texto('razaoSocial').length < 3) erros.razaoSocial = 'Informe a razão social.';
+  if (texto('razaoSocial').length < 3) erros.razaoSocial = dados.tipo === 'fisica' ? 'Informe o nome completo.' : 'Informe a razão social.';
   if (dados.tipo === 'fisica') {
     if (!texto('cnpj') || validarCamposAluno({ cpf: dados.cnpj }).cpf) erros.cnpj = 'Informe um CPF válido.';
   } else {
@@ -72,6 +72,21 @@ export function validarCadastroEmpresa(dados) {
   if (texto('dataInicio') && texto('dataFim') && dados.dataFim <= dados.dataInicio) {
     erros.dataFim = 'A data de término deve ser posterior à data de início.';
   }
+  const hoje = new Date().toLocaleDateString('en-CA');
+  if (texto('dataInicio') && dados.dataInicio < hoje) erros.dataInicio = 'O início pretendido não pode ser anterior à data de hoje.';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(texto('dataInicio')) && texto('dataFim')) {
+    const limite = new Date(`${dados.dataInicio}T12:00:00`);
+    limite.setFullYear(limite.getFullYear() + 5);
+    if (!Number.isNaN(limite.getTime()) && dados.dataFim > limite.toLocaleDateString('en-CA')) erros.dataFim = 'O término não pode ultrapassar 5 anos após o início.';
+  }
+  if (!texto('numero')) erros.numero = 'Informe o número do endereço.';
+  if (!texto('bairro')) erros.bairro = 'Informe o bairro.';
+  if (!texto('identidadeResponsavel')) erros.identidadeResponsavel = 'Informe a identidade do responsável legal.';
+  if (dados.tipo === 'fisica') {
+    for (const campo of ['habilitacao', 'conselho', 'registro', 'periodoOferta']) if (!texto(campo)) erros[campo] = 'Preencha este campo da ficha cadastral.';
+    if (!dados.cursos?.length) erros.cursos = 'Selecione ao menos um curso.';
+    if (!Number.isInteger(Number(dados.limiteEstagiarios)) || Number(dados.limiteEstagiarios) < 1 || Number(dados.limiteEstagiarios) > 10) erros.limiteEstagiarios = 'Informe de 1 a 10 estagiários.';
+  } else if (!texto('cargoRepresentante')) erros.cargoRepresentante = 'Informe o cargo do representante.';
   if (texto('nomeSupervisor').length < 3) erros.nomeSupervisor = 'Informe o nome completo do supervisor.';
   if (texto('cargoSupervisor').length < 2) erros.cargoSupervisor = 'Informe o cargo do supervisor.';
   if (!emailValido(texto('emailSupervisor'))) erros.emailSupervisor = 'Informe um e-mail válido.';
@@ -82,6 +97,9 @@ export function validarCadastroEmpresa(dados) {
 export const cadastroEmpresaVazio = {
   tipo: 'juridica', razaoSocial: '', nomeEmpresa: '', cnpj: '', ramoAtividade: '', emailEmpresa: '', senha: '',
   endereco: '', representante: '', cpfRepresentante: '',
+  numero: '', complemento: '', bairro: '', fax: '', identidadeResponsavel: '', cargoRepresentante: '',
+  habilitacao: '', conselho: '', registro: '', cursos: [], limiteEstagiarios: '', periodoOferta: '',
+  remuneracao: false, alimentacao: false, hospedagem: false, transporte: false,
   cep: '', cidade: '', uf: '', telefone: '', dataInicio: '', dataFim: '',
   nomeSupervisor: '', cargoSupervisor: '', emailSupervisor: '',
 };
@@ -103,6 +121,15 @@ export function dadosEmpresaApi(dados) {
     cidade: dados.cidade.trim(),
     estado: dados.uf,
     cep: somenteDigitos(dados.cep),
+    numero: dados.numero?.trim() || '', complemento: dados.complemento?.trim() || '', bairro: dados.bairro?.trim() || '',
+    fax: somenteDigitos(dados.fax), cargo_representante: dados.cargoRepresentante?.trim() || '',
+    identidade_responsavel: dados.identidadeResponsavel?.trim() || '',
+    habilitacao: dados.habilitacao?.trim() || '', conselho_fiscalizacao: dados.conselho?.trim() || '',
+    numero_registro: dados.registro?.trim() || '', cursos_ofertados: dados.cursos || [],
+    limite_estagiarios: dados.limiteEstagiarios || '', periodo_oferta: dados.periodoOferta?.trim() || '',
+    remuneracao: dados.remuneracao ? 1 : 0, alimentacao: dados.alimentacao ? 1 : 0,
+    hospedagem: dados.hospedagem ? 1 : 0, transporte: dados.transporte ? 1 : 0,
+    inicio_pretendido: dados.dataInicio, fim_pretendido: dados.dataFim,
   };
 }
 

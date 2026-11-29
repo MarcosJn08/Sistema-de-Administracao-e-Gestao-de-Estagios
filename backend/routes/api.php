@@ -54,6 +54,7 @@ Route::prefix('auth')->name('auth.')->group(function (): void {
 
 Route::post('/empresas/cadastro', [EmpresaCadastroController::class, 'store'])->middleware('throttle:empresa-cadastro');
 Route::post('/empresas/cadastro/previa', [EmpresaCadastroController::class, 'previaConvenio'])->middleware('throttle:10,1');
+Route::post('/empresas/cadastro/previa-salubridade', [EmpresaCadastroController::class, 'previaSalubridade'])->middleware('throttle:10,1');
 
 Route::middleware('throttle:api')->group(function (): void {
     Route::get('/vagas', [VagaAlunoController::class, 'index']);

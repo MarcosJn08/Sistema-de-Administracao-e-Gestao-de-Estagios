@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Col, Container, Modal, Row, Table } from 'react-bootstrap';
 import { CircleAlert, Clock3, Handshake, Pencil, RefreshCw, RotateCcw, Search } from 'lucide-react';
 import Header from '../components/Header.jsx';
@@ -28,6 +28,14 @@ export default function PainelConveniosDiretor() {
   const [analiseId, setAnaliseId] = useState(null);
   const [mensagem, setMensagem] = useState('');
   const lista = useConsultaApi(comFiltros('/convenios', { busca: busca.trim(), status, page: pagina, per_page: 10 }), { espera: 200 });
+  const recarregarLista = lista.recarregar;
+
+  useEffect(() => {
+    const intervalo = window.setInterval(() => {
+      if (document.visibilityState === 'visible') recarregarLista();
+    }, 30000);
+    return () => window.clearInterval(intervalo);
+  }, [recarregarLista]);
   const detalhe = useConsultaApi(analiseId ? `/convenios/${analiseId}` : null);
   const dados = lista.dados;
   const convenios = (dados?.items ?? []).map(apresentarConvenio);

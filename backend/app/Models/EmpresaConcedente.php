@@ -17,12 +17,13 @@ class EmpresaConcedente extends Model
 
     protected $fillable = ['cnpj', 'razao_social', 'endereco_completo', 'representante_legal', 'status_convenio',
         'user_id', 'tipo', 'nome_fantasia', 'ramo_atividade', 'cpf_representante', 'telefone', 'cidade', 'estado', 'cep',
-        'uf', 'fax', 'email', 'cargo_representante', 'numero', 'bairro', 'numero_registro', 'conselho_fiscalizacao'];
+        'uf', 'fax', 'email', 'cargo_representante', 'numero', 'bairro', 'numero_registro', 'conselho_fiscalizacao', 'dados_documentais'];
 
     protected $hidden = ['cpf_representante'];
 
     protected $casts = [
         'status_convenio' => StatusConvenio::class,
+        'dados_documentais' => 'array',
     ];
 
     public function supervisores(): HasMany

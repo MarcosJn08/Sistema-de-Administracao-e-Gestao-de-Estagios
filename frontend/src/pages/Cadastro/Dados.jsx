@@ -100,9 +100,26 @@ function Dados() {
               maxLength={100} {...propriedadesCampo('ramoAtividade')} onChange={alterar('ramoAtividade')} />
           </Campo>
           <Campo nome="endereco" erro={erroVisivel('endereco')} className="campo-full">
-            <Input id="endereco" titulo="Endereço completo" maxLength={255} autoComplete="street-address"
+            <Input id="endereco" titulo="Rua / Avenida / Praça" maxLength={255} autoComplete="street-address"
               {...propriedadesCampo('endereco')} onChange={alterar('endereco')} />
           </Campo>
+          {['numero', 'bairro', ...(dados.tipo === 'juridica' ? ['complemento', 'cargoRepresentante'] : ['fax', 'habilitacao', 'conselho', 'registro', 'periodoOferta', 'limiteEstagiarios'])].map((campo) => (
+            <Campo key={campo} nome={campo} erro={erroVisivel(campo)}>
+              <Input id={campo} titulo={({ numero: 'Número', bairro: 'Bairro', complemento: 'Complemento', cargoRepresentante: 'Cargo do representante legal', fax: 'Fax (opcional)', habilitacao: 'Habilitação profissional', conselho: 'Conselho de classe', registro: 'Número do registro', periodoOferta: 'Período do ano em que oferece estágio', limiteEstagiarios: 'Número de estagiários (até 10)' })[campo]}
+                tipo={campo === 'limiteEstagiarios' ? 'number' : 'text'} min={campo === 'limiteEstagiarios' ? 1 : undefined} max={campo === 'limiteEstagiarios' ? 10 : undefined}
+                {...propriedadesCampo(campo)} required={campo !== 'fax' && campo !== 'complemento'} onChange={alterar(campo)} />
+            </Campo>
+          ))}
+          <Campo nome="identidadeResponsavel" erro={erroVisivel('identidadeResponsavel')}>
+            <Input id="identidadeResponsavel" titulo="Identidade do responsável legal" {...propriedadesCampo('identidadeResponsavel')} onChange={alterar('identidadeResponsavel')} />
+          </Campo>
+          {dados.tipo === 'fisica' && <div className="campo-cadastro campo-full">
+            <label htmlFor="cursos">Cursos para os quais poderá oferecer estágio</label>
+            {['Técnico em Informática', 'Tecnologia em Análise e Desenvolvimento de Sistemas', 'Técnico em Agropecuária', 'Bacharelado em Agronomia', 'Técnico em Zootecnia', 'Tecnologia em Processos Gerenciais', 'Técnico em Enfermagem', 'Técnico em Administração'].map((curso) => <label key={curso} className="d-block"><input type="checkbox" checked={dados.cursos?.includes(curso) || false} onChange={(evento) => atualizar('cursos', evento.target.checked ? [...(dados.cursos || []), curso] : dados.cursos.filter((item) => item !== curso))} /> {curso}</label>)}
+            {erroVisivel('cursos') && <p className="campo-cadastro-erro" role="alert">{erroVisivel('cursos')}</p>}
+            <p>Benefícios oferecidos ao estudante</p>
+            {['remuneracao', 'alimentacao', 'hospedagem', 'transporte'].map((beneficio) => <label key={beneficio} className="d-inline-block me-3"><input type="checkbox" checked={Boolean(dados[beneficio])} onChange={(evento) => atualizar(beneficio, evento.target.checked)} /> {beneficio[0].toUpperCase() + beneficio.slice(1)}</label>)}
+          </div>}
           <Campo nome="emailEmpresa" erro={erroVisivel('emailEmpresa')} className="campo-full">
             <Input id="emailEmpresa" titulo="E-mail institucional" tipo="email" placeholder="contato@empresa.com.br"
               maxLength={160} autoComplete="email" {...propriedadesCampo('emailEmpresa')} onChange={alterar('emailEmpresa')} />
@@ -131,7 +148,7 @@ function Dados() {
               maxLength={15} autoComplete="tel" {...propriedadesCampo('telefone')} onChange={alterar('telefone', mascararTelefone)} />
           </Campo>
           <Campo nome="dataInicio" erro={erroVisivel('dataInicio')}>
-            <Input id="dataInicio" titulo="Início pretendido do convênio" tipo="date"
+            <Input id="dataInicio" titulo="Início pretendido do convênio" tipo="date" min={new Date().toLocaleDateString('en-CA')}
               {...propriedadesCampo('dataInicio')} onChange={alterar('dataInicio')} />
           </Campo>
           <Campo nome="dataFim" erro={erroVisivel('dataFim')}>

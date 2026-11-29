@@ -41,11 +41,12 @@ class CadastroEmpresaRequest extends DadosEmpresaRequest
         $necessidade = $obrigatorio ? 'required' : 'sometimes';
 
         return [
-            'contrato_social' => $pessoaFisica ? ['prohibited'] : [$necessidade, ...$arquivo],
-            'certidao_receita' => $pessoaFisica ? ['prohibited'] : [$necessidade, ...$arquivo],
-            'registro_profissional' => $pessoaFisica ? [$necessidade, ...$arquivo] : ['prohibited'],
-            'comprovante_endereco' => [$necessidade, ...$arquivo],
-            'solicitacao_assinada' => ['sometimes', 'required', 'file', 'max:5120', 'mimetypes:application/pdf', 'extensions:pdf'],
+            'contrato_social' => $pessoaFisica ? ['prohibited'] : ['sometimes', ...$arquivo],
+            'certidao_receita' => $pessoaFisica ? ['prohibited'] : ['sometimes', ...$arquivo],
+            'registro_profissional' => $pessoaFisica ? ['sometimes', ...$arquivo] : ['prohibited'],
+            'comprovante_endereco' => ['sometimes', ...$arquivo],
+            'solicitacao_assinada' => [$necessidade, 'file', 'max:5120', 'mimetypes:application/pdf', 'extensions:pdf'],
+            'salubridade_assinada' => [$necessidade, 'file', 'max:5120', 'mimetypes:application/pdf', 'extensions:pdf'],
         ];
     }
 
@@ -69,6 +70,7 @@ class CadastroEmpresaRequest extends DadosEmpresaRequest
             'registro_profissional' => 'o documento profissional',
             'comprovante_endereco' => 'o comprovante de endereço',
             'solicitacao_assinada' => 'a solicitação assinada',
+            'salubridade_assinada' => 'o termo de salubridade assinado',
         ];
     }
 }

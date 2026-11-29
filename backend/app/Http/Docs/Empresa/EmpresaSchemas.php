@@ -16,6 +16,23 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'cidade', type: 'string', maxLength: 100, minLength: 2, example: 'Almenara'),
         new OA\Property(property: 'estado', description: 'Sigla da UF.', type: 'string', maxLength: 2, minLength: 2, example: 'MG'),
         new OA\Property(property: 'cep', description: 'Oito dígitos. Aceita máscara.', type: 'string', example: '39900000'),
+        new OA\Property(property: 'numero', type: 'string'),
+        new OA\Property(property: 'bairro', type: 'string'),
+        new OA\Property(property: 'complemento', type: 'string', nullable: true),
+        new OA\Property(property: 'identidade_responsavel', type: 'string'),
+        new OA\Property(property: 'cargo_representante', description: 'Obrigatório para PJ.', type: 'string'),
+        new OA\Property(property: 'habilitacao', description: 'Obrigatório para PF.', type: 'string'),
+        new OA\Property(property: 'conselho_fiscalizacao', description: 'Obrigatório para PF.', type: 'string'),
+        new OA\Property(property: 'numero_registro', description: 'Obrigatório para PF.', type: 'string'),
+        new OA\Property(property: 'cursos_ofertados', type: 'array', items: new OA\Items(type: 'string')),
+        new OA\Property(property: 'limite_estagiarios', type: 'integer', minimum: 1, maximum: 10),
+        new OA\Property(property: 'periodo_oferta', type: 'string'),
+        new OA\Property(property: 'remuneracao', type: 'boolean'),
+        new OA\Property(property: 'alimentacao', type: 'boolean'),
+        new OA\Property(property: 'hospedagem', type: 'boolean'),
+        new OA\Property(property: 'transporte', type: 'boolean'),
+        new OA\Property(property: 'inicio_pretendido', description: 'Hoje ou data futura.', type: 'string', format: 'date'),
+        new OA\Property(property: 'fim_pretendido', description: 'Depois do início, no máximo 5 anos.', type: 'string', format: 'date'),
     ],
     type: 'object'
 )]
@@ -28,6 +45,7 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'certidao_receita', description: 'Apenas para pessoa jurídica.', type: 'string', format: 'binary'),
         new OA\Property(property: 'registro_profissional', description: 'Apenas para pessoa física.', type: 'string', format: 'binary'),
         new OA\Property(property: 'solicitacao_assinada', description: 'Solicitação de convênio assinada, em PDF de até 5 MB.', type: 'string', format: 'binary'),
+        new OA\Property(property: 'salubridade_assinada', description: 'Termo de salubridade assinado, PDF de até 5 MB.', type: 'string', format: 'binary'),
         new OA\Property(property: 'comprovante_endereco', type: 'string', format: 'binary'),
     ],
     type: 'object',
@@ -39,7 +57,7 @@ use OpenApi\Attributes as OA;
         new OA\Schema(ref: '#/components/schemas/EmpresaDadosRequest'),
         new OA\Schema(ref: '#/components/schemas/EmpresaDocumentosUpload'),
         new OA\Schema(
-            required: ['tipo', 'razao_social', 'cnpj_cpf', 'email', 'password', 'ramo_atividade', 'telefone', 'endereco', 'cidade', 'estado', 'cep', 'comprovante_endereco'],
+            required: ['tipo', 'razao_social', 'cnpj_cpf', 'email', 'password', 'ramo_atividade', 'telefone', 'endereco', 'numero', 'bairro', 'cidade', 'estado', 'cep', 'identidade_responsavel', 'inicio_pretendido', 'fim_pretendido', 'solicitacao_assinada', 'salubridade_assinada'],
             properties: [
                 new OA\Property(property: 'tipo', type: 'string', enum: ['juridica', 'fisica'], example: 'juridica'),
                 new OA\Property(property: 'razao_social', description: 'Razão social da PJ ou nome completo da PF.', type: 'string', maxLength: 120, minLength: 3),
@@ -49,8 +67,8 @@ use OpenApi\Attributes as OA;
             ],
             type: 'object',
             oneOf: [
-                new OA\Schema(required: ['representante_legal', 'cpf_representante', 'contrato_social', 'certidao_receita'], properties: [new OA\Property(property: 'tipo', type: 'string', enum: ['juridica'])]),
-                new OA\Schema(required: ['registro_profissional'], properties: [new OA\Property(property: 'tipo', type: 'string', enum: ['fisica'])]),
+                new OA\Schema(required: ['representante_legal', 'cpf_representante', 'cargo_representante'], properties: [new OA\Property(property: 'tipo', type: 'string', enum: ['juridica'])]),
+                new OA\Schema(required: ['habilitacao', 'conselho_fiscalizacao', 'numero_registro', 'cursos_ofertados', 'limite_estagiarios', 'periodo_oferta'], properties: [new OA\Property(property: 'tipo', type: 'string', enum: ['fisica'])]),
             ]
         ),
     ]

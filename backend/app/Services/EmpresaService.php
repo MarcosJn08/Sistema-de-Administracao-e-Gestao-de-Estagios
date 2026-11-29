@@ -81,7 +81,9 @@ class EmpresaService
 
     private function dadosCadastrais(array $dados): array
     {
-        $campos = Arr::only($dados, ['nome_fantasia', 'ramo_atividade', 'representante_legal', 'cpf_representante', 'telefone', 'cidade', 'estado', 'cep']);
+        $campos = Arr::only($dados, ['nome_fantasia', 'ramo_atividade', 'representante_legal', 'cpf_representante', 'telefone', 'cidade', 'estado', 'cep', 'numero', 'bairro', 'fax', 'cargo_representante', 'numero_registro', 'conselho_fiscalizacao']);
+        $documentais = Arr::only($dados, ['complemento', 'identidade_responsavel', 'habilitacao', 'cursos_ofertados', 'limite_estagiarios', 'periodo_oferta', 'remuneracao', 'alimentacao', 'hospedagem', 'transporte', 'inicio_pretendido', 'fim_pretendido']);
+        if ($documentais) $campos['dados_documentais'] = $documentais;
         if (array_key_exists('endereco', $dados)) {
             $campos['endereco_completo'] = $dados['endereco'];
         }

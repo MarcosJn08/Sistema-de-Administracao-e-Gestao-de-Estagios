@@ -92,7 +92,7 @@ class SwaggerEmpresaTest extends TestCase
             }
         }
 
-        $this->assertCount(31, $operacoesEsperadas);
+        $this->assertCount(32, $operacoesEsperadas);
         $this->assertEqualsCanonicalizing($operacoesEsperadas, $operacoesDocumentadas);
         $this->assertSame($ids, array_unique($ids), 'IDs de operação devem ser únicos.');
     }
@@ -110,7 +110,7 @@ class SwaggerEmpresaTest extends TestCase
         $this->assertSame('binary', $paths['/api/empresas/cadastro/previa']['post']['responses'][200]['content']['application/pdf']['schema']['format']);
         $this->assertSame('#/components/schemas/EmpresaDocumentosUpload',
             $paths['/api/empresas/me/reenviar']['post']['requestBody']['content']['multipart/form-data']['schema']['$ref']);
-        foreach (['contrato_social', 'certidao_receita', 'registro_profissional', 'comprovante_endereco', 'solicitacao_assinada'] as $campo) {
+        foreach (['contrato_social', 'certidao_receita', 'registro_profissional', 'comprovante_endereco', 'solicitacao_assinada', 'salubridade_assinada'] as $campo) {
             $this->assertSame('binary', $schemas['EmpresaDocumentosUpload']['properties'][$campo]['format']);
         }
 

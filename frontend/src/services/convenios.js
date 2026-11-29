@@ -10,7 +10,8 @@ export const statusConvenio = {
 };
 
 export const nomesDocumentos = {
-  solicitacao_assinada: 'Solicitação de convênio assinada',
+  solicitacao_assinada: 'Ficha cadastral ou convênio assinado',
+  salubridade_assinada: 'Termo de salubridade assinado',
   contrato_social: 'Contrato social',
   certidao_receita: 'Certidão da Receita',
   registro_profissional: 'Documento profissional',

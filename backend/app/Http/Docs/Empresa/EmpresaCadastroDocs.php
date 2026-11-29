@@ -15,7 +15,7 @@ trait EmpresaCadastroDocs
     #[OA\Post(
         path: '/api/empresas/cadastro/previa',
         operationId: 'empresaPreviaConvenio',
-        summary: 'Gerar a minuta da solicitação de convênio em PDF',
+        summary: 'Gerar a ficha do profissional liberal ou o convênio em PDF',
         description: 'Usa os dados cadastrais, o período pretendido e o supervisor. Não envie senha nem arquivos; a rota não cria cadastro.',
         security: [],
         tags: ['Empresas'],
@@ -29,10 +29,24 @@ trait EmpresaCadastroDocs
     abstract public function previaConvenio(PreviaConvenioEmpresaRequest $request): Response;
 
     #[OA\Post(
+        path: '/api/empresas/cadastro/previa-salubridade',
+        operationId: 'empresaPreviaSalubridade',
+        summary: 'Gerar o termo de salubridade preenchido em PDF',
+        security: [],
+        tags: ['Empresas'],
+        requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(type: 'object')),
+        responses: [
+            new OA\Response(response: 200, description: 'Termo de salubridade.', content: new OA\MediaType(mediaType: 'application/pdf', schema: new OA\Schema(type: 'string', format: 'binary'))),
+            new OA\Response(ref: '#/components/responses/ValidationError', response: 422),
+        ],
+    )]
+    abstract public function previaSalubridade(PreviaConvenioEmpresaRequest $request): Response;
+
+    #[OA\Post(
         path: '/api/empresas/cadastro',
         operationId: 'empresaCadastrar',
         summary: 'Cadastrar empresa ou concedente pessoa física',
-        description: 'Cria a conta e envia a proposta para análise. PJ envia contrato social, certidão da Receita e comprovante de endereço; PF envia registro profissional e comprovante de endereço. O cadastro não libera a publicação de vagas até a homologação do convênio.',
+        description: 'Cria a conta e envia a ficha cadastral (PF) ou convênio (PJ) e o termo de salubridade, ambos assinados, para análise da Direção. O cadastro não libera a publicação de vagas até a homologação.',
         security: [],
         tags: ['Empresas'],
         requestBody: new OA\RequestBody(required: true, content: new OA\MediaType(

@@ -29,7 +29,8 @@ class EmpresaCadastroController extends Controller
         $fim = CarbonImmutable::parse($dados['fim_pretendido'])->format('d/m/Y');
         $pdf = new Dompdf(['isRemoteEnabled' => false, 'defaultFont' => 'DejaVu Sans']);
         $pdf->setPaper('a4');
-        $pdf->loadHtml(view('pdf.solicitacao-convenio-empresa', compact('dados', 'inicio', 'fim'))->render());
+        $modelo = $dados['tipo'] === 'fisica' ? 'pdf.ficha-profissional-liberal' : 'pdf.convenio-concedente';
+        $pdf->loadHtml(view($modelo, compact('dados', 'inicio', 'fim'))->render());
         $pdf->render();
 
         return response($pdf->output(), 200, [
@@ -49,6 +50,22 @@ class EmpresaCadastroController extends Controller
         }
 
         return $this->successResponse(new EmpresaResource($empresa), 'Cadastro recebido para análise.', 201);
+    }
+
+    public function previaSalubridade(PreviaConvenioEmpresaRequest $request): Response
+    {
+        $dados = $request->validated();
+        $pdf = new Dompdf(['isRemoteEnabled' => false, 'defaultFont' => 'DejaVu Sans']);
+        $pdf->setPaper('a4');
+        $pdf->loadHtml(view('pdf.declaracao-salubridade-empresa', compact('dados'))->render());
+        $pdf->render();
+
+        return response($pdf->output(), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="declaracao-salubridade.pdf"',
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     public function show(Request $request): JsonResponse
