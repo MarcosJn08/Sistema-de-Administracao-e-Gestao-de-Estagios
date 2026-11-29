@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import api from '../services/api.js';
 
-export default function useConsultaApi(endpoint) {
+export default function useConsultaApi(endpoint, { publica = false } = {}) {
   const [consulta, setConsulta] = useState({ dados: null, erro: '', carregando: true });
   const [revisao, setRevisao] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
-    api.get(endpoint, { signal: controller.signal })
+    api.get(endpoint, { signal: controller.signal, skipAuth: publica, notifyUnauthorized: !publica })
       .then(({ data }) => {
         if (!controller.signal.aborted) setConsulta({ dados: data.data, erro: '', carregando: false });
       })
@@ -20,7 +20,7 @@ export default function useConsultaApi(endpoint) {
         }
       });
     return () => controller.abort();
-  }, [endpoint, revisao]);
+  }, [endpoint, revisao, publica]);
 
   function recarregar() {
     setConsulta((atual) => ({ ...atual, erro: '', carregando: true }));

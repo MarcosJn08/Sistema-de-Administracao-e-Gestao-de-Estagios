@@ -6,11 +6,13 @@ import Button from "../components/Button/Button.jsx";
 import PerfisSection from '../components/landing/PerfisSection.jsx';
 import VagasSection from '../components/landing/VagasSection.jsx';
 import ComoFuncionaSection from '../components/landing/ComoFuncionaSection.jsx';
+import useConsultaApi from '../hooks/useConsultaApi.js';
 import useScrollReveal from '../hooks/useScrollReveal.js';
 
 export default function LandingPage() {
   const pageRef = useRef(null);
   const { hash } = useLocation();
+  const consultaEstatisticas = useConsultaApi('/public/estatisticas', { publica: true });
   useScrollReveal(pageRef);
 
   useEffect(() => {
@@ -43,7 +45,7 @@ export default function LandingPage() {
         </section>
         <PerfisSection />
         <VagasSection />
-        <ComoFuncionaSection />
+        <ComoFuncionaSection consultaEstatisticas={consultaEstatisticas} />
         <section id="portal" className="cta-section" aria-labelledby="cta-titulo">
           <div className="container sage-container text-center" data-reveal>
             <p className="section-eyebrow">Estágio integrado</p>

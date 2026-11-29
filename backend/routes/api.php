@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\CandidaturaVagaController;
 use App\Http\Controllers\Api\FrequenciaCampoController;
 use App\Http\Controllers\Api\FrequenciaMensalController;
 use App\Http\Controllers\Api\GoogleAuthController;
+use App\Http\Controllers\Api\LandingPageController;
 use App\Http\Controllers\Api\PasswordResetController;
 use App\Http\Controllers\Api\PerfilAlunoController;
 use App\Http\Controllers\Api\UsuarioController;
@@ -20,6 +21,8 @@ use App\Http\Controllers\OrientadorEstagioController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/status', fn () => response()->json(['success' => true, 'message' => 'API funcionando corretamente.', 'data' => ['version' => '1.0.0'], 'errors' => []]));
+
+Route::get('/public/estatisticas', [LandingPageController::class, 'estatisticas']);
 
 Route::get('/cursos', [CursoController::class, 'index']);
 Route::get('/cursos/{curso}', [CursoController::class, 'show']);

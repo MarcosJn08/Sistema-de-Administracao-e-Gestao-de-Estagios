@@ -1,5 +1,6 @@
 import { ArrowRight, FilePlus2, FileUp, Search } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import Button from '../Button/Button.jsx';
 
 const etapas = [
   {
@@ -25,7 +26,16 @@ const etapas = [
   },
 ];
 
-export default function ComoFuncionaSection() {
+const indicadores = [
+  { chave: 'estagios_vigentes', rotulo: 'Estágios vigentes' },
+  { chave: 'empresas_conveniadas_ativas', rotulo: 'Empresas conveniadas ativas' },
+];
+const formatador = new Intl.NumberFormat('pt-BR');
+
+export default function ComoFuncionaSection({ consultaEstatisticas }) {
+  const { dados, carregando, erro, recarregar } = consultaEstatisticas;
+  const falhou = !carregando && (erro || !indicadores.every(({ chave }) => Number.isInteger(dados?.[chave])));
+
   return (
     <section
       id="como-funciona"
@@ -68,6 +78,32 @@ export default function ComoFuncionaSection() {
               </article>
             </div>
           ))}
+        </div>
+        <div className="mt-4" data-reveal>
+          <div role="status" aria-label="Estatísticas do SAGE">
+            {carregando && <p className="section-description mb-0">Carregando estatísticas…</p>}
+            {falhou && <p className="section-description mb-0">Não foi possível carregar as estatísticas.</p>}
+            {!carregando && !falhou && (
+              <div className="row g-3">
+                {indicadores.map(({ chave, rotulo }) => (
+                  <div className="col-12 col-sm-6" key={chave}>
+                    <dl className="card etapa-card h-100 mb-0 p-3">
+                      <dt>{rotulo}</dt>
+                      <dd className="fs-3 fw-bold mb-0">{formatador.format(dados[chave])}</dd>
+                    </dl>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+          {falhou && (
+            <Button
+              texto="Tentar novamente"
+              tipo="botao-sem-fundo-verde"
+              className="mt-2"
+              onClick={recarregar}
+            />
+          )}
         </div>
       </div>
     </section>
