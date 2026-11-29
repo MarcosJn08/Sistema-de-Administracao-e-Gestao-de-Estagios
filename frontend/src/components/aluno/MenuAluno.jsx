@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import Dropdown from 'react-bootstrap/Dropdown';
 import { Link, useLocation } from 'react-router-dom';
 import { Bookmark, BriefcaseBusiness, ChevronDown, LayoutDashboard, LogOut, Send, UserRound } from 'lucide-react';
@@ -15,8 +16,27 @@ const atalhos = [
 export default function MenuAluno({ usuario, aoNavegar, aoSair, saindo }) {
   const { pathname } = useLocation();
   const perfil = usePerfilAluno();
+  const [aberto, setAberto] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const media = window.matchMedia('(max-width: 991.98px)');
+    const fecharAoMudarBreakpoint = () => setAberto(false);
+    media.addEventListener('change', fecharAoMudarBreakpoint);
+    return () => media.removeEventListener('change', fecharAoMudarBreakpoint);
+  }, []);
+
   return (
-    <Dropdown className="menu-perfil-aluno" align="end" onSelect={aoNavegar}>
+    <Dropdown
+      className="menu-perfil-aluno menu-perfil-aluno-desktop"
+      align="end"
+      show={aberto}
+      onToggle={(proximo) => setAberto(proximo)}
+      onSelect={(eventKey, e) => {
+        setAberto(false);
+        aoNavegar?.(eventKey, e);
+      }}
+    >
       <Dropdown.Toggle id="menu-perfil-aluno" variant="link" className="perfil-usuario-header menu-perfil-aluno-gatilho" aria-label="Abrir menu do aluno">
         <span className="avatar-usuario-header">{perfil.foto ? <img src={perfil.foto} alt="" /> : usuario.nome?.charAt(0).toUpperCase() || 'A'}</span>
         <span className="nome-usuario-header">{usuario.nome?.split(' ')[0] || 'Aluno'}</span>
