@@ -147,10 +147,10 @@ function ModalProfessor({
                 <input name="nome" defaultValue={professor?.nome || ''} required maxLength={120} placeholder="Ex.: Profa. Ana Souza" />
               </label>
               <label>SIAPE
-                <input name="siape" defaultValue={professor?.siape || ''} required inputMode="numeric" pattern="[0-9]+" maxLength={20} />
+                <input name="siape" defaultValue={professor?.siape || ''} required inputMode="numeric" pattern="[0-9]{7}" minLength={7} maxLength={7} title="Informe os 7 dígitos do SIAPE" />
               </label>
               <label>CPF
-                <input name="cpf" defaultValue={professor?.cpf || ''} required maxLength={20} placeholder="000.000.000-00" />
+                <input name="cpf" defaultValue={professor?.cpf || ''} required inputMode="numeric" pattern="[0-9]{11}|[0-9]{3}\.[0-9]{3}\.[0-9]{3}-[0-9]{2}" maxLength={14} placeholder="000.000.000-00" />
               </label>
               <label>Telefone
                 <input name="telefone" type="tel" defaultValue={professor?.telefone || ''} required maxLength={30} placeholder="(00) 00000-0000" />
@@ -168,7 +168,7 @@ function ModalProfessor({
                 </select>
               </label>
               <label>Área de atuação
-                <input name="areaAtuacao" defaultValue={professor?.areaAtuacao || ''} required maxLength={120} placeholder="Ex.: Engenharia de software" />
+                <input name="areaAtuacao" defaultValue={professor?.areaAtuacao || ''} required maxLength={100} placeholder="Ex.: Engenharia de software" />
               </label>
               <label>Regime de trabalho
                 <select name="regimeTrabalho" defaultValue={professor?.regimeTrabalho || ''} required>

@@ -13,13 +13,15 @@ import { lerFotoPerfil } from '../utils/fotoPerfil.js';
 import { habilidadesPredefinidas, separarHabilidades } from '../data/habilidades.js';
 import { guardarAnexos } from '../utils/anexosPerfil.js';
 import usePerfilAluno from '../hooks/usePerfilAluno.js';
-import { salvarPerfilAluno } from '../utils/candidaturaAluno.js';
+import { eventoPerfilAluno, salvarPerfilAluno } from '../utils/candidaturaAluno.js';
 import { mensagemApi } from '../services/vagas.js';
 import { mascararCampoAluno, validarCamposAluno } from '../utils/camposAluno.js';
 import api from '../services/api.js';
 import { Modal } from 'react-bootstrap';
 import '../components/vagas/ModalCandidatura.css';
 import './PerfilAluno.css';
+
+const etapasMatricula = ['dados-complementares', 'endereco', 'ficha-matricula'];
 
 const ufs = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ');
 const opcoesFicha = { uf: ufs, uf_naturalidade: ufs, sexo: ['Feminino', 'Masculino', 'Intersexo', 'Não informado'], estado_civil: ['Solteiro(a)', 'Casado(a)', 'Divorciado(a)', 'Viúvo(a)', 'União estável', 'Separado(a)'], turno: ['Matutino', 'Vespertino', 'Noturno', 'Integral'] };
@@ -40,12 +42,12 @@ function PerfilAluno({ user, perfilInicial }) {
   const [salvando, setSalvando] = useState(false);
   const mensagemSucessoRef = useRef(null);
   const [params] = useSearchParams();
-  const { hash } = useLocation();
+  const { hash, pathname, search } = useLocation();
   const navigate = useNavigate();
   const vagaId = params.get('vaga');
   const vaga = /^\d+$/.test(vagaId ?? '');
   const retorno = vaga ? `/sage/vagas/${vagaId}/candidatura` : '/sage/aluno';
-  const [modalAberto, setModalAberto] = useState('');
+  const modalAberto = etapasMatricula.includes(hash.slice(1)) ? hash.slice(1) : '';
   const [previa, setPrevia] = useState('');
   const [gerandoPrevia, setGerandoPrevia] = useState(false);
   useEffect(() => () => { if (previa) URL.revokeObjectURL(previa); }, [previa]);
@@ -61,10 +63,9 @@ function PerfilAluno({ user, perfilInicial }) {
   const fichaCarregada = Boolean(checklist);
   useEffect(() => {
     const etapa = hash.slice(1);
-    if (['dados-complementares', 'endereco'].includes(etapa)) {
-      if (fichaCarregada) setModalAberto(etapa);
-    } else if (etapa && (etapa !== 'ficha-matricula' || fichaCarregada)) {
-      document.getElementById(etapa)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (etapa && !etapasMatricula.includes(etapa)) {
+      const frame = requestAnimationFrame(() => document.getElementById(etapa)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+      return () => cancelAnimationFrame(frame);
     }
   }, [hash, fichaCarregada]);
 
@@ -137,10 +138,10 @@ function PerfilAluno({ user, perfilInicial }) {
           </select>
         ) : (
           <input id={id} name={campo} type={campo === 'data_nascimento' ? 'date' : campo === 'telefone_fixo' ? 'tel' : 'text'}
+            maxLength={({ cep: 9, telefone_fixo: 14, identidade: 20, orgao_expedidor: 20, numero: 15 })[campo] ?? 255}
             max={campo === 'data_nascimento' ? new Date().toISOString().slice(0, 10) : undefined}
             inputMode={['cep', 'telefone_fixo'].includes(campo) ? 'numeric' : undefined}
             placeholder={exemplos[campo]} {...propsCampo(campo, 'form-control')}
-            maxLength={campo === 'cep' ? 9 : campo === 'telefone_fixo' ? 14 : campo === 'numero' ? 15 : campo === 'identidade' ? 20 : 255}
             value={dadosFicha[campo] || ''} onChange={atualizarFicha} />
         )}
         {feedbackCampo(campo)}
@@ -165,7 +166,8 @@ function PerfilAluno({ user, perfilInicial }) {
       setChecklist(data.data.checklist);
       setFicha(data.data.ficha);
       setSecaoStatus((atual) => ({ ...atual, [area]: 'Alterações salvas.' }));
-      setModalAberto('');
+      window.dispatchEvent(new Event(eventoPerfilAluno));
+      abrirSecao('');
     } catch (error) {
       const detalhes = Object.fromEntries(Object.entries(error.errors || {}).map(([campo, mensagens]) => [campo, [].concat(mensagens).join(' ')]));
       setErrosCampo((atuais) => ({ ...atuais, ...detalhes }));
@@ -179,11 +181,11 @@ function PerfilAluno({ user, perfilInicial }) {
   }
 
   function abrirSecao(area) {
-    setModalAberto(area);
+    navigate({ pathname, search, hash: area ? `#${area}` : '' }, { replace: true });
   }
 
   function modalSecao(area, titulo, conteudo) {
-    return <Modal show={modalAberto === area} onHide={() => setModalAberto('')} size="lg" centered scrollable className="modal-perfil-secao" aria-labelledby={`modal-perfil-${area}-titulo`}>
+    return <Modal show={modalAberto === area} onHide={() => abrirSecao('')} size="lg" centered scrollable className="modal-perfil-secao" aria-labelledby={`modal-perfil-${area}-titulo`}>
       <Modal.Header closeButton><Modal.Title id={`modal-perfil-${area}-titulo`}>{titulo}</Modal.Title></Modal.Header>
       <Modal.Body>{conteudo}</Modal.Body>
     </Modal>;
@@ -377,15 +379,15 @@ function PerfilAluno({ user, perfilInicial }) {
           </section>
           {!checklist && (erroFicha ? <p role="alert">{mensagemApi(erroFicha)} <button type="button" className="btn btn-link" onClick={() => { setErroFicha(null); setRevisaoFicha((valor) => valor + 1); }}>Tentar novamente</button></p> : <p role="status">Carregando ficha de matrícula…</p>)}
           {checklist && <>
-          <div className="perfil-aluno-secoes" aria-label="Dados de matrícula e endereço">
-            {[['dados-complementares', 'Dados para matrícula de estágio', 'Informações pessoais da ficha'], ['endereco', 'Endereço residencial', 'Local de residência']].map(([id, titulo, detalhe]) => (
+          <div className="perfil-aluno-secoes" aria-label="Etapas da matrícula de estágio">
+            {[['dados-complementares', 'Dados para matrícula de estágio', 'Informações pessoais da ficha'], ['endereco', 'Endereço residencial', 'Local de residência'], ['ficha-matricula', 'Ficha de matrícula', 'Documento e encaminhamento ao diretor']].map(([id, titulo, detalhe]) => (
               <button key={id} type="button" className="perfil-aluno-secao" onClick={() => abrirSecao(id)}>
                 <strong>{titulo}</strong><span>{detalhe}</span>
                 <span className="perfil-aluno-secao-acao">{checklist.etapas.find((etapa) => etapa.id === id)?.concluida ? 'Concluído · Abrir' : 'Abrir'}</span>
               </button>
             ))}
           </div>
-          <section id="ficha-matricula" className="candidatura-card">
+          {modalSecao('ficha-matricula', 'Ficha de matrícula de estágio', <section id="ficha-matricula" className="candidatura-card">
             <h2>Ficha de matrícula de estágio</h2>
             <div className={`alert ${fichaAprovada ? 'alert-success' : ficha?.status === 'NECESSITA_AJUSTES' ? 'alert-danger' : 'alert-light'}`} role="status">
               <strong>Situação:</strong> {({ PENDENTE: 'Aguardando encaminhamento', EM_ANALISE: 'Em análise', DEFERIDO: 'Aprovada', NECESSITA_AJUSTES: 'Devolvida para correção', REJEITADO: 'Rejeitada' })[ficha?.status] || 'Não enviada'}
@@ -409,7 +411,7 @@ function PerfilAluno({ user, perfilInicial }) {
               </button>}
             </>}
             {statusFicha && <p className="mt-2" role="status">{statusFicha}</p>}
-          </section>
+          </section>)}
           </>}
           <div className="perfil-aluno-acoes">
             <Link to={retorno} className="perfil-aluno-voltar">Cancelar</Link>

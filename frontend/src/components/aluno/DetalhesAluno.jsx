@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Modal, ProgressBar } from 'react-bootstrap';
-import { FileText, GraduationCap, UserRound } from 'lucide-react';
+import { FileText, UserRound } from 'lucide-react';
 import StatusBadge from '../StatusBadge.jsx';
 import Button from '../Button/Button.jsx';
 import FormAcaoDiretor from './FormAcaoDiretor.jsx';
@@ -178,7 +178,7 @@ function DetalhesAluno({
       className="detalhes-aluno" aria-labelledby="detalhes-aluno-titulo">
       <Modal.Header closeButton={!salvando} closeLabel="Fechar detalhes do aluno">
         <Modal.Title as="h1" id="detalhes-aluno-titulo">
-          <GraduationCap size={22} aria-hidden="true" /> Detalhes do Aluno
+          Detalhes do Aluno
         </Modal.Title>
       </Modal.Header>
       <Modal.Body>
@@ -339,7 +339,7 @@ function DetalhesAluno({
                   <h4 className="perfil-aluno-documentos-grupo-titulo">{grupo.titulo}</h4>
                   <ul className="perfil-aluno-documentos-lista">
                     {grupo.documentos.map((documento) => (
-                      <DocumentoAluno key={documento.id} documento={documento} perfil={perfil}
+                      <DocumentoAluno key={documento.id} documento={documento} perfil={perfil} aluno={aluno}
                         aoAtualizar={consultarDocumentos ? (alteracao) => consulta.avaliar(documento, alteracao) : typeof aoAtualizar === 'function' ? salvar : undefined} />
                     ))}
                   </ul>
@@ -354,7 +354,7 @@ function DetalhesAluno({
           </section>
         </div>
       </Modal.Body>
-      <Modal.Footer><Button tipo="botao-sage-verde" onClick={aoFechar} disabled={salvando}>Fechar</Button></Modal.Footer>
+      <Modal.Footer><Button tipo="botao-acao-contorno" onClick={aoFechar} disabled={salvando}>Fechar</Button></Modal.Footer>
     </Modal>
   );
 }

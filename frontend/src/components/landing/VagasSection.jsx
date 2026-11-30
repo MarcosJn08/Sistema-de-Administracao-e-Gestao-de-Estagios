@@ -7,7 +7,7 @@ export default function VagasSection({ modoAluno = false, cursoAluno, onVerDetal
   const endpoint = recentes ? '/public/vagas-recentes' : comFiltros('/vagas', { curso_id: cursoAluno, per_page: 3 });
   const consulta = useConsultaApi(modoAluno && !cursoAluno ? null : endpoint, { publica: true });
   const vagas = recentes ? consulta.dados : consulta.dados?.items;
-  const destaques = vagas?.map(apresentarVaga) ?? [];
+  const destaques = vagas?.slice(0, 3).map(apresentarVaga) ?? [];
   return (
     <section
       id="vagas"

@@ -1,13 +1,22 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle2, Clock3 } from 'lucide-react';
+import { Modal } from 'react-bootstrap';
+import { CheckCircle2, Clock3, Download, ExternalLink, FileText, Maximize2 } from 'lucide-react';
 import StatusBadge from '../StatusBadge.jsx';
 import api from '../../services/api.js';
-import { assinaturaPartes, exigeHomologacaoFinal, pendenciasAssinaturas, podeAvaliarDocumentoAluno } from '../../utils/gestaoAluno.js';
+import Button from '../Button/Button.jsx';
+import '../documento/ModalAnaliseDocumento.css';
+import {
+  assinaturaPartes,
+  buscarStatusAssinaturas,
+  exigeHomologacaoFinal,
+  iniciarAssinaturaDocuSign,
+  pendenciasAssinaturas,
+  podeAvaliarDocumentoAluno,
+} from '../../utils/gestaoAluno.js';
 
-export default function DocumentoAluno({ documento, perfil = 'professor', aoAtualizar, abrirPrevia = false }) {
+export default function DocumentoAluno({ documento, perfil = 'professor', aoAtualizar, aluno, abrirPrevia = false }) {
   const [decisao, setDecisao] = useState(null);
   const devolvendo = decisao === 'devolver';
-  const [visualizando, setVisualizando] = useState(false);
   const [erro, setErro] = useState('');
   const [salvando, setSalvando] = useState(false);
   const [baixando, setBaixando] = useState(false);
@@ -16,8 +25,26 @@ export default function DocumentoAluno({ documento, perfil = 'professor', aoAtua
   const [temArquivoOrientador, setTemArquivoOrientador] = useState(Boolean(documento.temArquivoOrientador));
   const [temArquivoDirecao, setTemArquivoDirecao] = useState(Boolean(documento.temArquivoDirecao));
   const [previaAberta, setPreviaAberta] = useState(abrirPrevia);
+  const [modalExpandido, setModalExpandido] = useState(false);
   const [previa, setPrevia] = useState(null);
+  const [infoAssinaturas, setInfoAssinaturas] = useState(null);
+  const [assinando, setAssinando] = useState(false);
+  const [sucessoAssinatura, setSucessoAssinatura] = useState('');
   const urlArquivo = documento.download || `/estagios/${documento.estagioId}/documentos/${documento.id}/download`;
+
+  // Carrega status detalhado de assinaturas via API se disponível
+  useEffect(() => {
+    if (!documento.id || !previaAberta) return;
+    let ativo = true;
+    buscarStatusAssinaturas(documento.id)
+      .then((dados) => {
+        if (ativo && dados) setInfoAssinaturas(dados);
+      })
+      .catch(() => {
+        // Fallback silencioso se o documento não possuir rota de assinaturas vinculada ainda
+      });
+    return () => { ativo = false; };
+  }, [documento.id, previaAberta, versaoArquivo]);
 
   useEffect(() => {
     if (!previaAberta || !documento.temArquivo) return;
@@ -38,10 +65,6 @@ export default function DocumentoAluno({ documento, perfil = 'professor', aoAtua
     };
   }, [previaAberta, documento.temArquivo, urlArquivo, versaoArquivo]);
 
-  function alternarPrevia() {
-    setPrevia(null);
-    setPreviaAberta((aberta) => !aberta);
-  }
 
   const integrado = documento.integrado || documento.estagioId != null;
   const homologacaoFinal = !integrado && exigeHomologacaoFinal(documento);
@@ -51,13 +74,40 @@ export default function DocumentoAluno({ documento, perfil = 'professor', aoAtua
   const exigePdfOrientador = perfil === 'professor' && integrado
     && ['TCE', 'PLANO_ATIVIDADES', 'RELATORIO_ESTAGIO'].includes(documento.tipo);
   const exigePdfDirecao = diretor && integrado && ['TCE', 'PLANO_ATIVIDADES'].includes(documento.tipo);
-  const pendencias = diretor && homologacaoFinal ? pendenciasAssinaturas(documento) : [];
+  const assinaturasDinamicas = infoAssinaturas?.assinaturas || documento.assinaturas || {};
+  const pendencias = infoAssinaturas?.pendencias ?? (diretor && homologacaoFinal ? pendenciasAssinaturas({ ...documento, assinaturas: assinaturasDinamicas }) : []);
   const aprovado = homologacaoFinal
-    ? documento.aprovadoPelaDirecao || (['Aprovado', 'Deferido'].includes(documento.status) && documento.assinaturas?.direcao === 'assinado')
+    ? documento.aprovadoPelaDirecao || (['Aprovado', 'Deferido'].includes(documento.status) && (assinaturasDinamicas?.direcao === 'assinado' || assinaturasDinamicas?.ifnmg?.assinado))
     : ['Aprovado', 'Deferido'].includes(documento.status);
   const parecerAprovado = documento.parecerProfessor === 'Aprovado' && documento.status === 'Em análise';
-  const partes = documento.tipo === 'tce' ? ['empresa', 'aluno', 'direcao']
-    : documento.tipo === 'ficha-matricula' ? ['aluno', 'direcao'] : Object.keys(documento.assinaturas || {});
+  
+  const partesDinamicas = infoAssinaturas?.partes_requeridas;
+  const partes = partesDinamicas || (documento.tipo === 'tce' ? ['empresa', 'aluno', 'direcao']
+    : documento.tipo === 'ficha-matricula' ? ['aluno', 'direcao'] : Object.keys(assinaturasDinamicas));
+
+  const parteUsuario = ['diretor', 'professor'].includes(perfil) ? 'ifnmg' : perfil === 'empresa' ? 'empresa' : 'aluno';
+  const jaAssinou = assinaturasDinamicas[parteUsuario]?.assinado || assinaturasDinamicas[parteUsuario] === 'assinado'
+    || (parteUsuario === 'ifnmg' && (assinaturasDinamicas.direcao === 'assinado' || assinaturasDinamicas.direcao?.assinado));
+  const temArquivoAnexado = Boolean(documento.temArquivo || documento.tem_arquivo || documento.arquivo_path || documento.url);
+  const tiposAssinaveis = ['TCE', 'tce', 'FICHA_MATRICULA', 'ficha-matricula', 'PLANO_ATIVIDADES', 'plano-atividades', 'plano_atividades'];
+  const podeAssinarDigitalmente = !jaAssinou && !aprovado && temArquivoAnexado && ['aluno', 'diretor', 'professor', 'empresa'].includes(perfil)
+    && tiposAssinaveis.includes(String(documento.tipo || ''));
+
+  const executarAssinaturaDocuSign = async () => {
+    if (assinando) return;
+    setAssinando(true);
+    setErro('');
+    setSucessoAssinatura('');
+    try {
+      const sessao = await iniciarAssinaturaDocuSign(documento.id, window.location.href);
+      if (sessao?.signing_url) {
+        window.location.href = sessao.signing_url;
+      }
+    } catch (err) {
+      setErro(err.message || 'Erro ao conectar com DocuSign.');
+      setAssinando(false);
+    }
+  };
 
   const atualizar = async (acao) => {
     if (salvando) return;
@@ -117,49 +167,104 @@ export default function DocumentoAluno({ documento, perfil = 'professor', aoAtua
   }
 
   return (
-    <li className="perfil-aluno-documento">
+    <li className="perfil-aluno-documento perfil-aluno-documento-linha">
       <div className="perfil-aluno-documento-cabecalho">
-        <div>
-          <h4>{integrado && documento.temArquivo
-            ? <button type="button" className="btn btn-link text-start p-0 fw-bold" onClick={alternarPrevia}
-                aria-expanded={previaAberta}>{documento.nome}</button>
-            : documento.nome}</h4>
-          {documento.empresa && <p className="perfil-aluno-documento-data">{documento.empresa} · Estágio #{documento.estagioId}</p>}
-          <p className="perfil-aluno-documento-data">Registro: {documento.data || 'Não informado'}</p>
+        <div className="d-flex align-items-center gap-2">
+          <FileText size={20} aria-hidden="true" />
+          <div>
+            <h4>{documento.nome}</h4>
+            <p className="perfil-aluno-documento-data">Registro: {documento.data || 'Não informado'}</p>
+          </div>
         </div>
         <StatusBadge status={documento.status} />
       </div>
+      <button type="button" className="perfil-aluno-botao" onClick={() => { setPrevia(null); setPreviaAberta(true); }}
+        aria-label={`Abrir documento ${documento.nome}`}>Abrir documento</button>
+      {previaAberta && <Modal show onHide={salvando || assinando ? undefined : () => setPreviaAberta(false)} size="xl" centered scrollable
+        className="modal-analise-documento detalhes-documento-aluno" aria-labelledby={`analise-aluno-${documento.id}`}>
+        <Modal.Header closeButton={!salvando && !assinando} closeLabel="Fechar documento">
+          <Modal.Title as="h2" id={`analise-aluno-${documento.id}`}>{podeAvaliar ? 'Análise de documento' : 'Visualização de documento'}</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          <div className="analise-documento-grid">
+            <section className="analise-documento-previa" aria-label="Prévia do documento">
+              <div className="analise-documento-arquivo-barra"><FileText size={18} aria-hidden="true" />{documento.nome}</div>
+              {documento.temArquivo ? (
+                previa?.url ? <iframe title={`PDF de ${documento.nome}`} src={previa.url} />
+                : <div className="analise-documento-arquivo"><p role={previa?.erro ? 'alert' : 'status'}>{previa?.erro || 'Carregando PDF…'}</p></div>
+              ) : <div className="analise-documento-arquivo"><FileText size={48} aria-hidden="true" /><p>O arquivo ainda não está disponível.</p>
+                {documento.url && <a href={documento.url} target="_blank" rel="noopener noreferrer">Abrir arquivo</a>}
+              </div>}
+              {previa?.url && <div className="analise-documento-arquivo-acoes">
+                <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => setModalExpandido(true)}>
+                  <Maximize2 size={14} aria-hidden="true" /> Expandir em tela cheia
+                </button>
+                <a href={previa.url} target="_blank" rel="noopener noreferrer">Abrir em nova aba <ExternalLink size={14} aria-hidden="true" /></a>
+                <button type="button" className="btn btn-sm btn-outline-secondary" disabled={baixando} onClick={baixar}>Baixar PDF</button>
+              </div>}
+            </section>
+            <div className="analise-documento-lateral">
+              <section className="analise-documento-cartao">
+                <div className="analise-documento-cartao-topo"><h3>Dados da solicitação</h3><StatusBadge status={documento.status} /></div>
+                <dl>{[
+                  ['Aluno', aluno?.nome], ['Matrícula', aluno?.matricula], ['Empresa', documento.empresa],
+                  ['Tipo', documento.nome], ['Data de envio', documento.data],
+                ].filter(([, valor]) => valor).map(([rotulo, valor]) => <div key={rotulo}><dt>{rotulo}</dt><dd>{valor}</dd></div>)}</dl>
       {homologacaoFinal && <p className="perfil-aluno-alcada">Homologação final da Direção</p>}
       {homologacaoFinal && parecerAprovado && !aprovado && <p className="perfil-aluno-ajuda">Parecer do professor aprovado. Aguardando homologação da Direção.</p>}
       {documento.descricao && <p className="perfil-aluno-documento-descricao">{documento.descricao}</p>}
-      {partes.length > 0 && <div className="perfil-aluno-assinaturas" aria-label="Status das assinaturas digitais">
-        <span>Assinaturas digitais</span>
+              </section>
+      {(partes.length > 0 || podeAssinarDigitalmente) && <section className="analise-documento-cartao perfil-aluno-assinaturas" aria-label="Status das assinaturas digitais">
+        <div className="analise-documento-cartao-topo">
+          <h3>Assinaturas Digitais</h3>
+          <span className={`badge ${partes.length > 0 && partes.every((parte) => assinaturasDinamicas[parte] === 'assinado' || assinaturasDinamicas[parte]?.assinado) ? 'bg-success' : 'bg-warning text-dark'}`}>
+            {partes.length > 0 && partes.every((parte) => assinaturasDinamicas[parte] === 'assinado' || assinaturasDinamicas[parte]?.assinado) ? 'Concluídas' : 'Pendentes'}
+          </span>
+        </div>
         <ul>{partes.map((parte) => {
-          const status = documento.assinaturas?.[parte];
-          const assinada = status === 'assinado';
+          const dadosParte = assinaturasDinamicas?.[parte];
+          const assinada = dadosParte === 'assinado' || dadosParte?.assinado;
+          const dataAssinatura = dadosParte?.assinado_em ? new Date(dadosParte.assinado_em).toLocaleDateString('pt-BR') : null;
           const Icone = assinada ? CheckCircle2 : Clock3;
-          return <li key={parte} className={assinada ? 'assinatura-concluida' : 'assinatura-pendente'}>
-            <Icone size={13} aria-hidden="true" />{assinaturaPartes[parte] || parte}: {assinada ? 'Assinado' : status === 'pendente' ? 'Pendente' : 'Não informado'}
+          const rotulo = parte === 'aluno' ? 'Estudante'
+            : ['ifnmg', 'direcao'].includes(parte) ? 'Direção / IFNMG'
+            : parte === 'empresa' ? 'Empresa Concedente' : assinaturaPartes[parte] || parte;
+          const suaAssinatura = parte === parteUsuario || (parteUsuario === 'ifnmg' && parte === 'direcao');
+          return <li key={parte}>
+            <div><strong>{rotulo}{suaAssinatura ? ' (Você)' : ''}</strong>
+              {dataAssinatura && <div className="text-muted assinatura-data">{dataAssinatura}</div>}
+            </div>
+            <span className={`badge ${assinada ? 'bg-success' : 'bg-warning text-dark'} d-inline-flex align-items-center gap-1`}>
+              <Icone size={12} aria-hidden="true" />{assinada ? 'Assinado' : 'Pendente'}
+            </span>
           </li>;
         })}</ul>
-      </div>}
+        {podeAssinarDigitalmente && (
+          <button
+            type="button"
+            className="btn w-100 d-inline-flex align-items-center justify-content-center gap-2 fw-semibold mt-3 assinatura-docusign"
+            disabled={assinando || salvando}
+            onClick={executarAssinaturaDocuSign}
+            aria-label={`Assinar com DocuSign ${documento.nome}`}
+          >
+            <ExternalLink size={14} aria-hidden="true" />
+            {assinando ? 'Conectando DocuSign…' : 'Assinar com DocuSign'}
+          </button>
+        )}
+        {!temArquivoAnexado && !aprovado && tiposAssinaveis.includes(String(documento.tipo || '')) && (
+          <p className="perfil-aluno-ajuda mb-0 text-muted">
+            {['diretor', 'professor'].includes(perfil)
+              ? 'Nenhum arquivo enviado ainda.'
+              : 'Anexe o arquivo PDF do documento para habilitar a assinatura digital.'}
+          </p>
+        )}
+      </section>}
+      <section className="analise-documento-cartao">
+      <h3>{podeAvaliar ? 'Avaliação do documento' : 'Ações do documento'}</h3>
+      {sucessoAssinatura && <p className="text-success small mb-1" role="status">{sucessoAssinatura}</p>}
       {documento.justificativa && <p className="perfil-aluno-justificativa"><strong>Motivo da devolução:</strong> {documento.justificativa}</p>}
       {erro && <p className="perfil-aluno-erro" role="alert">{erro}</p>}
       <div className="perfil-aluno-acoes">
-        {integrado && documento.temArquivo && <button type="button" className="perfil-aluno-botao perfil-aluno-botao-visualizar"
-          onClick={alternarPrevia} aria-expanded={previaAberta} aria-label={`Visualizar PDF de ${documento.nome}`}>
-          {previaAberta ? 'Ocultar PDF' : 'Visualizar PDF'}
-        </button>}
-        {integrado && documento.temArquivo ? (
-          <button type="button" className="perfil-aluno-botao perfil-aluno-botao-visualizar" disabled={baixando}
-            onClick={baixar}>{baixando ? 'Baixando…' : 'Baixar PDF'}</button>
-        ) : documento.url ? (
-          <a className="perfil-aluno-botao perfil-aluno-botao-visualizar" href={documento.url} target="_blank" rel="noopener noreferrer"
-            aria-label={`Visualizar ${documento.nome}`}>Visualizar</a>
-        ) : (
-          <button type="button" className="perfil-aluno-botao perfil-aluno-botao-visualizar" onClick={() => setVisualizando(!visualizando)}
-            aria-expanded={visualizando} aria-controls={`documento-previa-${documento.id}`} aria-label={`Visualizar ${documento.nome}`}>Visualizar</button>
-        )}
         {podeAvaliar && <>
           <button type="button" className="perfil-aluno-botao perfil-aluno-botao-primario" disabled={salvando || aprovado || pendencias.length > 0 || (!diretor && parecerAprovado) || (exigePdfOrientador && !temArquivoOrientador) || (exigePdfDirecao && !temArquivoDirecao)}
             onClick={() => atualizar({ tipo: 'aprovar' })} aria-label={`Aprovar ${documento.nome}`}>{!diretor && homologacaoFinal ? 'Aprovar parecer' : 'Aprovar'}</button>
@@ -180,16 +285,6 @@ export default function DocumentoAluno({ documento, perfil = 'professor', aoAtua
         </label>
         <button className="btn btn-outline-success mt-2" type="submit" disabled={!arquivoRevisado || salvando}>Enviar PDF</button>
       </form>}
-      {previaAberta && documento.temArquivo && <div className="perfil-aluno-previa">
-        {previa?.url ? <iframe title={`PDF de ${documento.nome}`} src={previa.url} className="w-100 border-0"
-          style={{ height: '60vh', minHeight: 320 }} />
-          : previa?.erro ? <p role="alert">{previa.erro}</p> : <p role="status">Carregando PDF…</p>}
-      </div>}
-      {visualizando && !documento.url && <div id={`documento-previa-${documento.id}`} className="perfil-aluno-previa">
-        <strong>{documento.nome}</strong>
-        <p>{documento.descricao || 'Sem descrição cadastrada.'}</p>
-        <p>O arquivo deste documento ainda não está disponível para visualização.</p>
-      </div>}
       {podeAvaliar && decisao && <form key={decisao} id={`documento-devolucao-${documento.id}`} className="perfil-aluno-devolucao" onSubmit={(evento) => {
         evento.preventDefault();
         const dados = new FormData(evento.currentTarget);
@@ -212,6 +307,67 @@ export default function DocumentoAluno({ documento, perfil = 'professor', aoAtua
           <button type="button" className="perfil-aluno-botao" onClick={() => setDecisao(null)}>Cancelar</button>
         </div>
       </form>}
+
+              </section>
+            </div>
+          </div>
+        </Modal.Body>
+        <Modal.Footer><Button tipo="botao-acao-contorno" onClick={() => setPreviaAberta(false)} disabled={salvando || assinando}>Fechar</Button></Modal.Footer>
+      </Modal>}
+
+      {modalExpandido && (
+        <Modal show={modalExpandido} onHide={() => setModalExpandido(false)} fullscreen centered>
+          <Modal.Header closeButton>
+            <div className="d-flex align-items-center justify-content-between w-100 pe-3">
+              <Modal.Title as="h5" className="mb-0 d-flex align-items-center gap-2">
+                <FileText size={20} className="text-primary" />
+                {documento.nome}
+              </Modal.Title>
+              <div className="d-flex align-items-center gap-2">
+                {previa?.url && (
+                  <a href={previa.url} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1">
+                    <ExternalLink size={14} /> Abrir em nova aba
+                  </a>
+                )}
+                <button type="button" className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1" onClick={baixar} disabled={baixando}>
+                  <Download size={14} /> {baixando ? 'Baixando…' : 'Baixar PDF'}
+                </button>
+              </div>
+            </div>
+          </Modal.Header>
+          <Modal.Body className="p-0">
+            {previa?.url ? (
+              <iframe
+                title={`Documento expandido: ${documento.nome}`}
+                src={previa.url}
+                className="w-100 border-0"
+                style={{ height: '78vh' }}
+              />
+            ) : previa?.erro ? (
+              <div className="p-4"><p className="text-danger mb-0">{previa.erro}</p></div>
+            ) : (
+              <div className="p-4 text-center"><p className="text-muted mb-0">Carregando PDF…</p></div>
+            )}
+          </Modal.Body>
+          {podeAssinarDigitalmente && (
+            <Modal.Footer className="d-flex align-items-center justify-content-between">
+              <div className="small text-muted">
+                Documento oficial aguardando sua assinatura digital.
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary d-inline-flex align-items-center gap-2 fw-semibold"
+                disabled={assinando}
+                onClick={executarAssinaturaDocuSign}
+                style={{ backgroundColor: '#1e3a8a', borderColor: '#1e3a8a' }}
+              >
+                <ExternalLink size={16} />
+                {assinando ? 'Conectando DocuSign…' : 'Assinar com DocuSign'}
+              </button>
+            </Modal.Footer>
+          )}
+        </Modal>
+      )}
     </li>
   );
 }

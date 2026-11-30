@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Alert, Form, Modal } from 'react-bootstrap';
-import { Download, ExternalLink, FileText } from 'lucide-react';
+import { CheckCircle2, Clock3, Download, ExternalLink, FileText, Maximize2 } from 'lucide-react';
 import Button from '../Button/Button.jsx';
 import StatusBadge from '../StatusBadge.jsx';
 import SecretariaFicha from './SecretariaFicha.jsx';
 import { rotuloSituacaoDocumento } from '../../hooks/useDocumentosDiretor.js';
 import api from '../../services/api.js';
+import { buscarStatusAssinaturas, iniciarAssinaturaDocuSign } from '../../utils/gestaoAluno.js';
 import './ModalAnaliseDocumento.css';
 
 const destinatariosPorTipo = {
@@ -55,6 +56,10 @@ export default function ModalAnaliseDocumento({ documento, aoFechar, aoAvaliar, 
   const [ocupado, setOcupado] = useState(false);
   const [versaoArquivo, setVersaoArquivo] = useState(0);
   const [previa, setPrevia] = useState(null);
+  const [infoAssinaturas, setInfoAssinaturas] = useState(null);
+  const [assinandoDocuSign, setAssinandoDocuSign] = useState(false);
+  const [erroDocuSign, setErroDocuSign] = useState('');
+  const [pdfExpandido, setPdfExpandido] = useState(false);
   const ficha = documento.estagioId == null && documento.tipo === 'FICHA_MATRICULA';
   const pdfDirecao = ficha && (documento.temArquivoDirecao || versaoArquivo > 0);
   const urlArquivo = pdfDirecao ? `${documento.download}?direcao=1` : documento.download;
@@ -65,6 +70,15 @@ export default function ModalAnaliseDocumento({ documento, aoFechar, aoAvaliar, 
   const rejeitando = decisao === 'rejeitar';
   const exigeJustificativa = devolvendo || rejeitando;
   const destinatarios = devolvendo && documento.estagioId != null ? destinatariosPorTipo[documento.tipo] : undefined;
+
+  useEffect(() => {
+    if (!documento?.id) return;
+    let ativo = true;
+    buscarStatusAssinaturas(documento.id)
+      .then((dados) => { if (ativo && dados) setInfoAssinaturas(dados); })
+      .catch(() => {});
+    return () => { ativo = false; };
+  }, [documento?.id, versaoArquivo]);
 
   useEffect(() => {
     if (!temArquivo) return;
@@ -137,6 +151,7 @@ export default function ModalAnaliseDocumento({ documento, aoFechar, aoAvaliar, 
   }
 
   return (
+    <>
     <Modal show onHide={ocupado ? undefined : aoFechar} centered scrollable size="xl" className="modal-analise-documento" aria-labelledby="analise-documento-titulo">
       <Modal.Header closeButton={!ocupado} closeLabel="Fechar">
         <Modal.Title as="h2" id="analise-documento-titulo">{documento.podeAvaliar ? 'Análise de documento' : 'Visualização de documento'}</Modal.Title>
@@ -148,6 +163,13 @@ export default function ModalAnaliseDocumento({ documento, aoFechar, aoAvaliar, 
               <div className="analise-documento-arquivo-barra"><FileText size={18} aria-hidden="true" /><span>{nomeArquivo}</span></div>
               <iframe src={pdf.url} title={`PDF: ${documento.nome} de ${documento.aluno}`} />
               <div className="analise-documento-arquivo-acoes">
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1"
+                  onClick={() => setPdfExpandido(true)}
+                >
+                  <Maximize2 size={14} aria-hidden="true" /> Expandir em tela cheia
+                </button>
                 <a href={pdf.url} target="_blank" rel="noopener noreferrer">Abrir em nova aba <ExternalLink size={14} aria-hidden="true" /></a>
                 <a href={pdf.url} download={nomeArquivo}>Baixar PDF <Download size={14} aria-hidden="true" /></a>
               </div>
@@ -170,6 +192,82 @@ export default function ModalAnaliseDocumento({ documento, aoFechar, aoAvaliar, 
                 ['Justificativa', documento.justificativa], ['Observações', documento.descricao],
               ].filter(([, valor]) => valor).map(([rotulo, valor]) => <div key={rotulo}><dt>{rotulo}</dt><dd>{valor}</dd></div>)}</dl>
             </section>
+            {infoAssinaturas && (
+              <section className="analise-documento-cartao" aria-labelledby="assinaturas-documento-titulo">
+                <div className="analise-documento-cartao-topo">
+                  <h3 id="assinaturas-documento-titulo">Assinaturas Digitais</h3>
+                  {infoAssinaturas.todas_assinadas ? (
+                    <span className="badge bg-success">Concluídas</span>
+                  ) : (
+                    <span className="badge bg-warning text-dark">Pendentes</span>
+                  )}
+                </div>
+
+                <div className="d-flex flex-column gap-2 my-2">
+                  {[
+                    { chave: 'aluno', rotulo: 'Estudante' },
+                    { chave: 'empresa', rotulo: 'Empresa Concedente' },
+                    { chave: 'ifnmg', rotulo: 'Direção / IFNMG (Você)' },
+                  ].filter(({ chave }) => !infoAssinaturas.partes_requeridas || infoAssinaturas.partes_requeridas.includes(chave))
+                   .map(({ chave, rotulo }) => {
+                    const ass = infoAssinaturas.assinaturas?.[chave];
+                    const assinado = Boolean(ass?.assinado);
+                    const Icone = assinado ? CheckCircle2 : Clock3;
+                    return (
+                      <div key={chave} className="p-2 border rounded bg-light d-flex align-items-center justify-content-between analise-documento-assinatura">
+                        <div>
+                          <strong>{rotulo}</strong>
+                          {assinado && ass.assinado_em && (
+                            <div className="text-muted analise-documento-assinatura-data">
+                              {new Date(ass.assinado_em).toLocaleDateString('pt-BR')}
+                            </div>
+                          )}
+                        </div>
+                        <span className={`badge ${assinado ? 'bg-success' : 'bg-warning text-dark'} d-inline-flex align-items-center gap-1`}>
+                          <Icone size={12} />
+                          {assinado ? 'Assinado' : 'Pendente'}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {erroDocuSign && <Alert variant="danger" className="py-1 px-2 small mb-2">{erroDocuSign}</Alert>}
+
+                {!infoAssinaturas.assinaturas?.ifnmg?.assinado ? (
+                  temArquivo ? (
+                    <button
+                      type="button"
+                      className="btn btn-primary w-100 d-inline-flex align-items-center justify-content-center gap-2 fw-semibold mt-2"
+                      disabled={assinandoDocuSign || ocupado}
+                      style={{ backgroundColor: '#1e3a8a', borderColor: '#1e3a8a' }}
+                      onClick={async () => {
+                        setAssinandoDocuSign(true);
+                        setErroDocuSign('');
+                        try {
+                          const sessao = await iniciarAssinaturaDocuSign(documento.id, window.location.href);
+                          if (sessao?.signing_url) {
+                            window.location.href = sessao.signing_url;
+                          }
+                        } catch (err) {
+                          setErroDocuSign(err.message || 'Erro ao conectar com DocuSign.');
+                          setAssinandoDocuSign(false);
+                        }
+                      }}
+                    >
+                      <ExternalLink size={16} />
+                      {assinandoDocuSign ? 'Conectando DocuSign…' : 'Assinar com DocuSign'}
+                    </button>
+                  ) : (
+                    <p className="text-muted small mb-0 mt-2">Nenhum arquivo enviado ainda.</p>
+                  )
+                ) : (
+                  <p className="text-success small mb-0 mt-2 fw-semibold">
+                    ✓ Sua assinatura como Diretor já foi confirmada para este documento.
+                  </p>
+                )}
+              </section>
+            )}
             {ficha && <SecretariaFicha ficha={documento} temArquivoDirecao={pdfDirecao} ocupado={ocupado}
               aoAlterarOcupacao={setOcupado} aoAtualizar={atualizarFicha} />}
             {documento.podeAvaliar && <section className="analise-documento-cartao" aria-labelledby="avaliacao-documento-titulo" aria-busy={ocupado}>
@@ -221,5 +319,30 @@ export default function ModalAnaliseDocumento({ documento, aoFechar, aoAvaliar, 
       </Modal.Body>
       <Modal.Footer><Button tipo="botao-acao-contorno" onClick={aoFechar} disabled={ocupado}>Fechar</Button></Modal.Footer>
     </Modal>
+
+    {pdfExpandido && pdf?.url && (
+      <Modal show onHide={() => setPdfExpandido(false)} fullscreen centered className="modal-pdf-expandido">
+        <Modal.Header closeButton>
+          <div className="d-flex align-items-center justify-content-between w-100 pe-3">
+            <Modal.Title as="h5" className="mb-0 d-flex align-items-center gap-2">
+              <FileText size={20} className="text-primary" />
+              {documento.nome} — {documento.aluno}
+            </Modal.Title>
+            <div className="d-flex align-items-center gap-2">
+              <a href={pdf.url} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1">
+                <ExternalLink size={14} /> Abrir em nova aba
+              </a>
+              <a href={pdf.url} download={nomeArquivo} className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1">
+                <Download size={14} /> Baixar PDF
+              </a>
+            </div>
+          </div>
+        </Modal.Header>
+        <Modal.Body className="p-0" style={{ height: 'calc(100vh - 120px)' }}>
+          <iframe src={pdf.url} title={`PDF tela cheia: ${documento.nome}`} className="w-100 h-100 border-0" />
+        </Modal.Body>
+      </Modal>
+    )}
+  </>
   );
 }

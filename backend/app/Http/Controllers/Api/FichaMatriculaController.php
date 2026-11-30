@@ -40,11 +40,7 @@ class FichaMatriculaController extends Controller
         return response()->json(['data' => [
             'institucional' => ['nome' => $aluno->usuario->nome, 'email' => $aluno->usuario->email, 'cpf' => $aluno->cpf, 'matricula' => $aluno->matricula,
                 'instituicao' => \App\Models\Aluno::INSTITUICAO, 'curso' => $aluno->turma?->curso?->nome ?? $aluno->curso_nome, 'turma' => $aluno->turma?->nome],
-            'perfil' => array_merge($aluno->dados_perfil ?? [], [
-                'tipo_curso' => $aluno->turma?->curso?->modalidade === 'superior' ? 'Superior' : ($aluno->turma?->curso?->modalidade ? 'Técnico' : null),
-                'serie_modulo_periodo' => (string) (($aluno->dados_perfil ?? [])['serie_modulo_periodo'] ?? $aluno->turma?->semestre ?? ''),
-                'turno' => ($aluno->dados_perfil ?? [])['turno'] ?? ucfirst($aluno->turma?->turno?->value ?? ''),
-            ]), 'checklist' => $this->service->checklist($aluno), 'ficha' => $this->ficha($aluno),
+            'perfil' => $this->service->dadosFicha($aluno), 'checklist' => $this->service->checklist($aluno), 'ficha' => $this->ficha($aluno),
         ]])->header('Cache-Control', 'private, no-store');
     }
 
@@ -87,10 +83,7 @@ class FichaMatriculaController extends Controller
     public function pdf(Request $request): Response
     {
         $aluno = $this->aluno($request);
-        $dados = $aluno->dados_perfil ?? [];
-        $dados['tipo_curso'] = $aluno->turma?->curso?->modalidade === 'superior' ? 'Superior' : ($aluno->turma?->curso?->modalidade ? 'Técnico' : null);
-        $dados['serie_modulo_periodo'] ??= $aluno->turma?->semestre;
-        $dados['turno'] ??= ucfirst($aluno->turma?->turno?->value ?? '');
+        $dados = $this->service->dadosFicha($aluno);
         if ($request->isMethod('post')) $dados = array_merge($dados, $this->validarDados($request));
         return $this->renderFicha($aluno, $dados, $this->ficha($aluno)?->secretaria ?? []);
     }
@@ -234,7 +227,7 @@ class FichaMatriculaController extends Controller
         if ($request->boolean('gerado')) {
             $aluno = $documento->aluno()->with(['usuario', 'turma.curso'])->firstOrFail();
 
-            return $this->renderFicha($aluno, $aluno->dados_perfil ?? [], $documento->secretaria ?? []);
+            return $this->renderFicha($aluno, $this->service->dadosFicha($aluno), $documento->secretaria ?? []);
         }
         $path = $request->boolean('direcao') ? $documento->arquivo_direcao_path : $documento->arquivo_path;
         abort_unless($path && Storage::disk('local')->exists($path), 404);

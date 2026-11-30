@@ -39,7 +39,8 @@ export default function FormAcaoDiretor({ acao, aluno, estagio, projeto, salvand
           ['nome', 'Nome completo', 'text', true, 255], ['matricula', 'Matrícula', 'text', true, 32],
           ['email', 'E-mail', 'email', true, 254], ['cpf', 'CPF', 'text', false, 14], ['telefone', 'Telefone', 'tel', false, 30],
         ].map(([campo, rotulo, tipo, obrigatorio, limite]) => (
-          <label key={campo}>{rotulo}<input name={campo} type={tipo} defaultValue={aluno[campo] || ''} required={obrigatorio} maxLength={limite} /></label>
+          <label key={campo}>{rotulo}<input name={campo} type={tipo} defaultValue={aluno[campo] || ''} required={obrigatorio} maxLength={limite}
+            pattern={campo === 'cpf' ? '[0-9]{11}|[0-9]{3}\\.[0-9]{3}\\.[0-9]{3}-[0-9]{2}' : undefined} /></label>
         ))}
         <label>Curso
           <select name="curso_id" value={cursoId} required onChange={(evento) => setCursoId(evento.target.value)}>

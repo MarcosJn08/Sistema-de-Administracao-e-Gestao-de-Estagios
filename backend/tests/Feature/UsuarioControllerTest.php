@@ -39,6 +39,33 @@ class UsuarioControllerTest extends TestCase
         ]);
     }
 
+    public function test_siape_exige_sete_digitos_no_cadastro_e_na_edicao(): void
+    {
+        $this->actingAs($this->diretor, 'sanctum');
+        $dados = ['nome' => 'Professor Teste', 'email' => 'limites@ifnmg.edu.br',
+            'password' => 'SenhaForte123!', 'perfil' => 'PROFESSOR'];
+
+        foreach (['123456', '12345678', '12345AB'] as $siape) {
+            $this->postJson('/api/usuarios', [...$dados, 'siape' => $siape])
+                ->assertUnprocessable()->assertJsonValidationErrors('siape');
+            $this->patchJson('/api/usuarios/'.$this->diretor->id, ['siape' => $siape])
+                ->assertUnprocessable()->assertJsonValidationErrors('siape');
+        }
+
+        $this->postJson('/api/usuarios', [...$dados, 'siape' => '0123456'])
+            ->assertCreated()->assertJsonPath('data.siape', '0123456');
+    }
+
+    public function test_limites_de_texto_e_cpf_na_edicao(): void
+    {
+        $this->actingAs($this->diretor, 'sanctum')
+            ->patchJson('/api/usuarios/'.$this->aluno->id, [
+                'nome' => str_repeat('a', 256), 'email' => str_repeat('a', 256).'@example.com',
+                'matricula' => str_repeat('1', 33), 'cpf' => '123456789012',
+                'areaAtuacao' => str_repeat('a', 101),
+            ])->assertUnprocessable()->assertJsonValidationErrors(['nome', 'email', 'matricula', 'cpf', 'areaAtuacao']);
+    }
+
     public function test_diretor_can_list_users_with_pagination_and_filters(): void
     {
         $professor = Usuario::factory()->create([

@@ -12,6 +12,27 @@ php artisan serve
 
 `composer setup` instala as dependências, cria `.env` se necessário, gera a chave e executa migrations. Em instalações existentes, preserve `APP_KEY`: use `composer install` e `php artisan migrate`, sem executar `composer setup` novamente.
 
+### Contas para apresentação
+
+Execute dentro de `backend`, em ambiente `local` ou `testing`, após as migrations:
+
+```bash
+php artisan db:seed
+```
+
+A senha das seis contas é `password`.
+
+| E-mail | Perfil e cenário inicial |
+| --- | --- |
+| `trs@aluno.ifnmg.edu.br` | Aluno de Sistemas de Informação com cadastro preenchido, ficha em análise pela Direção e vaga disponível para candidatura após aprovação. |
+| `kvr@aluno.ifnmg.edu.br` | Aluno com candidatura aprovada, estágio em análise e TCE/plano aguardando revisão do professor. |
+| `grv@aluno.ifnmg.edu.br` | Aluno de Enfermagem em estágio de campo ativo, com 72 de 400 horas registradas. |
+| `mjrs@aluno.ifnmg.edu.br` | Aluno com 400 horas e documentos aprovados, pronto para o diretor homologar a conclusão e emitir a certidão oficial. |
+| `marcos.vinicius@ifnmg.edu.br` | Professor vinculado aos três estágios, com revisão documental e supervisão de campo disponíveis. |
+| `joaquim.neto@ifnmg.edu.br` | Diretor com acesso à análise de fichas, documentos e homologação. |
+
+O seeder cria cursos, turmas, empresa com convênio vigente, supervisor, vaga, perfis completos e PDFs privados próprios para o cenário. É executado automaticamente ao final de `DatabaseSeeder` com `php artisan db:seed`. Também pode ser executado isoladamente com `php artisan db:seed --class=ApresentacaoSeeder`. A repetição preserva os estágios, documentos, frequências e alterações da apresentação; reativa somente essas seis contas e garante novamente a senha `password`. Contas preexistentes com outro perfil causam rollback, sem conversão de perfil.
+
 ### Consolidação da tabela `usuarios`
 
 A migração mantém `nome`, `perfil` e `status`; remove `name`, `role` e `is_active` do banco. As chaves legadas da API são derivadas das colunas mantidas, sem exigir mudança no frontend. Os IDs, vínculos, hashes de senha e tokens válidos são preservados.

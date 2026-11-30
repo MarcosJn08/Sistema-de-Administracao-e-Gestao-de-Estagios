@@ -12,6 +12,7 @@ function Input({ id, titulo, tipo = 'text', textoDeFundo, texto, placeholder, va
       <Form.Group className={`input-container ${className}`.trim()} controlId={id}>
         {titulo && <Form.Label>{titulo}</Form.Label>}
         <Controle
+          maxLength={tipo === 'search' ? 100 : tipo === 'email' ? 254 : tipo === 'password' ? 1024 : tipo === 'text' ? 255 : undefined}
           type={tipo}
           placeholder={ph}
           value={value}

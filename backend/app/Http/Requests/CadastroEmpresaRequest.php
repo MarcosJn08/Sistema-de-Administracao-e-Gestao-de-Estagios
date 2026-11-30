@@ -25,7 +25,7 @@ class CadastroEmpresaRequest extends DadosEmpresaRequest
                 }
             }],
             'email' => ['required', 'email:rfc', 'max:254', Rule::unique('usuarios', 'email')],
-            'password' => ['bail', 'required', 'string', Password::min(8)->mixedCase()->numbers(), function (string $attribute, string $value, Closure $fail): void {
+            'password' => ['bail', 'required', 'string', 'max:1024', Password::min(8)->mixedCase()->numbers(), function (string $attribute, string $value, Closure $fail): void {
                 if (strlen($value) > 72 || str_contains($value, "\0")) {
                     $fail('A senha deve ter até 72 bytes e não pode conter caracteres nulos.');
                 }

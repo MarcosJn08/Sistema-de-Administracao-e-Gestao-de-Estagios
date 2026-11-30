@@ -1,0 +1,30 @@
+:is(.modal-analise-documento, .detalhes-aluno) {
+  --modal-font-title: 24px;
+  --modal-font-subtitle: 20px;
+  --modal-font-section: 16px;
+  --modal-font-body: 14px;
+  --modal-font-caption: 12px;
+}
+
+:is(.modal-analise-documento, .detalhes-aluno) .modal-content {
+  font-size: var(--modal-font-body);
+  line-height: 1.5;
+}
+
+:is(.modal-analise-documento, .detalhes-aluno) :is(.btn, .botao, .form-control, .form-select) {
+  font-size: var(--modal-font-body);
+  line-height: 1.5;
+}
+
+:is(.modal-analise-documento, .detalhes-aluno) :is(.badge, .badge-status, .small, small) {
+  font-size: var(--modal-font-caption);
+  line-height: 1.5;
+}
+
+.modal-analise-documento .analise-documento-assinatura-data {
+  font-size: var(--modal-font-caption);
+}
+
+.modal-analise-documento .analise-documento-assinatura {
+  font-size: var(--modal-font-body);
+}

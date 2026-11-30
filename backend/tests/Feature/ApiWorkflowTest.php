@@ -686,7 +686,7 @@ class ApiWorkflowTest extends TestCase
         $company = $this->postJson('/api/empresas', ['cnpj' => '12.abc.345/01de-35', 'razao_social' => 'Nova empresa', 'endereco_completo' => 'Rua', 'representante_legal' => 'Representante'])->assertCreated()->assertJsonPath('data.cnpj', '12ABC34501DE35')->json('data.id');
         $this->patchJson('/api/empresas/'.$company, ['status_convenio' => 'ATIVO'])->assertOk();
         $prof = Usuario::factory()->create(['perfil' => UserRole::PROFESSOR]);
-        $this->postJson('/api/professores', ['usuario_id' => $prof->id, 'siape_matricula' => 'P2', 'departamento_area' => 'TI', 'max_orientados' => 2])->assertCreated();
+        $this->postJson('/api/professores', ['usuario_id' => $prof->id, 'siape_matricula' => '7654321', 'departamento_area' => 'TI', 'max_orientados' => 2])->assertCreated();
         $supervisor = $this->postJson('/api/supervisores', ['empresa_concedente_id' => $company, 'nome' => 'Novo supervisor', 'cargo' => 'Supervisor', 'formacao' => 'TI', 'telefone' => '123', 'email' => 'novo@example.test'])->assertCreated()->json('data.id');
         $this->patchJson('/api/supervisores/'.$supervisor, ['usuario_id' => $this->supervisorUser->id])->assertOk();
         $this->getJson('/api/alunos/'.$student)->assertOk();

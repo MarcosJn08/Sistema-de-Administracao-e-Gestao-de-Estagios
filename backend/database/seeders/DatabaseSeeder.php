@@ -20,6 +20,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             ProfessorOrientadorSeeder::class,
             EstagioSeeder::class,
+            DocumentoSeeder::class,
         ]);
 
         if (app()->environment('local') && ! app()->runningUnitTests()) {
@@ -28,5 +29,7 @@ class DatabaseSeeder extends Seeder
                 FrequenciaCampoSeeder::class,
             ]);
         }
+
+        $this->call(ApresentacaoSeeder::class);
     }
 }

@@ -16,6 +16,39 @@ class PerfilAlunoFichaTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_checklist_reconhece_dados_salvos_sem_visitar_etapas_e_usa_a_turma_atual(): void
+    {
+        $user = User::factory()->create();
+        $curso = Curso::create(['nome' => 'Curso do aluno', 'modalidade' => 'superior', 'carga_horaria_estagio' => 200]);
+        $turma = Turma::create(['curso_id' => $curso->id, 'nome' => 'Turma atual', 'ano' => 2026, 'semestre' => 2, 'turno' => 'noturno']);
+        $aluno = Aluno::create([
+            'usuario_id' => $user->id, 'turma_id' => $turma->id, 'matricula' => $user->matricula, 'cpf' => $user->cpf,
+            'dados_perfil' => [
+                'naturalidade' => 'Almenara', 'uf_naturalidade' => 'MG', 'data_nascimento' => '2004-01-01',
+                'filiacao' => 'Família Exemplo', 'estado_civil' => 'Solteiro(a)', 'sexo' => 'Feminino',
+                'identidade' => '12345', 'orgao_expedidor' => 'SSP',
+                'serie_modulo_periodo' => '', 'turno' => '',
+                'logradouro' => 'Rua das Flores', 'numero' => '12', 'bairro' => 'Centro',
+                'cidade' => 'Almenara', 'uf' => 'MG', 'cep' => '39900000',
+            ],
+        ]);
+        Sanctum::actingAs($user);
+
+        $this->getJson('/api/aluno/ficha-matricula')->assertOk()
+            ->assertJsonPath('data.perfil.serie_modulo_periodo', '2')
+            ->assertJsonPath('data.perfil.turno', 'Noturno')
+            ->assertJsonPath('data.checklist.etapas.0.concluida', true)
+            ->assertJsonPath('data.checklist.etapas.1.concluida', true)
+            ->assertJsonPath('data.checklist.etapas.2.concluida', false)
+            ->assertJsonPath('data.checklist.percentual', 67);
+
+        $aluno->update(['dados_perfil' => [...$aluno->dados_perfil, 'bairro' => '   ']]);
+        $this->getJson('/api/aluno/ficha-matricula')->assertOk()
+            ->assertJsonPath('data.checklist.etapas.1.concluida', false)
+            ->assertJsonPath('data.checklist.etapas.1.pendentes', ['bairro'])
+            ->assertJsonPath('data.checklist.percentual', 33);
+    }
+
     public function test_progresso_da_ficha_pdf_e_analise_sem_alterar_o_portfolio(): void
     {
         Storage::fake('local');
