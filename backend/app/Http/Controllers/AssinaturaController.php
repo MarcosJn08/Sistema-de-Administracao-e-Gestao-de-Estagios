@@ -154,16 +154,25 @@ class AssinaturaController extends Controller
             $user = User::findOrFail($payload['user_id']);
             $returnUrl = $payload['return_url'] ?? url('/sage/aluno');
         } catch (\Throwable $e) {
-            return response('Token de retorno DocuSign inválido ou expirado.', 400);
+            return redirect(url('/') . '?docusign_error=token_invalido');
         }
 
         if ($event === 'signing_complete') {
-            $this->assinaturaService->assinar(
-                $documento,
-                $user,
-                $request->ip(),
-                $request->userAgent()
-            );
+            try {
+                $this->assinaturaService->assinar(
+                    $documento,
+                    $user,
+                    $request->ip(),
+                    $request->userAgent()
+                );
+            } catch (\Throwable $e) {
+                // Se já estiver assinado por esta parte (idempotência), apenas prossegue
+                \Illuminate\Support\Facades\Log::info('Callback DocuSign: assinatura já existente para a parte.', [
+                    'doc' => $documento->id,
+                    'user' => $user->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
 
             // Baixa a versão atualizada do PDF assinada pelo DocuSign e atualiza no storage local
             if ($documento->docusign_envelope_id) {

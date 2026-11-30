@@ -127,21 +127,7 @@ class DocuSignService
                         'recipientId' => (string) ($index + 1),
                         'clientUserId' => (string) $signer['user_id'], // Permite Embedded Recipient Signing
                         'routingOrder' => '1', // Assinatura paralela: qualquer parte pode assinar a qualquer momento
-                        'tabs' => [
-                            'signHereTabs' => [
-                                [
-                                    'documentId' => '1',
-                                    'pageNumber' => '1',
-                                    'xPosition' => (string) (60 + ($index * 170)),
-                                    'yPosition' => '730',
-                                    'anchorString' => "/sig{$signer['tipo_parte']}/",
-                                    'anchorUnits' => 'pixels',
-                                    'anchorYOffset' => '10',
-                                    'anchorXOffset' => '20',
-                                    'anchorIgnoreIfNotPresent' => 'true',
-                                ],
-                            ],
-                        ],
+                        // Sem 'tabs' fixas: permite ao signatário arrastar e posicionar livremente a assinatura no documento (Free-Form)
                     ];
                 }, $signers, array_keys($signers)),
             ],

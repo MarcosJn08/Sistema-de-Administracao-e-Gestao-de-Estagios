@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle2, Clock3, ExternalLink } from 'lucide-react';
+import { Modal } from 'react-bootstrap';
+import { CheckCircle2, Clock3, Download, ExternalLink, FileText, Maximize2 } from 'lucide-react';
 import StatusBadge from '../StatusBadge.jsx';
 import api from '../../services/api.js';
 import {
@@ -23,6 +24,7 @@ export default function DocumentoAluno({ documento, perfil = 'professor', aoAtua
   const [temArquivoOrientador, setTemArquivoOrientador] = useState(Boolean(documento.temArquivoOrientador));
   const [temArquivoDirecao, setTemArquivoDirecao] = useState(Boolean(documento.temArquivoDirecao));
   const [previaAberta, setPreviaAberta] = useState(abrirPrevia);
+  const [modalExpandido, setModalExpandido] = useState(false);
   const [previa, setPrevia] = useState(null);
   const [infoAssinaturas, setInfoAssinaturas] = useState(null);
   const [assinando, setAssinando] = useState(false);
@@ -44,7 +46,7 @@ export default function DocumentoAluno({ documento, perfil = 'professor', aoAtua
   }, [documento.id]);
 
   useEffect(() => {
-    if (!previaAberta || !documento.temArquivo) return;
+    if ((!previaAberta && !modalExpandido) || !documento.temArquivo) return;
     const controller = new AbortController();
     let url;
     api.get(urlArquivo, { responseType: 'blob', signal: controller.signal })
@@ -220,10 +222,18 @@ export default function DocumentoAluno({ documento, perfil = 'professor', aoAtua
               : 'Anexe o arquivo PDF do documento para habilitar a assinatura digital.'}
           </p>
         )}
-        {integrado && documento.temArquivo && <button type="button" className="perfil-aluno-botao perfil-aluno-botao-visualizar"
-          onClick={alternarPrevia} aria-expanded={previaAberta} aria-label={`Visualizar PDF de ${documento.nome}`}>
-          {previaAberta ? 'Ocultar PDF' : 'Visualizar PDF'}
-        </button>}
+        {integrado && documento.temArquivo && (
+          <>
+            <button type="button" className="perfil-aluno-botao perfil-aluno-botao-visualizar d-inline-flex align-items-center gap-1"
+              onClick={() => setModalExpandido(true)} aria-label={`Expandir visualização de ${documento.nome}`}>
+              <Maximize2 size={13} aria-hidden="true" /> Visualizar / Expandir
+            </button>
+            <button type="button" className="perfil-aluno-botao perfil-aluno-botao-visualizar"
+              onClick={alternarPrevia} aria-expanded={previaAberta} aria-label={`Prévia de ${documento.nome}`}>
+              {previaAberta ? 'Ocultar prévia' : 'Prévia rápida'}
+            </button>
+          </>
+        )}
         {integrado && documento.temArquivo ? (
           <button type="button" className="perfil-aluno-botao perfil-aluno-botao-visualizar" disabled={baixando}
             onClick={baixar}>{baixando ? 'Baixando…' : 'Baixar PDF'}</button>
@@ -255,6 +265,16 @@ export default function DocumentoAluno({ documento, perfil = 'professor', aoAtua
         <button className="btn btn-outline-success mt-2" type="submit" disabled={!arquivoRevisado || salvando}>Enviar PDF</button>
       </form>}
       {previaAberta && documento.temArquivo && <div className="perfil-aluno-previa">
+        <div className="d-flex justify-content-between align-items-center mb-2">
+          <span className="small text-muted fw-semibold">Prévia rápida do documento:</span>
+          <button
+            type="button"
+            className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1"
+            onClick={() => setModalExpandido(true)}
+          >
+            <Maximize2 size={13} aria-hidden="true" /> Expandir em tela cheia
+          </button>
+        </div>
         {previa?.url ? <iframe title={`PDF de ${documento.nome}`} src={previa.url} className="w-100 border-0"
           style={{ height: '60vh', minHeight: 320 }} />
           : previa?.erro ? <p role="alert">{previa.erro}</p> : <p role="status">Carregando PDF…</p>}
@@ -286,6 +306,60 @@ export default function DocumentoAluno({ documento, perfil = 'professor', aoAtua
           <button type="button" className="perfil-aluno-botao" onClick={() => setDecisao(null)}>Cancelar</button>
         </div>
       </form>}
+
+      {modalExpandido && (
+        <Modal show={modalExpandido} onHide={() => setModalExpandido(false)} size="xl" centered>
+          <Modal.Header closeButton>
+            <div className="d-flex align-items-center justify-content-between w-100 pe-3">
+              <Modal.Title as="h5" className="mb-0 d-flex align-items-center gap-2">
+                <FileText size={20} className="text-primary" />
+                {documento.nome}
+              </Modal.Title>
+              <div className="d-flex align-items-center gap-2">
+                {previa?.url && (
+                  <a href={previa.url} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1">
+                    <ExternalLink size={14} /> Abrir em nova aba
+                  </a>
+                )}
+                <button type="button" className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1" onClick={baixar} disabled={baixando}>
+                  <Download size={14} /> {baixando ? 'Baixando…' : 'Baixar PDF'}
+                </button>
+              </div>
+            </div>
+          </Modal.Header>
+          <Modal.Body className="p-0">
+            {previa?.url ? (
+              <iframe
+                title={`Documento expandido: ${documento.nome}`}
+                src={previa.url}
+                className="w-100 border-0"
+                style={{ height: '78vh' }}
+              />
+            ) : previa?.erro ? (
+              <div className="p-4"><p className="text-danger mb-0">{previa.erro}</p></div>
+            ) : (
+              <div className="p-4 text-center"><p className="text-muted mb-0">Carregando PDF…</p></div>
+            )}
+          </Modal.Body>
+          {podeAssinarDigitalmente && (
+            <Modal.Footer className="d-flex align-items-center justify-content-between">
+              <div className="small text-muted">
+                Documento oficial aguardando sua assinatura digital.
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary d-inline-flex align-items-center gap-2 fw-semibold"
+                disabled={assinando}
+                onClick={executarAssinaturaDocuSign}
+                style={{ backgroundColor: '#1e3a8a', borderColor: '#1e3a8a' }}
+              >
+                <ExternalLink size={16} />
+                {assinando ? 'Conectando DocuSign…' : 'Assinar com DocuSign'}
+              </button>
+            </Modal.Footer>
+          )}
+        </Modal>
+      )}
     </li>
   );
 }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Alert, Form, Modal } from 'react-bootstrap';
-import { CheckCircle2, Clock3, Download, ExternalLink, FileText } from 'lucide-react';
+import { CheckCircle2, Clock3, Download, ExternalLink, FileText, Maximize2 } from 'lucide-react';
 import Button from '../Button/Button.jsx';
 import StatusBadge from '../StatusBadge.jsx';
 import SecretariaFicha from './SecretariaFicha.jsx';
@@ -59,6 +59,7 @@ export default function ModalAnaliseDocumento({ documento, aoFechar, aoAvaliar, 
   const [infoAssinaturas, setInfoAssinaturas] = useState(null);
   const [assinandoDocuSign, setAssinandoDocuSign] = useState(false);
   const [erroDocuSign, setErroDocuSign] = useState('');
+  const [pdfExpandido, setPdfExpandido] = useState(false);
   const ficha = documento.estagioId == null && documento.tipo === 'FICHA_MATRICULA';
   const pdfDirecao = ficha && (documento.temArquivoDirecao || versaoArquivo > 0);
   const urlArquivo = pdfDirecao ? `${documento.download}?direcao=1` : documento.download;
@@ -150,6 +151,7 @@ export default function ModalAnaliseDocumento({ documento, aoFechar, aoAvaliar, 
   }
 
   return (
+    <>
     <Modal show onHide={ocupado ? undefined : aoFechar} centered scrollable size="xl" className="modal-analise-documento" aria-labelledby="analise-documento-titulo">
       <Modal.Header closeButton={!ocupado} closeLabel="Fechar">
         <Modal.Title as="h2" id="analise-documento-titulo">{documento.podeAvaliar ? 'Análise de documento' : 'Visualização de documento'}</Modal.Title>
@@ -161,6 +163,13 @@ export default function ModalAnaliseDocumento({ documento, aoFechar, aoAvaliar, 
               <div className="analise-documento-arquivo-barra"><FileText size={18} aria-hidden="true" /><span>{nomeArquivo}</span></div>
               <iframe src={pdf.url} title={`PDF: ${documento.nome} de ${documento.aluno}`} />
               <div className="analise-documento-arquivo-acoes">
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1"
+                  onClick={() => setPdfExpandido(true)}
+                >
+                  <Maximize2 size={14} aria-hidden="true" /> Expandir em tela cheia
+                </button>
                 <a href={pdf.url} target="_blank" rel="noopener noreferrer">Abrir em nova aba <ExternalLink size={14} aria-hidden="true" /></a>
                 <a href={pdf.url} download={nomeArquivo}>Baixar PDF <Download size={14} aria-hidden="true" /></a>
               </div>
@@ -310,5 +319,30 @@ export default function ModalAnaliseDocumento({ documento, aoFechar, aoAvaliar, 
       </Modal.Body>
       <Modal.Footer><Button tipo="botao-acao-contorno" onClick={aoFechar} disabled={ocupado}>Fechar</Button></Modal.Footer>
     </Modal>
+
+    {pdfExpandido && pdf?.url && (
+      <Modal show onHide={() => setPdfExpandido(false)} fullscreen centered className="modal-pdf-expandido">
+        <Modal.Header closeButton>
+          <div className="d-flex align-items-center justify-content-between w-100 pe-3">
+            <Modal.Title as="h5" className="mb-0 d-flex align-items-center gap-2">
+              <FileText size={20} className="text-primary" />
+              {documento.nome} — {documento.aluno}
+            </Modal.Title>
+            <div className="d-flex align-items-center gap-2">
+              <a href={pdf.url} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1">
+                <ExternalLink size={14} /> Abrir em nova aba
+              </a>
+              <a href={pdf.url} download={nomeArquivo} className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1">
+                <Download size={14} /> Baixar PDF
+              </a>
+            </div>
+          </div>
+        </Modal.Header>
+        <Modal.Body className="p-0" style={{ height: 'calc(100vh - 120px)' }}>
+          <iframe src={pdf.url} title={`PDF tela cheia: ${documento.nome}`} className="w-100 h-100 border-0" />
+        </Modal.Body>
+      </Modal>
+    )}
+  </>
   );
 }

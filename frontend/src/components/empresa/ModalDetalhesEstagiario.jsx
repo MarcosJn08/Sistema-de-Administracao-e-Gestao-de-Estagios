@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { X, FileText, ArrowLeft, Plus, Check } from 'lucide-react';
+import { Modal } from 'react-bootstrap';
+import { X, FileText, ArrowLeft, Plus, Check, ExternalLink, Download, CheckCircle2, Clock3 } from 'lucide-react';
 import api from '../../services/api.js';
 import SecaoFrequenciaDiaria from '../frequencia/SecaoFrequenciaDiaria.jsx';
+import { buscarStatusAssinaturas, iniciarAssinaturaDocuSign } from '../../utils/gestaoAluno.js';
 import './ModalDetalhesEstagiario.css';
 
 function ModalDetalhesEstagiario({
@@ -16,6 +18,39 @@ function ModalDetalhesEstagiario({
   const [salvando, setSalvando] = useState(false);
   const [erroAvaliacao, setErroAvaliacao] = useState(null);
   const [mensagemSucesso, setMensagemSucesso] = useState(null);
+  const [docPrevia, setDocPrevia] = useState(null);
+  const [pdfUrl, setPdfUrl] = useState(null);
+  const [carregandoPdf, setCarregandoPdf] = useState(false);
+  const [infoAssinaturasDoc, setInfoAssinaturasDoc] = useState(null);
+  const [assinandoDocuSign, setAssinandoDocuSign] = useState(false);
+  const [erroDocuSign, setErroDocuSign] = useState('');
+
+  const fecharDocPrevia = () => {
+    if (pdfUrl) URL.revokeObjectURL(pdfUrl);
+    setDocPrevia(null);
+    setPdfUrl(null);
+    setInfoAssinaturasDoc(null);
+    setErroDocuSign('');
+  };
+
+  const abrirDoc = async (doc) => {
+    fecharDocPrevia();
+    setDocPrevia(doc);
+    setCarregandoPdf(true);
+    const estagioId = estagiario.estagioId || estagiario.id;
+    try {
+      const { data } = await api.get(`/estagios/${estagioId}/documentos/${doc.id}/download`, { responseType: 'blob' });
+      const url = URL.createObjectURL(data);
+      setPdfUrl(url);
+    } catch {
+      // fallback silencioso
+    } finally {
+      setCarregandoPdf(false);
+    }
+    buscarStatusAssinaturas(doc.id)
+      .then(setInfoAssinaturasDoc)
+      .catch(() => { });
+  };
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -274,13 +309,13 @@ function ModalDetalhesEstagiario({
 
                       <div className="d-flex align-items-center gap-2">
                         {renderDocBadge(doc.status)}
-                        {doc.status === 'Aprovado' && (
+                        {doc.id && (
                           <button
                             type="button"
                             className="btn-visualizar-doc"
-                            onClick={() => window.alert(`Visualizando documento: ${doc.nome}`)}
+                            onClick={() => abrirDoc(doc)}
                           >
-                            Visualizar
+                            Visualizar / Assinar
                           </button>
                         )}
                       </div>
@@ -400,6 +435,112 @@ function ModalDetalhesEstagiario({
           </div>
         </div>
       </div>
+
+      {docPrevia && (
+        <Modal show onHide={fecharDocPrevia} size="xl" centered>
+          <Modal.Header closeButton>
+            <div className="d-flex align-items-center justify-content-between w-100 pe-3">
+              <Modal.Title as="h5" className="mb-0 d-flex align-items-center gap-2">
+                <FileText size={20} className="text-primary" />
+                {docPrevia.nome}
+              </Modal.Title>
+              {pdfUrl && (
+                <div className="d-flex align-items-center gap-2">
+                  <a href={pdfUrl} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1">
+                    <ExternalLink size={14} /> Abrir em nova aba
+                  </a>
+                  <a href={pdfUrl} download={`${docPrevia.nome || 'documento'}.pdf`} className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1">
+                    <Download size={14} /> Baixar PDF
+                  </a>
+                </div>
+              )}
+            </div>
+          </Modal.Header>
+          <Modal.Body className="p-0">
+            {pdfUrl ? (
+              <iframe
+                title={`Documento expandido: ${docPrevia.nome}`}
+                src={pdfUrl}
+                className="w-100 border-0"
+                style={{ height: '75vh' }}
+              />
+            ) : carregandoPdf ? (
+              <div className="p-5 text-center text-muted">Carregando visualização do documento…</div>
+            ) : (
+              <div className="p-5 text-center text-muted">O arquivo do documento ainda não está disponível para visualização.</div>
+            )}
+
+            {infoAssinaturasDoc && (
+              <div className="p-3 bg-light border-top">
+                <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                  <strong className="text-dark small">Assinaturas Digitais do Documento:</strong>
+                  {infoAssinaturasDoc.todas_assinadas ? (
+                    <span className="badge bg-success">Assinaturas Concluídas</span>
+                  ) : (
+                    <span className="badge bg-warning text-dark">Assinaturas Pendentes</span>
+                  )}
+                </div>
+                <div className="row g-2 mb-2">
+                  {[
+                    { chave: 'aluno', rotulo: 'Estudante' },
+                    { chave: 'empresa', rotulo: 'Empresa (Você)' },
+                    { chave: 'ifnmg', rotulo: 'Direção / IFNMG' },
+                  ].map(({ chave, rotulo }) => {
+                    const ass = infoAssinaturasDoc.assinaturas?.[chave];
+                    const assinado = Boolean(ass?.assinado);
+                    const Icone = assinado ? CheckCircle2 : Clock3;
+                    return (
+                      <div className="col-12 col-md-4" key={chave}>
+                        <div className="p-2 border rounded bg-white small d-flex align-items-center justify-content-between">
+                          <div>
+                            <div className="fw-semibold">{rotulo}</div>
+                            {assinado && ass.assinado_em && (
+                              <div className="text-muted" style={{ fontSize: '11px' }}>
+                                {new Date(ass.assinado_em).toLocaleDateString('pt-BR')}
+                              </div>
+                            )}
+                          </div>
+                          <span className={`badge ${assinado ? 'bg-success' : 'bg-warning text-dark'} d-inline-flex align-items-center gap-1`}>
+                            <Icone size={12} />
+                            {assinado ? 'Assinado' : 'Pendente'}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {erroDocuSign && <div className="alert alert-danger py-1 px-2 small mb-2">{erroDocuSign}</div>}
+
+                {!infoAssinaturasDoc.assinaturas?.empresa?.assinado && (
+                  <button
+                    type="button"
+                    className="btn btn-primary d-inline-flex align-items-center gap-2 fw-semibold"
+                    disabled={assinandoDocuSign || !pdfUrl}
+                    style={{ backgroundColor: '#1e3a8a', borderColor: '#1e3a8a' }}
+                    onClick={async () => {
+                      setAssinandoDocuSign(true);
+                      setErroDocuSign('');
+                      try {
+                        const sessao = await iniciarAssinaturaDocuSign(docPrevia.id, window.location.href);
+                        if (sessao?.signing_url) {
+                          window.location.href = sessao.signing_url;
+                        }
+                      } catch (e) {
+                        setErroDocuSign(e.message || 'Erro ao conectar com DocuSign.');
+                        setAssinandoDocuSign(false);
+                      }
+                    }}
+                  >
+                    <ExternalLink size={16} />
+                    {assinandoDocuSign ? 'Conectando DocuSign…' : 'Assinar com DocuSign'}
+                  </button>
+                )}
+              </div>
+            )}
+          </Modal.Body>
+        </Modal>
+      )}
     </div>
   );
 }
