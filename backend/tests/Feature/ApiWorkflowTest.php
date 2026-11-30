@@ -524,6 +524,24 @@ class ApiWorkflowTest extends TestCase
             ->assertUnprocessable()->assertJsonValidationErrors('frequencia');
     }
 
+    public function test_frequencia_informa_em_portugues_a_ordem_dos_horarios(): void
+    {
+        $estagio = $this->stage();
+        $rota = "/api/estagios/{$estagio->id}/frequencias";
+        $dados = ['data' => today()->toDateString(), 'hora_entrada' => '08:00', 'hora_saida' => '10:00'];
+        $this->actingAs($this->supervisorUser, 'sanctum');
+
+        $this->postJson($rota, [...$dados, 'hora_saida' => '07:00'])
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.hora_saida.0', 'O horário de saída deve ser posterior ao horário de entrada.');
+        $this->postJson($rota, [...$dados, 'segunda_entrada' => '09:00', 'segunda_saida' => '11:00'])
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.segunda_entrada.0', 'A segunda entrada deve ser no mesmo horário da primeira saída ou depois.');
+        $this->postJson($rota, [...$dados, 'segunda_entrada' => '13:00', 'segunda_saida' => '12:00'])
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.segunda_saida.0', 'A segunda saída deve ser posterior à segunda entrada.');
+    }
+
     public function test_controle_com_meta_cumprida_passa_pela_empresa_e_pode_ser_corrigido_apos_devolucao(): void
     {
         $stage = $this->stage();
