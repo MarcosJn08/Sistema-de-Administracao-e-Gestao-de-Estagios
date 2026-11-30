@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\TriagemCandidatoController;
 use App\Http\Controllers\Api\VagaAlunoController;
 use App\Http\Controllers\Api\VagaEmpresaController;
 use App\Http\Controllers\Api\UsuarioController;
+use App\Http\Controllers\AproveitamentoProjetoController;
 use App\Http\Controllers\CadastroController;
 use App\Http\Controllers\ComplementoEstagioController;
 use App\Http\Controllers\ContratoEstagioController;
@@ -142,6 +143,11 @@ Route::middleware(['auth:sanctum', 'ativo', 'throttle:api', ExigeConvenioEmpresa
         Route::get('/aluno/orientadores-disponiveis', [SolicitacaoOrientacaoController::class, 'orientadores']);
         Route::get('/estagios/{estagio}/solicitacao-orientador', [SolicitacaoOrientacaoController::class, 'atual'])->whereNumber('estagio');
         Route::post('/estagios/{estagio}/solicitacao-orientador', [SolicitacaoOrientacaoController::class, 'solicitar'])->whereNumber('estagio');
+        Route::post('/estagios/{estagio}/aproveitamento-projetos', [AproveitamentoProjetoController::class, 'store'])->whereNumber('estagio');
+        Route::get('/alunos/{aluno}/aproveitamento-projetos', [AproveitamentoProjetoController::class, 'index'])->whereNumber('aluno');
+        Route::post('/aproveitamento-projetos/{aproveitamento}/analisar', [AproveitamentoProjetoController::class, 'analisar'])->whereNumber('aproveitamento');
+        Route::get('/aproveitamento-projetos/{aproveitamento}/anexos/{anexo}', [AproveitamentoProjetoController::class, 'download'])
+            ->whereNumber('aproveitamento')->whereIn('anexo', ['certificado', 'declaracao-horas']);
         Route::get('/orientador/solicitacoes', [SolicitacaoOrientacaoController::class, 'pendentes']);
         Route::patch('/orientador/solicitacoes/{solicitacao}', [SolicitacaoOrientacaoController::class, 'responder'])->whereNumber('solicitacao');
         Route::get('/orientadores', [OrientadorEstagioController::class, 'index'])->middleware('perfil:DIRETOR');

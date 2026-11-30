@@ -31,6 +31,7 @@ class DiscenteOrientadoResource extends JsonResource
             'semestre' => $turma?->semestre,
             'carga_horaria_exigida' => $curso ? $aluno->cargaHorariaExigida() : null,
             'horas_curriculares' => $aluno->carga_horaria_cumprida,
+            'horas_projetos_homologadas' => $aluno->horasProjetosHomologadas(),
             'estagios' => $this->resource->map(fn (Estagio $estagio) => [
                 'id' => $estagio->id,
                 'status' => $estagio->status->value,

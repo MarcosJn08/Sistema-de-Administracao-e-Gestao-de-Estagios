@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\StatusAproveitamentoProjeto;
 use App\Enums\StatusEstagio;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -46,17 +47,37 @@ class Aluno extends Model
         return $this->hasOneThrough(Curso::class, Turma::class, 'id', 'id', 'turma_id', 'curso_id');
     }
 
+    public function aproveitamentosProjetos(): HasManyThrough
+    {
+        return $this->hasManyThrough(AproveitamentoProjeto::class, Estagio::class);
+    }
+
+    public function aproveitamentosProjetosHomologados(): HasManyThrough
+    {
+        return $this->aproveitamentosProjetos()->where('aproveitamentos_projetos.status', StatusAproveitamentoProjeto::HOMOLOGADO);
+    }
+
+    public function horasProjetosHomologadas(): float
+    {
+        $horas = array_key_exists('horas_projetos_homologadas', $this->attributes)
+            ? $this->attributes['horas_projetos_homologadas']
+            : $this->aproveitamentosProjetosHomologados()->sum('horas_homologadas');
+
+        return round((float) $horas, 2);
+    }
+
     public function getCargaHorariaCumpridaAttribute(): float
     {
         $estagios = $this->relationLoaded('estagios') ? $this->estagios : $this->estagiosComSomas()->get();
 
         return (float) $estagios->reject(fn (Estagio $estagio) => $estagio->status === StatusEstagio::CANCELADO_DESVIO_FUNCAO)
-            ->sum(fn (Estagio $estagio) => $estagio->horasCumpridas());
+            ->sum(fn (Estagio $estagio) => $estagio->horasCumpridas()) + $this->horasProjetosHomologadas();
     }
 
     public function scopeComHorasCurriculares(Builder $query): Builder
     {
-        return $query->with(['estagios' => fn ($estagios) => $this->aplicarSomas($estagios->getQuery())]);
+        return $query->with(['estagios' => fn ($estagios) => $this->aplicarSomas($estagios->getQuery())])
+            ->withSum('aproveitamentosProjetosHomologados as horas_projetos_homologadas', 'horas_homologadas');
     }
 
     private function estagiosComSomas(): Builder

@@ -6,6 +6,7 @@ use App\Enums\ModalidadeEstagio;
 use App\Enums\StatusEstagio;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Estagio extends Model
 {
@@ -100,6 +101,11 @@ class Estagio extends Model
     public function documentos()
     {
         return $this->hasMany(Documento::class);
+    }
+
+    public function aproveitamentosProjetos(): HasMany
+    {
+        return $this->hasMany(AproveitamentoProjeto::class);
     }
 
     public function horasRegistradas(): float

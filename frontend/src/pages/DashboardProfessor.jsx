@@ -56,6 +56,7 @@ function prepararVinculo(discente, estagio) {
     progresso: {
       horasConcluidas: discente.horas_curriculares,
       horasEstagio: estagio.horas_cumpridas,
+      horasProjeto: discente.horas_projetos_homologadas,
       metaHoras: discente.carga_horaria_exigida,
     },
     documentos: estagio.documentos.map((documento) => ({
