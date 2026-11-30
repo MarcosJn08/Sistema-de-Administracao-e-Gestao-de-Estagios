@@ -208,7 +208,7 @@ function PerfilCandidato({ vagaId, candidatoId }) {
                     <button
                       type="button"
                       className="btn-reprovar-perfil"
-                      disabled={ocupado || candidato.status === 'Reprovado'}
+                      disabled={ocupado || candidato.status === 'Retirada' || candidato.status === 'Reprovado'}
                       onClick={() => atualizarStatus('reprovado')}
                     >
                       Reprovar Candidato
@@ -216,12 +216,12 @@ function PerfilCandidato({ vagaId, candidatoId }) {
                     <button
                       type="button"
                       className="btn-aprovar-perfil"
-                      disabled={ocupado || candidato.status === 'Aprovado'}
+                      disabled={ocupado || candidato.status === 'Retirada' || candidato.status === 'Aprovado'}
                       onClick={() => atualizarStatus('aprovado')}
                     >
                       Aprovar Candidato
                     </button>
-                    {candidato.status !== 'Em Análise' && <button type="button" className="btn-voltar-listagem"
+                    {candidato.status !== 'Retirada' && candidato.status !== 'Em Análise' && <button type="button" className="btn-voltar-listagem"
                       disabled={ocupado} onClick={() => atualizarStatus('em_analise')}>Voltar à análise</button>}
                   </div>
                 </div>

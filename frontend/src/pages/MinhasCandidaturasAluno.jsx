@@ -10,6 +10,7 @@ import ListaCandidaturasAluno from '../components/aluno/ListaCandidaturasAluno.j
 import ModalCandidatura from '../components/vagas/ModalCandidatura.jsx';
 import useCandidaturasAluno from '../hooks/useCandidaturasAluno.js';
 import { apresentarStatusCandidatura } from '../utils/candidaturaAluno.js';
+import api from '../services/api.js';
 import { mensagemApi, statusCandidato } from '../services/vagas.js';
 import './MinhasCandidaturasAluno.css';
 
@@ -26,6 +27,23 @@ export default function MinhasCandidaturasAluno() {
   const detalhe = useCandidaturasAluno({ vaga_id: vagaId, per_page: 1 }, { ativa: idValido });
   const selecionada = detalhe.candidaturas[0];
   const visiveis = lista.candidaturas;
+  const [retirando, setRetirando] = useState(null);
+  const [aviso, setAviso] = useState('');
+  async function retirar(candidatura) {
+    if (!window.confirm(`Retirar sua candidatura para ${candidatura.vaga}?`)) return;
+    setRetirando(candidatura.id);
+    try {
+      await api.delete(`/aluno/candidaturas/${candidatura.id}`);
+      setAviso('Candidatura retirada.');
+      setPagina(1);
+      lista.recarregar();
+    } catch (erro) {
+      setAviso(mensagemApi(erro));
+      lista.recarregar();
+    } finally {
+      setRetirando(null);
+    }
+  }
   const inicio = (pagina - 1) * ITENS_POR_PAGINA;
 
   return (
@@ -34,12 +52,13 @@ export default function MinhasCandidaturasAluno() {
       <main className="flex-grow-1 py-4">
         <Container className="minhas-candidaturas-container">
           <div className="minhas-candidaturas-cabecalho">
-            <div><h1>Minhas candidaturas</h1><p>Acompanhe suas inscrições e consulte as informações enviadas às empresas.</p></div>
+            <div><h1>Minhas candidaturas</h1><p>Você pode concorrer a várias vagas do seu curso. Quando uma empresa aprovar sua candidatura, as demais inscrições em análise serão retiradas automaticamente.</p></div>
             <Botao tipo="botao-sage-verde" onClick={() => navigate('/sage/vagas')}>Explorar vagas</Botao>
           </div>
           {vagaId && (!idValido || (detalhe.dados && !selecionada)) && <div className="alert alert-warning" role="alert">Candidatura não encontrada. Selecione uma das suas inscrições abaixo.</div>}
           {detalhe.carregando && <p role="status">Carregando candidatura…</p>}
           {detalhe.erro && <p role="alert">{mensagemApi(detalhe.erro)} <button type="button" className="btn btn-link" onClick={detalhe.recarregar}>Tentar novamente</button></p>}
+          {aviso && <p role="status">{aviso}</p>}
           <section className="cartao-sage" aria-label="Candidaturas enviadas">
               <div className="minhas-candidaturas-filtros">
                 <div className="minhas-candidaturas-busca">
@@ -62,7 +81,7 @@ export default function MinhasCandidaturasAluno() {
             </p> : (busca.trim() || status) && !visiveis.length ? <div className="candidaturas-aluno-vazio" role="status">
               <h3>Nenhuma candidatura encontrada</h3><p>Tente outro nome de vaga, empresa ou status.</p>
               <Botao tipo="botao-acao-contorno" onClick={() => { setBusca(''); setStatus(''); setPagina(1); }}>Limpar filtros</Botao>
-            </div> : <ListaCandidaturasAluno candidaturas={visiveis} />}
+            </div> : <ListaCandidaturasAluno candidaturas={visiveis} aoRetirar={retirar} retirando={retirando} />}
             {visiveis.length > 0 && <Paginacao paginaAtual={lista.dados.pagina} totalPaginas={lista.dados.paginas} aoMudarPagina={setPagina}
               textoResumo={`Mostrando ${inicio + 1}–${inicio + visiveis.length} de ${lista.dados.total} candidaturas`} />}
           </section>

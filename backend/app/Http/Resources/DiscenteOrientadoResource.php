@@ -37,9 +37,9 @@ class DiscenteOrientadoResource extends JsonResource
                 'status' => $estagio->status->value,
                 'motivo_encerramento' => $estagio->motivo_encerramento,
                 'empresa' => $estagio->empresa->razao_social,
-                'supervisor' => $estagio->supervisor->nome,
-                'data_inicio' => $estagio->data_inicio->toDateString(),
-                'data_termino' => $estagio->data_termino->toDateString(),
+                'supervisor' => $estagio->supervisor?->nome,
+                'data_inicio' => $estagio->data_inicio?->toDateString(),
+                'data_termino' => $estagio->data_termino?->toDateString(),
                 'horas_cumpridas' => $estagio->horasCumpridas(),
                 'horas_registradas' => $estagio->horasRegistradas(),
                 'documentos' => $estagio->documentos->map(fn (Documento $documento) => [

@@ -107,7 +107,7 @@ trait TriagemCandidatoDocs
         parameters: [new OA\Parameter(ref: '#/components/parameters/CandidaturaId')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(
             required: ['status'],
-            properties: [new OA\Property(property: 'status', type: 'string', enum: EmpresaContrato::STATUS_CANDIDATURA, example: 'aprovado')],
+            properties: [new OA\Property(property: 'status', type: 'string', enum: EmpresaContrato::DECISOES_TRIAGEM, example: 'aprovado')],
             type: 'object'
         )),
         responses: [

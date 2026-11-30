@@ -55,6 +55,16 @@ class CandidaturaController extends Controller
         ]);
     }
 
+    public function retirar(Candidatura $candidatura): JsonResponse
+    {
+        Gate::authorize('viewOwn', $candidatura);
+        $alterados = Candidatura::whereKey($candidatura->id)->where('status', StatusCandidatura::EM_ANALISE)
+            ->update(['status' => StatusCandidatura::RETIRADA]);
+        abort_unless($alterados || $candidatura->refresh()->status === StatusCandidatura::RETIRADA, 409, 'Somente candidaturas em análise podem ser retiradas.');
+
+        return $this->successResponse(null, 'Candidatura retirada.');
+    }
+
     public function download(Candidatura $candidatura): StreamedResponse
     {
         Gate::authorize('viewOwn', $candidatura);

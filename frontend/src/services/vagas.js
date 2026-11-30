@@ -4,7 +4,7 @@ import { formatarBolsa, formatarData } from '../utils/formatters.js';
 export const modalidades = { presencial: 'Presencial', remoto: 'Remoto', hibrido: 'Híbrido' };
 export const tiposEstagio = { obrigatorio: 'Estágio obrigatório', nao_obrigatorio: 'Estágio não obrigatório' };
 export const statusVaga = { rascunho: 'Rascunho', ativa: 'Ativa', pausada: 'Pausada', encerrada: 'Encerrada' };
-export const statusCandidato = { em_analise: 'Em Análise', aprovado: 'Aprovado', reprovado: 'Reprovado' };
+export const statusCandidato = { em_analise: 'Em Análise', aprovado: 'Aprovado', reprovado: 'Reprovado', retirada: 'Retirada' };
 
 export function comFiltros(path, filtros) {
   const params = new URLSearchParams(Object.entries(filtros).filter(([, valor]) => valor != null && valor !== ''));
@@ -28,7 +28,7 @@ export function apresentarVaga(vaga) {
     carga_horaria: `${vaga.carga_horaria_semanal}h semanais`,
     valor_bolsa: bolsa,
     bolsa_auxilio: formatarBolsa(bolsa, 'Não informada'),
-    vagas_disponiveis: vaga.quantidade,
+    vagas_disponiveis: vaga.vagas_disponiveis ?? vaga.quantidade,
     competencias: vaga.requisitos,
     status: statusVaga[vaga.status],
   };
