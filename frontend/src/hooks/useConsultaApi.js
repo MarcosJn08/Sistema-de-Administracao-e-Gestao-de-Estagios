@@ -11,7 +11,7 @@ export default function useConsultaApi(path, { publica = false, espera = 0, esco
     if (!path) return;
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
-      api.get(path, { signal: controller.signal, skipAuth: publica })
+      api.get(path, { signal: controller.signal, skipAuth: publica, notifyUnauthorized: !publica })
         .then(({ data }) => {
           if (!controller.signal.aborted) setResultado({ path, versao, escopo, dados: data.data });
         })

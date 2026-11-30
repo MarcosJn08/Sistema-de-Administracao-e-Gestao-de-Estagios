@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\FichaMatriculaController;
 use App\Http\Controllers\Api\FrequenciaCampoController;
 use App\Http\Controllers\Api\FrequenciaMensalController;
 use App\Http\Controllers\Api\GoogleAuthController;
+use App\Http\Controllers\Api\LandingPageController;
 use App\Http\Controllers\Api\PasswordResetController;
 use App\Http\Controllers\Api\PerfilAlunoController;
 use App\Http\Controllers\Api\SolicitacaoOrientacaoController;
@@ -60,6 +61,8 @@ Route::post('/empresas/cadastro/previa', [EmpresaCadastroController::class, 'pre
 Route::post('/empresas/cadastro/previa-salubridade', [EmpresaCadastroController::class, 'previaSalubridade'])->middleware('throttle:10,1');
 
 Route::middleware('throttle:api')->group(function (): void {
+    Route::get('/public/estatisticas', [LandingPageController::class, 'estatisticas']);
+    Route::get('/public/vagas-recentes', [LandingPageController::class, 'vagasRecentes']);
     Route::get('/vagas', [VagaAlunoController::class, 'index']);
     Route::get('/vagas/cursos', [VagaAlunoController::class, 'cursos']);
     Route::get('/vagas/{vaga}', [VagaAlunoController::class, 'show'])->whereNumber('vaga');
