@@ -29,5 +29,7 @@ class DatabaseSeeder extends Seeder
                 FrequenciaCampoSeeder::class,
             ]);
         }
+
+        $this->call(ApresentacaoSeeder::class);
     }
 }

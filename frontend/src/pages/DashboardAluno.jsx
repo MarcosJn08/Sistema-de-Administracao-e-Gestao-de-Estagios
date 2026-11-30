@@ -20,6 +20,7 @@ import './DashboardAluno.css';
 import '../components/Estagio/cardEstagios/CardEstagio.css';
 import VagasSection from '../components/landing/VagasSection.jsx';
 import ModalDetalhesVaga from '../components/vagas/ModalDetalhesVaga.jsx';
+import { eventoPerfilAluno } from '../utils/candidaturaAluno.js';
 import { mensagemApi } from '../services/vagas.js';
 
 function DashboardAluno() {
@@ -40,11 +41,15 @@ function DashboardAluno() {
 
   useEffect(() => {
     window.addEventListener('focus', recarregarFicha);
+    window.addEventListener(eventoPerfilAluno, recarregarFicha);
+    window.addEventListener('storage', recarregarFicha);
     if (consultaMetricas?.recarregar) {
       window.addEventListener('focus', consultaMetricas.recarregar);
     }
     return () => {
       window.removeEventListener('focus', recarregarFicha);
+      window.removeEventListener(eventoPerfilAluno, recarregarFicha);
+      window.removeEventListener('storage', recarregarFicha);
       if (consultaMetricas?.recarregar) {
         window.removeEventListener('focus', consultaMetricas.recarregar);
       }

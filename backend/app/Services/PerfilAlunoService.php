@@ -12,11 +12,23 @@ class PerfilAlunoService
         'endereco' => ['logradouro', 'numero', 'bairro', 'cidade', 'uf', 'cep'],
     ];
 
-    public function checklist(Aluno $aluno): array
+    public function dadosFicha(Aluno $aluno): array
     {
         $dados = $aluno->dados_perfil ?? [];
-        $dados['serie_modulo_periodo'] = $dados['serie_modulo_periodo'] ?? $aluno->turma?->semestre;
-        $dados['turno'] = $dados['turno'] ?? $aluno->turma?->turno?->value;
+        $curso = $aluno->turma?->curso;
+        $periodo = trim((string) ($dados['serie_modulo_periodo'] ?? ''));
+        $turno = trim((string) ($dados['turno'] ?? ''));
+
+        return array_merge($dados, [
+            'tipo_curso' => $curso?->modalidade === 'superior' ? 'Superior' : ($curso?->modalidade ? 'Técnico' : null),
+            'serie_modulo_periodo' => $periodo !== '' ? $periodo : (string) ($aluno->turma?->semestre ?? ''),
+            'turno' => $turno !== '' ? $turno : ucfirst($aluno->turma?->turno?->value ?? ''),
+        ]);
+    }
+
+    public function checklist(Aluno $aluno): array
+    {
+        $dados = $this->dadosFicha($aluno);
         $etapas = [];
         foreach (self::CAMPOS as $id => $campos) {
             $pendentes = array_values(array_filter($campos, fn ($campo) => trim((string) ($dados[$campo] ?? '')) === ''));
