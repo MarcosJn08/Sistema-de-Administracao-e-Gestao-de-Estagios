@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Col, Container, Row, Spinner } from 'react-bootstrap';
 import { useNavigate } from 'react-router-dom';
 import Header from '../components/Header.jsx';
@@ -9,23 +9,82 @@ import CardEstagiosPorStatus from '../components/diretor/CardEstagiosPorStatus.j
 import CardAtividadeRecente from '../components/diretor/CardAtividadeRecente.jsx';
 import CardAcoesRapidas from '../components/diretor/CardAcoesRapidas.jsx';
 import CardProximosVencimentos from '../components/diretor/CardProximosVencimentos.jsx';
+import ModalAnaliseDocumento from '../components/documento/ModalAnaliseDocumento.jsx';
 import ModalCadastroAluno from '../components/aluno/ModalCadastroAluno.jsx';
 import ModalProfessor from '../components/orientador/ModalProfessor.jsx';
 import ModalGerenciarCursos from '../components/curso/ModalGerenciarCursos.jsx';
+import ModalGerenciarTurmas from '../components/curso/ModalGerenciarTurmas.jsx';
 import ToastAlerta from '../components/ToastAlerta.jsx';
 import Button from '../components/Button/Button.jsx';
-import { cursosPadrao, departamentosPadrao, statusOrientadorPadrao } from '../constants/gestaoAcademica.js';
+import { departamentosPadrao, statusOrientadorPadrao } from '../constants/gestaoAcademica.js';
 import useConsultaApi from '../hooks/useConsultaApi.js';
+import useDocumentosDiretor from '../hooks/useDocumentosDiretor.js';
 import api from '../services/api.js';
 import '../App.css';
+
+const statusPendentes = ['Pendente', 'Em análise', 'Correção solicitada'];
+const ehFichaAvulsa = (documento) => documento.tipo === 'FICHA_MATRICULA'
+  && documento.estagioId == null && documento.aluno_id != null;
 
 function DashboardDiretor() {
   const navigate = useNavigate();
   const { dados: dashboardData, carregando, erro, recarregar } = useConsultaApi('/dashboard/diretor');
+  const { documentos, avaliar, recarregar: recarregarDocumentos, erro: erroDocumentos, carregando: carregandoDocumentos } = useDocumentosDiretor();
+  const [documentoSelecionado, setDocumentoSelecionado] = useState(null);
+  const [cursos, setCursos] = useState([]);
+  const [turmas, setTurmas] = useState([]);
+  const [erroAcademico, setErroAcademico] = useState('');
+  const [versaoAcademica, setVersaoAcademica] = useState(0);
   const [cadastroAlunoAberto, setCadastroAlunoAberto] = useState(false);
   const [cadastroProfessorAberto, setCadastroProfessorAberto] = useState(false);
   const [gerenciarCursosAberto, setGerenciarCursosAberto] = useState(false);
+  const [gerenciarTurmasAberto, setGerenciarTurmasAberto] = useState(false);
   const [mensagem, setMensagem] = useState('');
+
+  useEffect(() => {
+    let ativo = true;
+    Promise.all([
+      api.get('/cursos', { params: { status: 'ativo', per_page: 100 } }),
+      api.get('/turmas', { params: { per_page: 100 } }),
+    ]).then(([resCursos, resTurmas]) => {
+      if (!ativo) return;
+      setCursos(resCursos.data.data ?? []);
+      setTurmas((resTurmas.data.data?.data ?? []).filter((turma) => turma.status === 'ativa'));
+      setErroAcademico('');
+    }).catch(() => { if (ativo) setErroAcademico('Não foi possível carregar os cursos e turmas. Recarregue a página.'); });
+    return () => { ativo = false; };
+  }, [versaoAcademica]);
+
+  const fichaMaisRecentePorAluno = new Map();
+  for (const documento of documentos.filter(ehFichaAvulsa)) {
+    const id = Number(documento.id);
+    const ultimaFichaId = fichaMaisRecentePorAluno.get(documento.aluno_id);
+    if (ultimaFichaId == null || id > ultimaFichaId) {
+      fichaMaisRecentePorAluno.set(documento.aluno_id, id);
+    }
+  }
+
+  const pendencias = documentos
+    .filter((documento) => !ehFichaAvulsa(documento) || Number(documento.id) === fichaMaisRecentePorAluno.get(documento.aluno_id))
+    .filter((documento) => statusPendentes.includes(documento.status))
+    .slice(0, 5)
+    .map((documento) => ({
+      id: documento.id,
+      nome: documento.aluno,
+      descricao: documento.nome,
+      empresa: documento.empresa,
+      data: documento.data,
+      status: documento.status,
+      acoes: [documento.podeAvaliar ? 'Analisar' : 'Ver'],
+    }));
+
+  const documentoAberto = documentos.find((documento) => documento.id === documentoSelecionado);
+
+  const salvarAvaliacao = async (documento, decisao) => {
+    const status = await avaliar(documento, decisao);
+    setMensagem(`${documento.nome} de ${documento.aluno}: ${status.toLowerCase()}.`);
+    recarregar();
+  };
 
   const cadastrarAluno = async (novoAluno) => {
     if (!novoAluno.nome || !novoAluno.matricula || !novoAluno.email) {
@@ -40,8 +99,13 @@ function DashboardDiretor() {
       perfil: 'ALUNO',
       matricula: novoAluno.matricula,
       cpf: novoAluno.cpf,
-      curso: novoAluno.curso,
+      curso_id: Number(novoAluno.curso_id),
+      turma_id: Number(novoAluno.turma_id),
       telefone: novoAluno.telefone,
+      dataNascimento: novoAluno.dataNascimento,
+      semestre: novoAluno.semestre,
+      periodoAno: novoAluno.periodoAno,
+      turno: novoAluno.turno,
     });
 
     setMensagem('Aluno cadastrado com sucesso.');
@@ -113,10 +177,15 @@ function DashboardDiretor() {
       icone: 'bi bi-book',
       aoClicar: () => setGerenciarCursosAberto(true),
     },
+    {
+      id: 'turmas',
+      rotulo: 'Gerenciar turmas',
+      icone: 'bi bi-people',
+      aoClicar: () => setGerenciarTurmasAberto(true),
+    },
   ];
 
   const indicadores = dashboardData?.indicadores || [];
-  const pendencias = dashboardData?.pendencias || [];
   const estagiosPorStatus = dashboardData?.estagios_por_status || { total: 0, itens: [] };
   const atividadesRecentes = dashboardData?.atividades_recentes || [];
   const proximosVencimentos = dashboardData?.proximos_vencimentos || [];
@@ -144,7 +213,7 @@ function DashboardDiretor() {
 
           {erro && (
             <Alert variant="danger" className="d-flex justify-content-between align-items-center mb-4">
-              <span>{erro}</span>
+              <span>{erro.message}</span>
               <Button onClick={recarregar}>Tentar novamente</Button>
             </Alert>
           )}
@@ -152,57 +221,65 @@ function DashboardDiretor() {
           {mensagem && <Alert variant="success" dismissible onClose={() => setMensagem('')} role="status">{mensagem}</Alert>}
 
           {dashboardData && (
-            <>
-              <Row className="g-4 mb-4">
-                {indicadores.map((indicador) => (
-                  <Col key={indicador.id} xs={12} sm={6} lg={3}>
-                    <CardPequeno
-                      titulo={indicador.titulo}
-                      valor={indicador.valor}
-                      texto={indicador.texto}
-                      icone={indicador.icone}
-                      cor={indicador.cor}
-                      corFundo={indicador.corFundo}
-                    />
-                  </Col>
-                ))}
-              </Row>
-
-              <Row className="g-4 mb-4">
-                <Col xs={12}>
-                  <CardDocumentos
-                    titulo="Pendências para análise"
-                    documentos={pendencias}
-                    textoVerTodos="Ver todas as pendências"
-                    aoVerTodos={() => navigate('/sage/diretor/documentos')}
-                    aoClicarAcao={() => navigate('/sage/diretor/documentos')}
+            <Row className="g-4 mb-4">
+              {indicadores.map((indicador) => (
+                <Col key={indicador.id} xs={12} sm={6} lg={3}>
+                  <CardPequeno
+                    titulo={indicador.titulo}
+                    valor={indicador.valor}
+                    texto={indicador.texto}
+                    icone={indicador.icone}
+                    cor={indicador.cor}
+                    corFundo={indicador.corFundo}
                   />
                 </Col>
-              </Row>
+              ))}
+            </Row>
+          )}
 
-              <Row className="g-4">
-                <Col xs={12} md={6}>
-                  <CardEstagiosPorStatus itens={estagiosPorStatus.itens} total={estagiosPorStatus.total} />
-                </Col>
-                <Col xs={12} md={6}>
-                  <CardAtividadeRecente atividades={atividadesRecentes} />
-                </Col>
-                <Col xs={12} md={6}>
-                  <CardAcoesRapidas acoes={acoesRapidas} />
-                </Col>
-                <Col xs={12} md={6}>
-                  <CardProximosVencimentos itens={proximosVencimentos} />
-                </Col>
-              </Row>
-            </>
+          <Row className="g-4 mb-4">
+            <Col xs={12}>
+              {erroDocumentos && <Alert variant="danger">{erroDocumentos}</Alert>}
+              {carregandoDocumentos && <p role="status">Carregando documentos…</p>}
+              <CardDocumentos
+                titulo="Pendências para análise"
+                documentos={pendencias}
+                carregando={carregandoDocumentos}
+                erro={Boolean(erroDocumentos)}
+                textoVerTodos="Ver todas as pendências"
+                aoVerTodos={() => navigate('/sage/diretor/documentos')}
+                aoClicarAcao={(documento) => setDocumentoSelecionado(documento.id)}
+              />
+            </Col>
+          </Row>
+
+          {dashboardData && (
+            <Row className="g-4">
+              <Col xs={12} md={6}>
+                <CardEstagiosPorStatus itens={estagiosPorStatus.itens} total={estagiosPorStatus.total} />
+              </Col>
+              <Col xs={12} md={6}>
+                <CardAtividadeRecente atividades={atividadesRecentes} />
+              </Col>
+              <Col xs={12} md={6}>
+                <CardAcoesRapidas acoes={acoesRapidas} />
+              </Col>
+              <Col xs={12} md={6}>
+                <CardProximosVencimentos itens={proximosVencimentos} />
+              </Col>
+            </Row>
           )}
         </Container>
       </main>
 
+      {documentoAberto && <ModalAnaliseDocumento key={documentoAberto.id} documento={documentoAberto}
+        aoAvaliar={salvarAvaliacao} aoRecarregar={recarregarDocumentos} aoFechar={() => setDocumentoSelecionado(null)} />}
       <ModalCadastroAluno
         key={cadastroAlunoAberto ? 'cadastro-aluno-aberto' : 'cadastro-aluno-fechado'}
         aberto={cadastroAlunoAberto}
-        cursos={cursosPadrao}
+        cursos={cursos}
+        turmas={turmas}
+        erroAcademico={erroAcademico}
         aoCadastrar={cadastrarAluno}
         aoFechar={() => setCadastroAlunoAberto(false)}
       />
@@ -220,9 +297,12 @@ function DashboardDiretor() {
         aoFechar={() => setGerenciarCursosAberto(false)}
         aoAtualizar={() => {
           setMensagem('Cursos atualizados com sucesso.');
+          setVersaoAcademica((atual) => atual + 1);
           recarregar();
         }}
       />
+      <ModalGerenciarTurmas aberto={gerenciarTurmasAberto} aoFechar={() => setGerenciarTurmasAberto(false)}
+        aoAtualizar={() => { setMensagem('Turmas atualizadas com sucesso.'); setVersaoAcademica((atual) => atual + 1); recarregar(); }} />
       <ToastAlerta mensagem={mensagem} aoFechar={() => setMensagem('')} />
       <Footer />
     </div>

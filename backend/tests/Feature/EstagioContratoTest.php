@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\StatusEstagio;
 use App\Enums\UserRole;
 use App\Models\Aluno;
+use App\Models\Convenio;
 use App\Models\Curso;
 use App\Models\EmpresaConcedente;
 use App\Models\Estagio;
@@ -44,6 +45,7 @@ class EstagioContratoTest extends TestCase
         $aluno = Aluno::create(['usuario_id' => $this->alunoUser->id, 'turma_id' => $turma->id, 'matricula' => 'A1', 'cpf' => '12345678901']);
         $professor = ProfessorOrientador::create(['usuario_id' => $this->professorUser->id, 'siape_matricula' => 'P1', 'departamento_area' => 'TI', 'max_orientados' => 1]);
         $empresa = EmpresaConcedente::create(['cnpj' => '12345678000190', 'razao_social' => 'Empresa', 'endereco_completo' => 'Rua', 'representante_legal' => 'Responsável', 'status_convenio' => 'ATIVO']);
+        $empresa->convenio()->create(['status' => 'ATIVO', 'data_inicio' => Convenio::hoje()->subDay(), 'data_vencimento' => Convenio::hoje()->addYear()]);
         $supervisor = SupervisorEmpresa::create(['empresa_concedente_id' => $empresa->id, 'usuario_id' => $this->supervisorUser->id, 'nome' => 'Supervisor', 'cargo' => 'Supervisor', 'formacao' => 'TI', 'telefone' => '123', 'email' => 'supervisor@example.test']);
         $this->payload = ['aluno_id' => $aluno->id, 'empresa_concedente_id' => $empresa->id, 'professor_orientador_id' => $professor->id, 'supervisor_empresa_id' => $supervisor->id, 'modalidade' => 'ORIENTADO', 'data_inicio' => now()->subDays(10)->toDateString(), 'data_termino' => now()->addDays(10)->toDateString(), 'carga_horaria_diaria' => 6, 'carga_horaria_semanal' => 20, 'meta_horas_tce' => 200];
         Storage::fake('local');
@@ -90,15 +92,19 @@ class EstagioContratoTest extends TestCase
         $this->criar(['data_inicio' => now()->addMonths(2)->toDateString(), 'data_termino' => now()->addMonths(3)->toDateString()])->assertCreated();
     }
 
-    public function test_teto_frequencia_e_reducao_do_contrato(): void
+    public function test_horas_excedentes_sao_registradas_mas_nao_contam_no_tce(): void
     {
         $id = $this->criar(['meta_horas_tce' => 2])->assertCreated()->json('data.id');
         Estagio::findOrFail($id)->update(['status' => StatusEstagio::EM_ANDAMENTO]);
         $url = '/api/estagios/'.$id.'/frequencias';
         $f = $this->actingAs($this->alunoUser, 'sanctum')->postJson($url, ['data' => today()->toDateString(), 'hora_entrada' => '08:00', 'hora_saida' => '10:00'])->assertCreated()->json('data.id');
-        $this->postJson($url, ['data' => today()->subDay()->toDateString(), 'hora_entrada' => '08:00', 'hora_saida' => '08:01'])->assertUnprocessable();
+        $extra = $this->postJson($url, ['data' => today()->subDay()->toDateString(), 'hora_entrada' => '08:00', 'hora_saida' => '09:00'])->assertCreated()->json('data.id');
         $this->actingAs($this->supervisorUser, 'sanctum')->postJson($url.'/'.$f.'/assinatura')->assertOk();
-        $this->actingAs($this->diretor, 'sanctum')->putJson('/api/estagios/'.$id, ['meta_horas_tce' => 1])->assertUnprocessable();
+        $this->postJson($url.'/'.$extra.'/assinatura')->assertOk();
+        $this->getJson($url)->assertOk()->assertJsonPath('data.horas_registradas', 3)->assertJsonPath('data.horas_cumpridas', 2);
+        $this->assertEquals(2, Aluno::findOrFail($this->payload['aluno_id'])->carga_horaria_cumprida);
+        $this->actingAs($this->diretor, 'sanctum')->putJson('/api/estagios/'.$id, ['meta_horas_tce' => 1])->assertOk()
+            ->assertJsonPath('data.horas_registradas', 3)->assertJsonPath('data.horas_cumpridas', 1);
     }
 
     public function test_supervisor_limite_de_dez_alunos_e_filtro_empresa(): void

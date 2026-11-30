@@ -154,7 +154,7 @@ function PerfilAluno({ user, perfilInicial }) {
     try {
       const campos = area === 'endereco'
         ? ['logradouro', 'numero', 'complemento', 'bairro', 'cidade', 'uf', 'cep']
-        : ['naturalidade', 'uf_naturalidade', 'data_nascimento', 'filiacao', 'estado_civil', 'sexo', 'identidade', 'orgao_expedidor', 'telefone', 'telefone_fixo', 'tipo_curso', 'serie_modulo_periodo', 'turno'];
+        : ['naturalidade', 'uf_naturalidade', 'data_nascimento', 'filiacao', 'estado_civil', 'sexo', 'identidade', 'orgao_expedidor', 'telefone', 'telefone_fixo'];
       const dados = Object.fromEntries(campos.map((campo) => [campo, dadosFicha[campo] || null]));
       const erros = validarCamposAluno(dados);
       if (Object.keys(erros).length) {
@@ -209,7 +209,7 @@ function PerfilAluno({ user, perfilInicial }) {
   }
 
   const fichaAprovada = ficha?.status === 'DEFERIDO';
-  const podeAnexarFicha = !fichaAprovada && ficha?.status !== 'EM_ANALISE';
+  const podeAnexarFicha = !fichaAprovada && !['EM_ANALISE', 'REJEITADO'].includes(ficha?.status);
 
   function atualizarPessoal(evento) {
     const { name, value } = evento.target;
@@ -328,8 +328,8 @@ function PerfilAluno({ user, perfilInicial }) {
               ['naturalidade', 'Naturalidade'], ['uf_naturalidade', 'UF de nascimento'], ['data_nascimento', 'Data de nascimento'],
               ['filiacao', 'Filiação'], ['estado_civil', 'Estado civil'], ['sexo', 'Sexo'], ['identidade', 'Identidade nº'],
               ['orgao_expedidor', 'Órgão expedidor'], ['telefone', 'Telefone para a ficha'], ['telefone_fixo', 'Telefone fixo'],
-              ['tipo_curso', 'Tipo de curso (para preenchimento da ficha)'], ['serie_modulo_periodo', dadosFicha.tipo_curso === 'Técnico' ? 'Ano do curso' : 'Semestre do curso'], ['turno', 'Turno'],
             ].map(([campo, rotulo]) => campoFicha(campo, rotulo, "ficha"))}</fieldset>
+            <p className="mt-3 mb-0">Curso: {dadosFicha.tipo_curso || 'Não informado'} · Semestre: {dadosFicha.serie_modulo_periodo || 'Não informado'} · Turno: {dadosFicha.turno || 'Não informado'}. Para corrigir esses dados, procure o Núcleo de Estágio.</p>
             {!fichaAprovada && botaoSalvarArea('dados-complementares')}
           </section>
           </>)}
@@ -388,7 +388,8 @@ function PerfilAluno({ user, perfilInicial }) {
           <section id="ficha-matricula" className="candidatura-card">
             <h2>Ficha de matrícula de estágio</h2>
             <div className={`alert ${fichaAprovada ? 'alert-success' : ficha?.status === 'NECESSITA_AJUSTES' ? 'alert-danger' : 'alert-light'}`} role="status">
-              <strong>Situação:</strong> {({ PENDENTE: 'Aguardando encaminhamento', EM_ANALISE: 'Em análise', DEFERIDO: 'Aprovada', NECESSITA_AJUSTES: 'Devolvida para correção' })[ficha?.status] || 'Não enviada'}
+              <strong>Situação:</strong> {({ PENDENTE: 'Aguardando encaminhamento', EM_ANALISE: 'Em análise', DEFERIDO: 'Aprovada', NECESSITA_AJUSTES: 'Devolvida para correção', REJEITADO: 'Rejeitada' })[ficha?.status] || 'Não enviada'}
+              {ficha?.status === 'REJEITADO' && <p className="mt-2 mb-0"><strong>Motivo da rejeição:</strong> {ficha.observacoes}</p>}
               {ficha?.status === 'NECESSITA_AJUSTES' && <>
                 <p className="mt-2 mb-1"><strong>O que corrigir:</strong> {ficha.observacoes}</p>
                 <p className="mb-0">Faça as alterações, escolha o PDF corrigido e encaminhe novamente ao diretor.</p>

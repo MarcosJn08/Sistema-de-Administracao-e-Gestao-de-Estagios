@@ -38,12 +38,21 @@ class CandidaturaController extends Controller
         $filtros = $request->validate([
             'vaga_id' => ['sometimes', 'integer', 'min:1'],
             'status' => ['sometimes', Rule::enum(StatusCandidatura::class)],
+            'priorizar_aprovacao' => ['sometimes', 'boolean'],
+            'excluir_aprovadas' => ['sometimes', 'boolean'],
             'busca' => ['sometimes', 'nullable', 'string', 'max:100'],
             'page' => ['sometimes', 'integer', 'min:1'],
             'per_page' => ['sometimes', 'integer', 'between:1,50'],
         ]);
-        $candidaturas = $this->service->consulta($request->user(), $filtros)->paginate($filtros['per_page'] ?? 8);
         $aluno = $request->user()->aluno()->with('turma.curso')->first();
+        $consulta = $this->service->consulta($request->user(), $filtros);
+        if ($aluno && $request->boolean('priorizar_aprovacao')) {
+            $aprovadas = Candidatura::comAprovacaoVigente($aluno->id)->pluck('id');
+            if ($aprovadas->isNotEmpty()) {
+                $consulta->whereKey($aprovadas->all());
+            }
+        }
+        $candidaturas = $consulta->paginate($filtros['per_page'] ?? 8);
 
         return $this->successResponse([
             'items' => CandidaturaResource::collection($candidaturas->getCollection()),
@@ -52,6 +61,16 @@ class CandidaturaController extends Controller
             'total' => $candidaturas->total(),
             'curso' => $aluno?->turma?->curso?->only(['id', 'nome']),
         ]);
+    }
+
+    public function retirar(Candidatura $candidatura): JsonResponse
+    {
+        Gate::authorize('viewOwn', $candidatura);
+        $alterados = Candidatura::whereKey($candidatura->id)->where('status', StatusCandidatura::EM_ANALISE)
+            ->update(['status' => StatusCandidatura::RETIRADA]);
+        abort_unless($alterados || $candidatura->refresh()->status === StatusCandidatura::RETIRADA, 409, 'Somente candidaturas em análise podem ser retiradas.');
+
+        return $this->successResponse(null, 'Candidatura retirada.');
     }
 
     public function download(Candidatura $candidatura): StreamedResponse

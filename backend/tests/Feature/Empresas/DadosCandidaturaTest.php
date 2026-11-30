@@ -64,7 +64,7 @@ class DadosCandidaturaTest extends CasoEmpresa
         $this->getJson("$urlAluno/curriculo")->assertNotFound();
         $this->getJson($urlEmpresa.$sufixo)->assertForbidden();
 
-        $this->autenticar($this->empresa()->user);
+        $this->autenticar($this->empresaVigente()->user);
         $this->getJson($urlEmpresa.$sufixo)->assertNotFound();
         $this->autenticar($empresa->user);
         $this->getJson($urlEmpresa)->assertOk()->assertJsonPath('data.anexos.0.url', $urlEmpresa.$sufixo)
@@ -141,7 +141,7 @@ class DadosCandidaturaTest extends CasoEmpresa
 
     public function test_curriculos_anteriores_em_subpastas_continuam_disponiveis(): void
     {
-        $empresa = $this->empresa();
+        $empresa = $this->empresaVigente();
         $curso = $this->curso();
         $candidatura = $this->candidatura($this->vaga($empresa, $curso), $this->aluno($curso));
         $path = 'curriculos/empresa-demo-existente/curriculo-demo.pdf';

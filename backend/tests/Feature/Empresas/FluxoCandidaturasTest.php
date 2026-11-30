@@ -179,16 +179,22 @@ class FluxoCandidaturasTest extends CasoEmpresa
         StatusCandidatura $origem,
         StatusCandidatura $destino,
     ): void {
-        $empresa = $this->empresa();
+        $empresa = $this->empresaVigente();
         $curso = $this->curso();
         $vaga = $this->vaga($empresa, $curso, StatusVaga::ENCERRADA);
         $aluno = $this->aluno($curso);
         $candidatura = $this->candidatura($vaga, $aluno, $origem);
         $this->autenticar($empresa->user);
-        $this->patchJson("/api/empresa/candidaturas/{$candidatura->id}/status", [
+        $resposta = $this->patchJson("/api/empresa/candidaturas/{$candidatura->id}/status", [
             'status' => $destino->value, 'carta_apresentacao' => 'Outro texto',
             'aluno_id' => $aluno->id + 1, 'curriculo_path' => 'curriculos/outro.pdf',
-        ])->assertOk()->assertJsonPath('data.status', $destino->value)->assertJsonPath('data.carta_apresentacao', 'Carta de teste');
+        ]);
+        if ($origem === StatusCandidatura::RETIRADA || $destino === StatusCandidatura::RETIRADA) {
+            $resposta->assertUnprocessable();
+            $this->assertSame($origem, $candidatura->fresh()->status);
+            return;
+        }
+        $resposta->assertOk()->assertJsonPath('data.status', $destino->value)->assertJsonPath('data.carta_apresentacao', 'Carta de teste');
         $nova = $candidatura->fresh();
         $this->assertSame($destino, $nova->status);
         $this->assertSame($aluno->id, $nova->aluno_id);
@@ -203,7 +209,7 @@ class FluxoCandidaturasTest extends CasoEmpresa
 
     public function test_pagina_da_triagem_preserva_metricas_e_nao_mistura_candidatos_de_outra_vaga(): void
     {
-        $empresa = $this->empresa();
+        $empresa = $this->empresaVigente();
         $curso = $this->curso();
         $vaga = $this->vaga($empresa, $curso);
         $outra = $this->vaga($empresa, $curso);
@@ -250,7 +256,7 @@ class FluxoCandidaturasTest extends CasoEmpresa
 
     public function test_curriculo_e_entregue_como_anexo_privado_e_nao_expoe_arquivo_ausente(): void
     {
-        $empresa = $this->empresa();
+        $empresa = $this->empresaVigente();
         $curso = $this->curso();
         $candidatura = $this->candidatura($this->vaga($empresa, $curso), $this->aluno($curso));
         $this->autenticar($empresa->user);

@@ -4,9 +4,10 @@ import { FileText, GraduationCap, UserRound } from 'lucide-react';
 import StatusBadge from '../StatusBadge.jsx';
 import Button from '../Button/Button.jsx';
 import FormAcaoDiretor from './FormAcaoDiretor.jsx';
+import useConsultaApi from '../../hooks/useConsultaApi.js';
 import useDocumentosDiretor from '../../hooks/useDocumentosDiretor.js';
 import DocumentoAluno from './DocumentoAluno.jsx';
-import { baixarPreviaCertidao, finalizarEstagio, podeHomologarHoras, situacoesEstagio } from '../../utils/gestaoAluno.js';
+import { analisarAproveitamentoProjeto, baixarAnexoProjeto, baixarPreviaCertidao, finalizarEstagio, podeHomologarHoras, situacoesEstagio } from '../../utils/gestaoAluno.js';
 import './DetalhesAluno.css';
 
 function Campo({ titulo, children, destaque = false }) {
@@ -20,17 +21,23 @@ function Campo({ titulo, children, destaque = false }) {
 
 const STATUS_ENCERRAVEIS = ['RASCUNHO', 'EM_ANALISE', 'EM_ANDAMENTO'];
 const STATUS_REPROVAVEIS = ['EM_ANALISE', 'EM_ANDAMENTO'];
+const TIPOS_PROJETO = { pesquisa: 'Pesquisa', extensao: 'Extensão', ensino: 'Ensino' };
+const STATUS_PROJETO = { PENDENTE: 'Pendente', HOMOLOGADO: 'Homologado', INDEFERIDO: 'Indeferido' };
 
 function DetalhesAluno({
-  aberto, aluno, aoFechar, perfil = 'professor', aoAtualizar, aoVincularProfessor, aoFinalizarEstagio,
-  contratos = [], contratoSelecionadoId, aoSelecionarContrato, carregandoContratos = false,
+  aberto, aluno, aoFechar, perfil = 'professor', aoAtualizar, aoVincularProfessor, aoFinalizarEstagio, aoAnalisarProjeto,
+  contratos = [], contratoSelecionadoId, aoSelecionarContrato, carregandoContratos = false, cursos = [], turmas = [],
 }) {
   const [acao, setAcao] = useState(null);
   const [mensagem, setMensagem] = useState('');
   const [salvando, setSalvando] = useState(false);
   const [estagioFinalizado, setEstagioFinalizado] = useState(null);
+  const [projetoSelecionado, setProjetoSelecionado] = useState(null);
+  const [progressoProjetos, setProgressoProjetos] = useState(null);
+  const [erroAnexo, setErroAnexo] = useState('');
   const consultarDocumentos = perfil === 'diretor' && aberto && Boolean(aluno?.alunoId);
   const consulta = useDocumentosDiretor({ ativo: consultarDocumentos, alunoId: aluno?.alunoId });
+  const consultaProjetos = useConsultaApi(consultarDocumentos ? `/alunos/${aluno.alunoId}/aproveitamento-projetos` : null);
   if (!aluno) return null;
 
   const estagioAtual = aluno.estagio ?? aluno.estagioVinculado;
@@ -46,7 +53,6 @@ function DetalhesAluno({
     && STATUS_REPROVAVEIS.includes(estagio.status);
   const podeEncerrar = Boolean(estagio?.id) && STATUS_ENCERRAVEIS.includes(estagio.status);
   const canceladoPorDesvio = estagio?.status === 'CANCELADO_DESVIO_FUNCAO';
-  const estagioEditavel = aluno.estagio && !['Encerrado', 'Concluído', situacoesEstagio.CANCELADO_DESVIO_FUNCAO].includes(situacao);
   const podeHomologar = !canceladoPorDesvio && podeHomologarHoras(aluno);
 
   const abrirAcao = (tipo) => {
@@ -54,15 +60,33 @@ function DetalhesAluno({
     setMensagem('');
   };
 
-  const salvar = (alteracao) => {
+  const salvar = async (alteracao) => {
     if (!diretor) return aoAtualizar(alteracao);
-    aoAtualizar(alteracao);
-    if (alteracao.tipo === 'homologar') baixarPreviaCertidao(aluno);
-    setAcao(null);
-    setMensagem('Alteração registrada nesta sessão.');
+    setSalvando(true);
+    try {
+      await aoAtualizar(alteracao);
+      if (alteracao.tipo === 'homologar') baixarPreviaCertidao(aluno);
+      setAcao(null);
+      setMensagem(alteracao.tipo === 'cadastro' ? 'Cadastro atualizado.' : 'Alteração registrada nesta sessão.');
+    } finally { setSalvando(false); }
   };
 
   const salvarAcao = async (alteracao) => {
+    if (alteracao.tipo === 'horas') {
+      setSalvando(true);
+      try {
+        const { solicitacao, progresso } = await analisarAproveitamentoProjeto(projetoSelecionado.id, alteracao);
+        setProgressoProjetos(progresso);
+        setAcao(null);
+        setMensagem(solicitacao.status === 'HOMOLOGADO' ? 'Horas homologadas.' : 'Solicitação indeferida.');
+        consultaProjetos.recarregar();
+        aoAnalisarProjeto?.();
+      } finally {
+        setSalvando(false);
+      }
+      return;
+    }
+
     if (!['cancelar-desvio-funcao', 'encerrar'].includes(alteracao.tipo)) return salvar(alteracao);
     if (bloqueiaFinalizacao || (alteracao.tipo === 'encerrar' ? !podeEncerrar : !podeReprovar)) return;
 
@@ -79,17 +103,43 @@ function DetalhesAluno({
       setMensagem(resultado.status === 'CANCELADO_DESVIO_FUNCAO'
         ? 'Estágio cancelado por desvio de função.'
         : 'Estágio encerrado.');
+      setProgressoProjetos(null);
+      consultaProjetos.recarregar();
       aoFinalizarEstagio?.(resultado);
     } finally {
       setSalvando(false);
     }
   };
 
+  const baixarProjeto = async (id, anexo) => {
+    setErroAnexo('');
+    try {
+      await baixarAnexoProjeto(id, anexo);
+    } catch (error) {
+      setErroAnexo(error.message);
+    }
+  };
+
   const { progresso = {} } = aluno;
   const documentos = consultarDocumentos ? consulta.documentos : aluno.documentos || [];
-  const { metaHoras = 0, horasEstagio = 0, horasProjeto = 0 } = progresso;
-  const horasConcluidas = estagioFinalizado && estagioFinalizado.id === estagio?.id && estagioAtual?.status !== estagioFinalizado.status
-    ? (estagioFinalizado.horasCurriculares ?? 0) : (progresso.horasConcluidas ?? 0);
+  const gruposDocumentos = [...documentos.reduce((grupos, documento) => {
+    const id = documento.estagioId ?? documento.estagio_id ?? null;
+    const chave = id == null ? 'aluno' : `estagio-${id}`;
+    if (!grupos.has(chave)) {
+      const contrato = contratos.find((item) => String(item.id) === String(id));
+      const empresa = contrato?.empresa || documento.empresa || (String(estagio?.id) === String(id) ? estagio?.empresa : null);
+      grupos.set(chave, { chave, titulo: id == null ? 'Documentos do aluno' : `Estágio #${id}${empresa ? ` · ${empresa}` : ''}`, documentos: [] });
+    }
+    grupos.get(chave).documentos.push(documento);
+    return grupos;
+  }, new Map()).values()];
+  const progressoAtual = consultaProjetos.dados?.progresso ?? progressoProjetos;
+  const metaHoras = progressoAtual?.horas_exigidas ?? progresso.metaHoras ?? 0;
+  const { horasEstagio = 0 } = progresso;
+  const horasProjeto = progressoAtual?.horas_projetos_homologadas ?? progresso.horasProjeto ?? 0;
+  const horasConcluidas = progressoAtual?.horas_curriculares
+    ?? (estagioFinalizado && estagioFinalizado.id === estagio?.id && estagioAtual?.status !== estagioFinalizado.status
+      ? (estagioFinalizado.horasCurriculares ?? 0) : (progresso.horasConcluidas ?? 0));
   const percentual = metaHoras > 0 ? Math.min(100, Math.max(0, Math.floor(horasConcluidas / metaHoras * 100))) : 0;
   const saldoRestante = Math.max(0, metaHoras - horasConcluidas);
 
@@ -141,7 +191,8 @@ function DetalhesAluno({
           {faltaEscolher && <p id="contrato-detalhes-ajuda" className="form-text">Selecione o contrato antes de reprovar ou encerrar.</p>}
         </div>}
         {mensagem && <p className="perfil-aluno-sucesso" role="status">{mensagem}</p>}
-        {acao && <FormAcaoDiretor key={acao} acao={acao} aluno={aluno} estagio={estagio} salvando={salvando}
+        {acao && <FormAcaoDiretor key={acao === 'horas' ? `horas-${projetoSelecionado.id}` : acao}
+          acao={acao} aluno={aluno} estagio={estagio} projeto={projetoSelecionado} salvando={salvando} cursos={cursos} turmas={turmas}
           aoSalvar={salvarAcao} aoCancelar={() => setAcao(null)} />}
 
         <div className="perfil-aluno-layout">
@@ -198,16 +249,37 @@ function DetalhesAluno({
               <dl className="perfil-aluno-campos">
                 <Campo titulo="Horas registradas neste estágio:">{horasEstagio}h</Campo>
                 <Campo titulo="Aproveitamento de projetos:">
-                  <span>{horasProjeto}h{aluno.modalidade === 'Ensino Médio Integrado' ? ' / 40h' : ''}</span>
-                  {diretor && <button type="button" className="perfil-aluno-acao-inline"
-                    disabled={salvando || aluno.modalidade !== 'Ensino Médio Integrado' || !estagioEditavel || Boolean(progresso.homologadoEm)}
-                    onClick={() => setAcao('horas')}>Validar Horas</button>}
+                  {horasProjeto}h{progressoAtual && ` / ${progressoAtual.limite_horas_projetos}h`}
                 </Campo>
                 <Campo titulo="Saldo restante:" destaque={saldoRestante > 0}>{saldoRestante}h</Campo>
               </dl>
+              {consultarDocumentos && <>
+                {consultaProjetos.erro && <p role="alert">{consultaProjetos.erro.message}</p>}
+                {consultaProjetos.carregando && <p role="status">Carregando solicitações de projetos…</p>}
+                {erroAnexo && <p role="alert">{erroAnexo}</p>}
+                {consultaProjetos.dados?.solicitacoes.length === 0 && <p className="perfil-aluno-ajuda">Nenhuma solicitação de aproveitamento.</p>}
+                <ul className="list-unstyled mb-0">
+                  {consultaProjetos.dados?.solicitacoes.map((projeto) => <li key={projeto.id} className="border-top py-2">
+                    <strong>{projeto.titulo}</strong>
+                    <div className="small">
+                      {TIPOS_PROJETO[projeto.tipo]} · Estágio #{projeto.estagio_id} · {projeto.horas_solicitadas}h solicitadas · {STATUS_PROJETO[projeto.status]}
+                      {projeto.status === 'HOMOLOGADO' && ` · ${projeto.horas_homologadas}h homologadas`}
+                    </div>
+                    {projeto.parecer && <p className="small mb-1">{projeto.parecer}</p>}
+                    <div className="perfil-aluno-acoes">
+                      <button type="button" className="perfil-aluno-acao-inline" onClick={() => baixarProjeto(projeto.id, 'certificado')}>Certificado</button>
+                      <button type="button" className="perfil-aluno-acao-inline" onClick={() => baixarProjeto(projeto.id, 'declaracao-horas')}>Declaração de horas</button>
+                      {projeto.status === 'PENDENTE' && <button type="button" className="perfil-aluno-acao-inline" disabled={salvando}
+                        onClick={() => {
+                          setProjetoSelecionado(projeto);
+                          abrirAcao('horas');
+                        }}>Validar Horas</button>}
+                    </div>
+                  </li>)}
+                </ul>
+              </>}
               {canceladoPorDesvio && <p className="perfil-aluno-ajuda">As horas deste estágio cancelado continuam no histórico, mas não contam para a carga horária do curso.</p>}
               {diretor && <div className="perfil-aluno-homologacao">
-                <p className="perfil-aluno-ajuda">Créditos de pesquisa/extensão: até 40h para o Ensino Médio Integrado.</p>
                 {progresso.homologadoEm ? <>
                   <p className="perfil-aluno-sucesso">Carga horária homologada nesta sessão.</p>
                   <button type="button" className="perfil-aluno-botao" onClick={() => baixarPreviaCertidao(aluno)}>Baixar prévia da certidão</button>
@@ -224,16 +296,21 @@ function DetalhesAluno({
 
           <section className="perfil-aluno-cartao perfil-aluno-documentos" aria-labelledby="perfil-aluno-documentos">
             <h3 id="perfil-aluno-documentos" className="perfil-aluno-titulo">Documentos</h3>
-            <p className="perfil-aluno-subtitulo">Documentos e relatórios do aluno</p>
+            <p className="perfil-aluno-subtitulo">Documentos organizados por estágio</p>
             {consulta.erro && <p role="alert">{consulta.erro}</p>}
             {consulta.carregando && <p role="status">Carregando documentos…</p>}
-            {documentos.length > 0 ? (
-              <ul className="perfil-aluno-documentos-lista">
-                {documentos.map((documento) => (
-                  <DocumentoAluno key={documento.id} documento={documento} perfil={perfil}
-                    aoAtualizar={consultarDocumentos ? (alteracao) => consulta.avaliar(documento, alteracao.tipo === 'aprovar', alteracao.motivo) : typeof aoAtualizar === 'function' ? salvar : undefined} />
-                ))}
-              </ul>
+            {gruposDocumentos.length > 0 ? (
+              <div className="perfil-aluno-documentos-grupos">
+                {gruposDocumentos.map((grupo) => <section key={grupo.chave} className="perfil-aluno-documentos-grupo" aria-label={grupo.titulo}>
+                  <h4 className="perfil-aluno-documentos-grupo-titulo">{grupo.titulo}</h4>
+                  <ul className="perfil-aluno-documentos-lista">
+                    {grupo.documentos.map((documento) => (
+                      <DocumentoAluno key={documento.id} documento={documento} perfil={perfil}
+                        aoAtualizar={consultarDocumentos ? (alteracao) => consulta.avaliar(documento, alteracao) : typeof aoAtualizar === 'function' ? salvar : undefined} />
+                    ))}
+                  </ul>
+                </section>)}
+              </div>
             ) : !consulta.carregando && !consulta.erro && (
               <div className="perfil-aluno-documentos-vazio">
                 <FileText size={30} strokeWidth={1.5} aria-hidden="true" />

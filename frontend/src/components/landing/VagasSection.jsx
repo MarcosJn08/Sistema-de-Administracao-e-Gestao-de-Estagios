@@ -3,10 +3,11 @@ import VagaCard from '../VagaCard.jsx';
 import useConsultaApi from '../../hooks/useConsultaApi.js';
 import { apresentarVaga, comFiltros } from '../../services/vagas.js';
 
-export default function VagasSection({ modoAluno = false, cursoAluno, onVerDetalhes }) {
-  const path = modoAluno && !cursoAluno ? null : comFiltros('/vagas', { curso_id: cursoAluno, per_page: 3 });
-  const consulta = useConsultaApi(path, { publica: true });
-  const destaques = consulta.dados?.items.map(apresentarVaga) ?? [];
+export default function VagasSection({ modoAluno = false, cursoAluno, onVerDetalhes, recentes = false }) {
+  const endpoint = recentes ? '/public/vagas-recentes' : comFiltros('/vagas', { curso_id: cursoAluno, per_page: 3 });
+  const consulta = useConsultaApi(modoAluno && !cursoAluno ? null : endpoint, { publica: true });
+  const vagas = recentes ? consulta.dados : consulta.dados?.items;
+  const destaques = vagas?.map(apresentarVaga) ?? [];
   return (
     <section
       id="vagas"

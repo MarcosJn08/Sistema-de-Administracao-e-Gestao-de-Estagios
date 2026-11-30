@@ -22,5 +22,7 @@ class EmpresaContrato
 
     public const STATUS_CONVENIO = [StatusConvenio::PENDENTE_ANALISE->value, StatusConvenio::AJUSTES_SOLICITADOS->value, StatusConvenio::ATIVO->value, StatusConvenio::EXPIRADO->value, StatusConvenio::REJEITADO->value];
 
-    public const STATUS_CANDIDATURA = [StatusCandidatura::EM_ANALISE->value, StatusCandidatura::APROVADO->value, StatusCandidatura::REPROVADO->value];
+    public const STATUS_CANDIDATURA = [...self::DECISOES_TRIAGEM, StatusCandidatura::RETIRADA->value];
+
+    public const DECISOES_TRIAGEM = [StatusCandidatura::EM_ANALISE->value, StatusCandidatura::APROVADO->value, StatusCandidatura::REPROVADO->value];
 }

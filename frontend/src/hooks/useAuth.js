@@ -13,9 +13,14 @@ export function getDashboardPath(role) {
   return dashboards[role] || '/sage/login';
 }
 
+export function isDocumentResubmissionPath(path) {
+  return typeof path === 'string' && /^\/sage\/documentos\/\d+\/reenvio$/.test(path);
+}
+
 export function getPostLoginPath(role, requestedPath) {
   const dashboard = dashboards[role];
   if (!dashboard) return '/sage/login';
+  if (isDocumentResubmissionPath(requestedPath)) return requestedPath;
   if (role === 'aluno' || typeof requestedPath !== 'string') return dashboard;
 
   const pathname = requestedPath.split(/[?#]/)[0];

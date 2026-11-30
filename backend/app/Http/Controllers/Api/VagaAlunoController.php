@@ -55,6 +55,6 @@ class VagaAlunoController extends Controller
 
     private function consulta(): Builder
     {
-        return Vaga::query()->publicadas()->with(['empresa', 'curso']);
+        return Vaga::query()->publicadas()->withCount('candidaturasAprovadas as aprovados_count')->with(['empresa', 'curso']);
     }
 }

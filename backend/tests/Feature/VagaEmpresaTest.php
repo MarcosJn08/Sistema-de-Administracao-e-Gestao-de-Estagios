@@ -32,15 +32,10 @@ class VagaEmpresaTest extends TestCase
             ->assertCreated()->assertJsonPath('data.status', 'rascunho')->assertJsonPath('data.data_publicacao', null)
             ->assertJsonPath('data.candidaturas.total', 0)->json('data.id');
         $url = "/api/empresa/vagas/{$id}";
-        $this->patchJson("$url/status", ['status' => 'ativa'])->assertUnprocessable()->assertJsonValidationErrors('status');
         $this->putJson($url, ['horario' => '14h às 18h', 'bolsa' => 980.50, 'requisitos' => ['PHP', 'SQL']])
             ->assertOk()->assertJsonPath('data.horario', '14h às 18h')->assertJsonPath('data.bolsa', '980.50')
             ->assertJsonPath('data.requisitos.1', 'SQL');
 
-        $empresa->convenio->update([
-            'status' => StatusConvenio::ATIVO, 'data_inicio' => Convenio::hoje()->toDateString(),
-            'data_vencimento' => Convenio::hoje()->addYears(5)->toDateString(), 'homologado_em' => now(),
-        ]);
         $this->patchJson("$url/status", ['status' => 'ativa'])->assertOk()
             ->assertJsonPath('data.status', 'ativa')->assertJsonPath('data.publicada', true);
         $publicadaEm = $this->getJson($url)->assertOk()->json('data.data_publicacao');
@@ -92,7 +87,7 @@ class VagaEmpresaTest extends TestCase
             'status' => StatusConvenio::ATIVO, 'data_inicio' => Convenio::hoje()->subYears(5)->toDateString(),
             'data_vencimento' => Convenio::hoje()->subDay()->toDateString(), 'homologado_em' => now(),
         ]);
-        $this->patchJson("/api/empresa/vagas/{$id}/status", ['status' => 'ativa'])->assertUnprocessable()->assertJsonValidationErrors('status');
+        $this->patchJson("/api/empresa/vagas/{$id}/status", ['status' => 'ativa'])->assertForbidden();
         $empresa->convenio->update(['data_vencimento' => Convenio::hoje()->addDay()->toDateString()]);
         $curso->update(['status' => StatusCurso::INATIVO]);
         $this->patchJson("/api/empresa/vagas/{$id}/status", ['status' => 'ativa'])->assertUnprocessable()->assertJsonValidationErrors('curso_id');
@@ -118,9 +113,9 @@ class VagaEmpresaTest extends TestCase
         }
 
         $this->getJson("/api/empresa/vagas/{$id}")->assertOk()
-            ->assertJsonPath('data.candidaturas', ['total' => 3, 'em_analise' => 1, 'aprovados' => 1, 'reprovados' => 1]);
+            ->assertJsonPath('data.candidaturas', ['total' => 4, 'em_analise' => 1, 'aprovados' => 1, 'reprovados' => 1]);
         $this->getJson('/api/empresa/vagas?busca=nada')->assertOk()
-            ->assertJsonPath('data.total', 0)->assertJsonPath('data.metricas.candidatos_totais', 3);
+            ->assertJsonPath('data.total', 0)->assertJsonPath('data.metricas.candidatos_totais', 4);
         $this->putJson("/api/empresa/vagas/{$id}", ['curso_id' => $outroCurso->id])
             ->assertUnprocessable()->assertJsonValidationErrors('curso_id');
     }
@@ -132,7 +127,10 @@ class VagaEmpresaTest extends TestCase
             'cnpj' => $usuario->cnpj, 'razao_social' => 'Empresa de teste',
             'endereco_completo' => 'Rua de Teste, 12', 'representante_legal' => 'Representante Teste',
         ]);
-        $empresa->convenio()->create();
+        $empresa->convenio()->create([
+            'status' => StatusConvenio::ATIVO, 'data_inicio' => Convenio::hoje(),
+            'data_vencimento' => Convenio::hoje()->addYears(5), 'homologado_em' => now(),
+        ]);
 
         return $empresa;
     }
@@ -154,7 +152,9 @@ class VagaEmpresaTest extends TestCase
             'curso_id' => $curso->id, 'titulo' => 'Desenvolvimento Web', 'area' => 'Tecnologia',
             'modalidade' => 'hibrido', 'tipo_estagio' => 'nao_obrigatorio', 'localizacao' => 'Almenara - MG',
             'bolsa' => 900, 'carga_horaria_semanal' => 20, 'quantidade' => 1,
-            'descricao' => 'Apoio ao desenvolvimento em equipe.', 'requisitos' => ['PHP'], 'beneficios' => ['Seguro de vida'],
+            'descricao' => 'Apoio ao desenvolvimento em equipe.', 'atividades_principais' => 'Desenvolver sistemas.',
+            'numero_apolice' => 'AP-456', 'nome_seguradora' => 'Seguradora Teste',
+            'requisitos' => ['PHP'], 'beneficios' => ['Seguro de vida'],
         ];
     }
 }

@@ -1,30 +1,51 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert } from 'react-bootstrap';
+import { RefreshCw } from 'lucide-react';
 import useConsultaApi from '../../hooks/useConsultaApi.js';
+import useAuth from '../../hooks/useAuth.js';
 import api from '../../services/api.js';
-import { mensagemApi } from '../../services/vagas.js';
-import { nomesDocumentos, obterAnexoConvenio, statusConvenio } from '../../services/convenios.js';
+import { dataBr, mensagemApi } from '../../services/vagas.js';
+import { nomesAcoes, nomesDocumentos, obterAnexoConvenio, statusConvenio } from '../../services/convenios.js';
+import { validarDocumentoCadastro } from '../../utils/cadastroEmpresa.js';
+import StatusBadge from '../StatusBadge.jsx';
 import '../convenio/ModalAnaliseConvenio.css';
 
-function CorrecaoDadosEmpresa({ empresa, aoSalvar }) {
+const instrucoesStatus = {
+  PENDENTE_ANALISE: 'Sua proposta foi recebida e está aguardando análise pela Direção.',
+  AJUSTES_SOLICITADOS: 'Confira as pendências abaixo e corrija o que foi solicitado antes de reenviar.',
+  ATIVO: 'A Direção aprovou a proposta e o convênio está vigente.',
+  EXPIRADO: 'A vigência terminou. Procure o Núcleo de Estágio para orientações sobre a renovação.',
+  REJEITADO: 'A Direção rejeitou a proposta. Consulte o parecer antes de preparar um novo envio.',
+};
+
+function CorrecaoDadosEmpresa({ empresa, bloqueado }) {
   const campos = [
     ['ramo_atividade', 'Ramo de atividade'], ['telefone', 'Telefone com DDD'],
-    ['endereco', 'Rua / Avenida / Praça'], ['cidade', 'Cidade'], ['estado', 'UF'], ['cep', 'CEP'],
-    ...(empresa.tipo === 'juridica' ? [['representante_legal', 'Representante legal']] : []),
+    ['endereco', 'Rua / Avenida / Praça'], ['numero', 'Número'], ['bairro', 'Bairro'],
+    ['cidade', 'Cidade'], ['estado', 'UF'], ['cep', 'CEP'],
+    ...(empresa.tipo === 'juridica' ? [['nome_fantasia', 'Nome fantasia'], ['representante_legal', 'Representante legal'], ['cpf_representante', 'CPF do representante legal']] : []),
   ];
   const [valores, setValores] = useState(() => Object.fromEntries(campos.map(([campo]) => [campo, empresa[campo] || ''])));
+  const [salvos, setSalvos] = useState(valores);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
   const [sucesso, setSucesso] = useState('');
 
   async function salvar(evento) {
     evento.preventDefault();
+    if (salvando || bloqueado) return;
     setSalvando(true);
     setErro('');
+    setSucesso('');
     try {
-      const resposta = await api.put('/empresas/me', valores);
+      const atualizados = Object.fromEntries(Object.entries(valores).filter(([campo, valor]) => valor.trim() !== salvos[campo].trim()));
+      if (!Object.keys(atualizados).length) {
+        setSucesso('Não há alterações para salvar.');
+        return;
+      }
+      const resposta = await api.put('/empresas/me', atualizados);
+      setSalvos(valores);
       setSucesso(resposta.data.message || 'Dados atualizados.');
-      aoSalvar();
     } catch (falha) { setErro(mensagemApi(falha)); }
     finally { setSalvando(false); }
   }
@@ -32,19 +53,19 @@ function CorrecaoDadosEmpresa({ empresa, aoSalvar }) {
   return <form onSubmit={salvar} className="mt-4">
     <h3 className="h6">Corrigir dados cadastrais</h3>
     <div className="row g-3">{campos.map(([campo, rotulo]) => <label className="col-12 col-md-6" key={campo}>{rotulo}
-      <input className="form-control mt-1" required value={valores[campo]} onChange={(evento) => setValores((atuais) => ({ ...atuais, [campo]: evento.target.value }))} />
+      <input className="form-control mt-1" disabled={salvando || bloqueado} value={valores[campo]}
+        onChange={(evento) => setValores((atuais) => ({ ...atuais, [campo]: evento.target.value }))} />
     </label>)}</div>
     {erro && <Alert variant="danger" className="mt-3">{erro}</Alert>}
     {sucesso && <Alert variant="success" className="mt-3">{sucesso}</Alert>}
-    <button type="submit" className="btn btn-outline-success mt-3" disabled={salvando}>{salvando ? 'Salvando…' : 'Salvar correções'}</button>
+    <button type="submit" className="btn btn-outline-success mt-3" disabled={salvando || bloqueado}>{salvando ? 'Salvando…' : 'Salvar correções'}</button>
   </form>;
 }
 
-export default function ConvenioEmpresa() {
-  const lista = useConsultaApi('/convenios?per_page=1');
-  const id = lista.dados?.items?.[0]?.id;
-  const detalhe = useConsultaApi(id ? `/convenios/${id}` : null);
-  const cadastro = useConsultaApi('/empresas/me');
+export default function ConvenioEmpresa({ cadastro, aoReenviar, liberarNovaTentativa = false }) {
+  const { user } = useAuth();
+  const id = cadastro?.convenio?.id;
+  const detalhe = useConsultaApi(id ? `/convenios/${id}` : null, { escopo: user?.id });
   const convenio = detalhe.dados;
   const [arquivos, setArquivos] = useState({});
   const [confirmado, setConfirmado] = useState(false);
@@ -53,15 +74,27 @@ export default function ConvenioEmpresa() {
   const [sucesso, setSucesso] = useState('');
   const [previa, setPrevia] = useState(null);
   const previaUrl = useRef(null);
+  const requisicaoPrevia = useRef(null);
 
-  useEffect(() => () => { if (previaUrl.current) URL.revokeObjectURL(previaUrl.current); }, []);
+  useEffect(() => () => {
+    requisicaoPrevia.current?.abort();
+    if (previaUrl.current) URL.revokeObjectURL(previaUrl.current);
+  }, []);
 
-  if (lista.erro || detalhe.erro) return <Alert variant="danger">Não foi possível consultar o convênio. <button type="button" className="btn btn-link" onClick={() => { lista.recarregar(); detalhe.recarregar(); }}>Tentar novamente</button></Alert>;
-  if (!id) return lista.carregando ? <p role="status">Carregando convênio…</p> : null;
+  if (!id) return <Alert variant="info">
+    Não há uma proposta de convênio vinculada a esta conta. Se você já enviou o cadastro, confira se entrou com o mesmo e-mail ou procure o Núcleo de Estágio.
+  </Alert>;
+  if (detalhe.erro) return <Alert variant="danger" role="alert">{mensagemApi(detalhe.erro)}{' '}
+    <button type="button" className="btn btn-link" onClick={detalhe.recarregar}>Tentar novamente</button>
+  </Alert>;
   if (!convenio) return <p role="status">Carregando situação do convênio…</p>;
 
-  const podeReenviar = ['AJUSTES_SOLICITADOS', 'REJEITADO'].includes(convenio.status);
-  const decisao = (convenio.historico || []).find((item) => ['devolucao', 'rejeicao'].includes(item.acao));
+  const recebeuDecisao = ['AJUSTES_SOLICITADOS', 'REJEITADO'].includes(convenio.status);
+  const podeReenviar = convenio.status === 'AJUSTES_SOLICITADOS'
+    || (convenio.status === 'REJEITADO' && liberarNovaTentativa);
+  const acaoAtual = convenio.status === 'REJEITADO' ? 'rejeicao' : 'devolucao';
+  const decisao = convenio.historico?.find((item) => item.acao === acaoAtual);
+  const status = statusConvenio[convenio.status];
 
   async function baixar(documento) {
     try {
@@ -77,13 +110,18 @@ export default function ConvenioEmpresa() {
   }
 
   async function visualizar(documento) {
+    requisicaoPrevia.current?.abort();
+    const controller = new AbortController();
+    requisicaoPrevia.current = controller;
     try {
       setErro('');
-      const blob = await obterAnexoConvenio(id, documento.id);
+      const blob = await obterAnexoConvenio(id, documento.id, controller.signal);
+      if (controller.signal.aborted) return;
+      if (!['application/pdf', 'image/png', 'image/jpeg'].includes(blob.type)) throw new Error('Este arquivo não pode ser visualizado.');
       if (previaUrl.current) URL.revokeObjectURL(previaUrl.current);
       previaUrl.current = URL.createObjectURL(blob);
-      setPrevia({ url: previaUrl.current, nome: documento.nome });
-    } catch (falha) { setErro(mensagemApi(falha)); }
+      setPrevia({ url: previaUrl.current, nome: documento.nome, pdf: blob.type === 'application/pdf' });
+    } catch (falha) { if (!controller.signal.aborted) setErro(mensagemApi(falha)); }
   }
 
   async function reenviar(evento) {
@@ -95,6 +133,10 @@ export default function ConvenioEmpresa() {
       return;
     }
     if (!confirmado) { setErro('Confirme a autenticidade dos documentos.'); return; }
+    for (const arquivo of Object.values(arquivos).filter(Boolean)) {
+      const falha = validarDocumentoCadastro(arquivo, true);
+      if (falha) { setErro(falha); return; }
+    }
     const dados = new FormData();
     dados.append('declaracao', '1');
     Object.entries(arquivos).forEach(([tipo, arquivo]) => { if (arquivo) dados.append(tipo, arquivo); });
@@ -106,18 +148,28 @@ export default function ConvenioEmpresa() {
       setArquivos({});
       setConfirmado(false);
       formulario.reset();
-      lista.recarregar();
-      detalhe.recarregar();
+      aoReenviar();
     } catch (falha) { setErro(mensagemApi(falha)); }
     finally { setEnviando(false); }
   }
 
-  return <section className="card-tabela-empresa mb-4" aria-labelledby="convenio-empresa-titulo">
-    <h2 id="convenio-empresa-titulo" className="h4">Seu convênio</h2>
-    <p className="mb-2"><strong>Situação:</strong> {statusConvenio[convenio.status]?.rotulo || convenio.status}</p>
+  return <section className="cartao-sage p-3 p-md-4 mb-4" aria-labelledby="convenio-empresa-titulo">
+    <div className="d-flex align-items-start justify-content-between flex-wrap gap-3 mb-3">
+      <div>
+        <h2 id="convenio-empresa-titulo" className="h4 mb-1">{convenio.empresa.razao_social}</h2>
+        <p className="small text-secondary mb-0">Protocolo #{convenio.id} · Enviado em {dataBr(convenio.submetido_em)}</p>
+      </div>
+      <button type="button" className="btn btn-outline-success btn-sm d-inline-flex align-items-center gap-2" disabled={enviando || Object.values(arquivos).some(Boolean)}
+        onClick={aoReenviar}><RefreshCw size={15} aria-hidden="true" /> Atualizar situação</button>
+    </div>
+    <p className="mb-2"><strong>Situação:</strong>{' '}
+      <StatusBadge status={convenio.status === 'ATIVO' ? 'Aprovado · Vigente' : status?.rotulo || convenio.status} variante={status?.variante} />
+    </p>
+    <p>{instrucoesStatus[convenio.status]}</p>
+    {convenio.data_inicio && convenio.data_vencimento && <p>Vigência: {dataBr(convenio.data_inicio)} a {dataBr(convenio.data_vencimento)}.</p>}
     {sucesso && <Alert variant="success" role="status">{sucesso}</Alert>}
     {erro && <Alert variant="danger" role="alert">{erro}</Alert>}
-    {podeReenviar && <Alert variant={convenio.status === 'REJEITADO' ? 'danger' : 'warning'}>
+    {recebeuDecisao && <Alert variant={convenio.status === 'REJEITADO' ? 'danger' : 'warning'}>
       <strong>{convenio.status === 'REJEITADO' ? 'Proposta rejeitada' : 'Ajustes solicitados pela Direção'}</strong>
       {decisao?.parecer && <p className="mb-1 mt-2">Motivo: {decisao.parecer}</p>}
       {decisao?.itens_pendencia?.length > 0 && <ul className="mb-0">{decisao.itens_pendencia.map((item) => <li key={item}>{item}</li>)}</ul>}
@@ -133,20 +185,28 @@ export default function ConvenioEmpresa() {
       </li>)}
     </ul> : <p>Não há documentos anexados.</p>}
     {previa && <div className="mt-3">
-      <iframe className="analise-convenio-previa" src={previa.url} title={`Prévia de ${previa.nome}`} />
+      {previa.pdf ? <iframe className="analise-convenio-previa" src={previa.url} title={`Prévia de ${previa.nome}`} />
+        : <img src={previa.url} alt={`Prévia de ${previa.nome}`} className="img-fluid d-block" />}
       <button type="button" className="btn btn-outline-secondary btn-sm mt-2" onClick={() => { setPrevia(null); URL.revokeObjectURL(previaUrl.current); previaUrl.current = null; }}>Fechar prévia</button>
     </div>}
-    {podeReenviar && cadastro.dados && <CorrecaoDadosEmpresa key={cadastro.dados.id} empresa={cadastro.dados} aoSalvar={() => { cadastro.recarregar(); detalhe.recarregar(); }} />}
+    {podeReenviar && <CorrecaoDadosEmpresa key={cadastro.id} empresa={cadastro} bloqueado={enviando} />}
     {podeReenviar && <form onSubmit={reenviar} className="d-grid gap-3 mt-4">
       <h3 className="h6 mb-0">Enviar documentos corrigidos</h3>
       <label>Ficha cadastral ou convênio assinado (PDF)
-        <input className="form-control mt-1" type="file" accept=".pdf,application/pdf" onChange={(evento) => setArquivos((atuais) => ({ ...atuais, solicitacao_assinada: evento.target.files?.[0] }))} />
+        <input className="form-control mt-1" type="file" accept=".pdf,application/pdf" disabled={enviando} onChange={(evento) => setArquivos((atuais) => ({ ...atuais, solicitacao_assinada: evento.target.files?.[0] }))} />
       </label>
       <label>Termo de salubridade assinado (PDF)
-        <input className="form-control mt-1" type="file" accept=".pdf,application/pdf" onChange={(evento) => setArquivos((atuais) => ({ ...atuais, salubridade_assinada: evento.target.files?.[0] }))} />
+        <input className="form-control mt-1" type="file" accept=".pdf,application/pdf" disabled={enviando} onChange={(evento) => setArquivos((atuais) => ({ ...atuais, salubridade_assinada: evento.target.files?.[0] }))} />
       </label>
-      <label><input type="checkbox" checked={confirmado} onChange={(evento) => setConfirmado(evento.target.checked)} /> Confirmo que os arquivos estão assinados, autênticos e legíveis.</label>
+      <label><input type="checkbox" checked={confirmado} disabled={enviando} onChange={(evento) => setConfirmado(evento.target.checked)} /> Confirmo que os arquivos estão assinados, autênticos e legíveis.</label>
       <button className="btn btn-success" type="submit" disabled={enviando}>{enviando ? 'Enviando…' : 'Reenviar para análise'}</button>
     </form>}
+    {convenio.historico?.length > 0 && <details className="border-top mt-4 pt-3">
+      <summary className="fw-semibold">Histórico da proposta</summary>
+      <ul className="list-unstyled d-grid gap-2 mt-3 mb-0">{convenio.historico.map((evento) => <li key={evento.id}>
+        <strong>{nomesAcoes[evento.acao] ?? evento.acao}</strong> · {dataBr(evento.registrado_em)}
+        {evento.parecer && <p className="mb-0">{evento.parecer}</p>}
+      </li>)}</ul>
+    </details>}
   </section>;
 }

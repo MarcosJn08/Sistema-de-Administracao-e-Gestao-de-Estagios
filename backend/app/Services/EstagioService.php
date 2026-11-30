@@ -52,7 +52,11 @@ class EstagioService
                 }
                 $estagio->curso_id = $cursoId;
             }
-            app(ContratoEstagioService::class)->validar($estagio);
+            if ($estagio->status !== StatusEstagio::RASCUNHO || ($estagio->supervisor_empresa_id && $estagio->modalidade
+                && $estagio->data_inicio && $estagio->data_termino && $estagio->carga_horaria_diaria
+                && $estagio->carga_horaria_semanal && $estagio->meta_horas_tce)) {
+                app(ContratoEstagioService::class)->validar($estagio);
+            }
             $estagio->save();
 
             return $estagio;
@@ -111,6 +115,7 @@ class EstagioService
                 throw ValidationException::withMessages(['status' => 'Transição de status não permitida.']);
             }
             if ($destino === StatusEstagio::EM_ANDAMENTO) {
+                app(ContratoEstagioService::class)->validar($estagio);
                 if ($estagio->professor_orientador_id === null) {
                     throw ValidationException::withMessages(['professor_orientador_id' => 'Vincule um orientador antes de ativar o estágio.']);
                 }
@@ -120,15 +125,18 @@ class EstagioService
                 $empresa = EmpresaConcedente::whereKey($estagio->empresa_concedente_id)->lockForUpdate()->firstOrFail();
                 $orientador = ProfessorOrientador::whereKey($estagio->professor_orientador_id)->lockForUpdate()->firstOrFail();
                 $this->validarVinculos($empresa, $orientador, $estagio->aluno, $estagio->supervisor);
-                $tipos = [TipoDocumento::TCE->value, TipoDocumento::PLANO_ATIVIDADES->value, TipoDocumento::FICHA_MATRICULA->value];
+                $tipos = [TipoDocumento::TCE->value, TipoDocumento::PLANO_ATIVIDADES->value];
                 $aprovados = $estagio->documentos()->where('status', StatusDocumento::DEFERIDO)->whereIn('tipo', $tipos)->distinct()->count('tipo');
-                if ($aprovados !== count($tipos) || ! $estagio->apolice()->exists() || ! $estagio->plano()->exists()) {
-                    throw ValidationException::withMessages(['documentos' => 'A ativação exige TCE, plano de atividades e ficha de matrícula deferidos, além de apólice e plano cadastrados.']);
+                if ($aprovados !== count($tipos)) {
+                    throw ValidationException::withMessages(['documentos' => 'A ativação exige o TCE e o plano de estágio aprovados.']);
                 }
             }
-            if ($destino === StatusEstagio::CONCLUIDO && (! $estagio->relatorio()->where('aprovado', true)->exists()
-                || $estagio->aluno->cargaHorariaRestante() > 0)) {
-                throw ValidationException::withMessages(['status' => 'A conclusão exige relatório aprovado e carga horária do curso cumprida.']);
+            if ($destino === StatusEstagio::CONCLUIDO) {
+                $tiposFinais = ['TCE', 'PLANO_ATIVIDADES', 'RELATORIO_ESTAGIO', 'AVALIACAO_ALUNO', 'AVALIACAO_EMPRESA', 'CONTROLE_FREQUENCIA'];
+                $aprovados = $estagio->documentos()->whereIn('tipo', $tiposFinais)->where('status', StatusDocumento::DEFERIDO)->distinct()->count('tipo');
+                if (! $estagio->meta_horas_tce || $estagio->horasCumpridas() < (float) $estagio->meta_horas_tce || $aprovados !== count($tiposFinais)) {
+                    throw ValidationException::withMessages(['status' => 'A conclusão exige a meta de horas do TCE e todos os documentos do estágio concluídos.']);
+                }
             }
             if (in_array($destino, [StatusEstagio::EM_ANALISE, StatusEstagio::EM_ANDAMENTO], true)) {
                 app(ContratoEstagioService::class)->validar($estagio);

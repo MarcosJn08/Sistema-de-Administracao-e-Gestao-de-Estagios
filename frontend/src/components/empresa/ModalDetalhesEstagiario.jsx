@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, FileText, ArrowLeft, Plus, Check } from 'lucide-react';
 import api from '../../services/api.js';
-import SecaoFrequenciasMensais from '../frequencia/SecaoFrequenciasMensais.jsx';
+import SecaoFrequenciaDiaria from '../frequencia/SecaoFrequenciaDiaria.jsx';
 import './ModalDetalhesEstagiario.css';
 
 function ModalDetalhesEstagiario({
@@ -383,11 +383,7 @@ function ModalDetalhesEstagiario({
               </div>
 
               <div className="mt-4">
-                <SecaoFrequenciasMensais
-                  estagioId={estagiario.estagioId || estagiario.id}
-                  podeAprovar={true}
-                  podeEnviar={false}
-                />
+                <SecaoFrequenciaDiaria estagioId={estagiario.estagioId || estagiario.id} empresa />
               </div>
 
               <div className="modal-estagiario-voltar-card">

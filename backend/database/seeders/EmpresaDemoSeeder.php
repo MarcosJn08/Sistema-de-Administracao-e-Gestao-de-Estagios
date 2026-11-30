@@ -14,8 +14,10 @@ use App\Models\User;
 use App\Models\Vaga;
 use App\Services\ArquivosEmpresaService;
 use App\Services\ConvenioService;
+use App\Services\LandingPageService;
 use Database\Seeders\Support\CandidaturasDemo;
 use Database\Seeders\Support\PdfDemo;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Seeder;
 use RuntimeException;
 
@@ -23,34 +25,39 @@ class EmpresaDemoSeeder extends Seeder
 {
     private const ORIGEM = 'empresa_demo';
 
+    private const COMPLEMENTO_VAGAS = 'complemento_vagas_demo';
+
     private const CNPJ = '11222333000181';
 
     private const EMAIL_TECH = 'contato@techinovacoes.com.br';
 
     private const EMAIL_DEMO = 'empresa.demo@example.com';
 
-    public function run(ArquivosEmpresaService $arquivos, ConvenioService $convenios, CandidaturasDemo $candidaturas, ?int $turmaLocalId = null): void
+    public function run(ArquivosEmpresaService $arquivos, ConvenioService $convenios, CandidaturasDemo $candidaturas, LandingPageService $landingPage, ?int $turmaLocalId = null): void
     {
         if (! app()->environment(['local', 'testing'])) {
             throw new RuntimeException('Os dados de demonstração da empresa só podem ser carregados em local/testing.');
         }
 
-        $criouCenario = $arquivos->emTransacao(function (array &$gravados) use ($convenios, $candidaturas, $turmaLocalId): ?bool {
+        $atualizouCenario = $arquivos->emTransacao(function (array &$gravados) use ($convenios, $candidaturas, $turmaLocalId): ?bool {
+            $cadastroDemo = static fn (Builder $historico): Builder => $historico
+                ->where('acao', 'cadastro')->where('dados->origem', self::ORIGEM);
+            $contasLocais = User::query()->where('cnpj', self::CNPJ)->where('role', 'empresa')->lockForUpdate();
             $conta = $turmaLocalId === null
-                ? $this->contaDemo(self::EMAIL_DEMO, 'empresa', bloquear: true)
-                : User::query()->whereIn('email', [self::EMAIL_TECH, self::EMAIL_DEMO])->where('cnpj', self::CNPJ)
-                    ->where('role', 'empresa')->lockForUpdate()->first();
-            if ($conta === null || ($turmaLocalId !== null && ! $conta->canAuthenticate())) {
+                ? ($contasLocais->where('email', self::EMAIL_TECH)->whereHas('empresaConcedente.convenio.historico', $cadastroDemo)->first()
+                    ?? $this->contaDemo(self::EMAIL_DEMO, 'empresa', bloquear: true))
+                : $contasLocais->whereIn('email', [self::EMAIL_TECH, self::EMAIL_DEMO])->first();
+            if ($conta === null || ! $conta->canAuthenticate()) {
                 return null;
             }
             if ($conta->cnpj !== self::CNPJ) {
                 throw new RuntimeException('O CNPJ da conta empresa.demo@example.com não corresponde ao do AuthDemoSeeder.');
             }
 
-            if ($empresa = $conta->empresaConcedente()->first()) {
-                if ($empresa->convenio?->historico()->where('acao', 'cadastro')
-                    ->where('dados->origem', self::ORIGEM)->exists()) {
-                    return false;
+            if ($empresa = $conta->empresaConcedente()->lockForUpdate()->first()) {
+                $convenio = $empresa->convenio()->lockForUpdate()->first();
+                if ($convenio?->historico()->where($cadastroDemo)->exists()) {
+                    return $this->complementarCenario($convenio, $conta->id, $convenios);
                 }
 
                 if ($turmaLocalId !== null) {
@@ -84,18 +91,39 @@ class EmpresaDemoSeeder extends Seeder
             }
             $empresa = $this->criarEmpresa($conta, $diretor, $convenios, $gravados, $legada);
             $vaga = $this->criarVagas($empresa, $contaAluno);
+            $this->criarVagasComplementares($empresa->convenio, $vaga->curso_id, $conta->id, $convenios);
             $candidaturas->criar($vaga, $contaAluno, $gravados);
 
             return true;
         });
 
-        if ($criouCenario === null) {
+        if ($atualizouCenario === null) {
             $this->command?->warn('Cenário de empresa ignorado: contas demo indisponíveis ou cadastro existente fora da demonstração. Nenhum vínculo foi alterado.');
-        } else {
-            $this->command?->info($criouCenario
-                ? 'Cenário criado: empresa, convênio vigente, três documentos, quatro vagas e três candidaturas.'
-                : 'O cenário de empresa já foi carregado. Seus dados foram preservados.');
+
+            return;
         }
+        if ($atualizouCenario) {
+            $landingPage->invalidarCache();
+        }
+        $this->command?->info($atualizouCenario
+            ? 'Cenário de empresa carregado com seis vagas abertas.'
+            : 'O cenário de empresa já foi carregado. Seus dados foram preservados.');
+    }
+
+    private function complementarCenario(Convenio $convenio, int $autorId, ConvenioService $convenios): bool
+    {
+        if ($convenio->historico()->where('acao', self::COMPLEMENTO_VAGAS)->exists()) {
+            return false;
+        }
+
+        $cursosDasVagas = Vaga::query()->where('empresa_id', $convenio->empresa_id)->publicadas()->limit(2)->pluck('curso_id');
+        if ($cursosDasVagas->count() !== 1) {
+            return false;
+        }
+
+        $this->criarVagasComplementares($convenio, $cursosDasVagas->sole(), $autorId, $convenios);
+
+        return true;
     }
 
     private function empresaLegadaDoSeeder(EmpresaConcedente $empresa, User $conta): bool
@@ -212,7 +240,7 @@ class EmpresaDemoSeeder extends Seeder
             'data_vencimento' => $convenio->data_vencimento->toDateString(),
         ]);
 
-        return $empresa;
+        return $empresa->setRelation('convenio', $convenio);
     }
 
     private function criarVagas(EmpresaConcedente $empresa, User $contaAluno): Vaga
@@ -237,6 +265,25 @@ class EmpresaDemoSeeder extends Seeder
         }
 
         return $publicada;
+    }
+
+    private function criarVagasComplementares(Convenio $convenio, int $cursoId, int $autorId, ConvenioService $convenios): void
+    {
+        foreach ([
+            'Estágio em Desenvolvimento Mobile (Demo)',
+            'Estágio em Design de Interfaces (Demo)',
+            'Estágio em Banco de Dados (Demo)',
+            'Estágio em Segurança da Informação (Demo)',
+            'Estágio em Infraestrutura em Nuvem (Demo)',
+        ] as $titulo) {
+            Vaga::factory()->comStatus(StatusVaga::ATIVA)->create([
+                'empresa_id' => $convenio->empresa_id,
+                'curso_id' => $cursoId,
+                'titulo' => $titulo,
+            ]);
+        }
+
+        $convenios->registrar($convenio, $autorId, self::COMPLEMENTO_VAGAS, dados: ['origem' => self::ORIGEM]);
     }
 
     private function cursoDemo(): Curso

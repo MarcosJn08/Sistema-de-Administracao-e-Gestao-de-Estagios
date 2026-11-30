@@ -7,24 +7,17 @@
 <p>Olá, {{ $representante }}.</p>
 @switch($registro->acao)
     @case('devolucao')
-        <p>A Direção solicitou correções na sua proposta:</p>
-        @if ($registro->itens_pendencia)
-        <ul>
-        @foreach($registro->itens_pendencia as $item)
-            <li>{{ $item }}</li>
-        @endforeach
-        </ul>
-        @endif
-        <p>{{ $registro->parecer }}</p>
-        <p>Corrija as pendências antes de reenviar a proposta. Em caso de dúvida, procure o Núcleo de Estágio.</p>
+        <p>A Direção solicitou correções na sua proposta. Entre no SAGE para consultar o parecer
+        e as pendências antes de reenviar a documentação.</p>
         @break
     @case('rejeicao')
-        <p>A Direção rejeitou a proposta: {{ $registro->parecer }}</p>
+        <p>A Direção rejeitou a proposta.</p>
+        <p>Entre com a mesma conta para consultar o parecer e, se desejar, iniciar uma nova tentativa enviando a documentação corrigida.</p>
         @break
     @default
         <p>O convênio foi {{ $registro->acao === 'renovacao' ? 'renovado' : 'homologado' }}. Vencimento: {{ \Carbon\CarbonImmutable::parse($registro->dados['data_vencimento'])->format('d/m/Y') }}.</p>
 @endswitch
-<p><a href="{{ $url }}">Acessar o painel da empresa no SAGE</a></p>
+<p><a href="{{ $url }}">Conferir situação do convênio no SAGE</a></p>
 <p>IFNMG — Campus Almenara</p>
 </body>
 </html>

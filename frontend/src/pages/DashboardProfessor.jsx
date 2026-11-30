@@ -10,6 +10,7 @@ import StatusBadge from '../components/StatusBadge.jsx';
 import Button from "../components/Button/Button.jsx";
 import Paginacao from '../components/Paginacao.jsx';
 import DetalhesAluno from '../components/aluno/DetalhesAluno.jsx';
+import PedidosOrientacaoProfessor from '../components/orientador/PedidosOrientacaoProfessor.jsx';
 import useConsultaApi from '../hooks/useConsultaApi.js';
 import api from '../services/api.js';
 import { situacoesEstagio } from '../utils/gestaoAluno.js';
@@ -25,6 +26,7 @@ const STATUS_DOCUMENTO = {
   EM_ANALISE: 'Em análise',
   DEFERIDO: 'Deferido',
   NECESSITA_AJUSTES: 'Requer ajuste',
+  REJEITADO: 'Rejeitado',
   EXPIRADO: 'Expirado',
 };
 const TIPO_DOCUMENTO = {
@@ -55,6 +57,7 @@ function prepararVinculo(discente, estagio) {
     progresso: {
       horasConcluidas: discente.horas_curriculares,
       horasEstagio: estagio.horas_cumpridas,
+      horasProjeto: discente.horas_projetos_homologadas,
       metaHoras: discente.carga_horaria_exigida,
     },
     documentos: estagio.documentos.map((documento) => ({
@@ -128,18 +131,19 @@ export default function DashboardProfessor() {
     },
   ];
   const limparFiltros = () => { setBusca(''); setCurso(''); setPeriodo(''); setPagina(1); };
-  const atualizarAluno = async ({ tipo, documentoId, motivo }) => {
+  const atualizarAluno = async ({ tipo, documentoId, motivo, prazo }) => {
     const status = tipo === 'aprovar' ? 'DEFERIDO' : 'NECESSITA_AJUSTES';
     try {
       await api.patch('/estagios/' + alunoSelecionado.vinculoId + '/documentos/' + documentoId + '/analise', {
         status,
         observacoes: motivo?.trim() || null,
+        prazo_reenvio: prazo,
       });
       recarregar();
       recarregarMetricas();
     } catch (error) {
       if (error.status === 403) recarregar();
-      throw new Error(error.errors?.observacoes?.[0] || error.errors?.status?.[0] || error.message, { cause: error });
+      throw new Error(Object.values(error.errors || {}).flat().join(' ') || error.message, { cause: error });
     }
   };
 
@@ -152,8 +156,9 @@ export default function DashboardProfessor() {
             <h1 className="dashboard-professor-titulo">Gerenciar alunos</h1>
             <p className="text-secondary mb-0">Acompanhe os estágios vinculados à sua orientação</p>
           </div>
+          <PedidosOrientacaoProfessor aoAceitar={recarregar} />
           {carregando && <p role="status">Carregando seus discentes…</p>}
-          {erro && <Alert variant="danger" role="alert">{erro} <Button onClick={recarregar}>Tentar novamente</Button></Alert>}
+          {erro && <Alert variant="danger" role="alert">{erro.message} <Button onClick={recarregar}>Tentar novamente</Button></Alert>}
           {dados && <>
           <Row className="g-4 mb-4">{indicadores.map((indicador) => (
             <Col key={indicador.titulo} xs={12} sm={6} lg={3}><CardPequeno {...indicador} /></Col>

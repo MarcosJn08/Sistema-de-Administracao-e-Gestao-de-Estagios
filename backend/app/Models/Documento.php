@@ -30,6 +30,7 @@ class Documento extends Model
         'status' => StatusDocumento::class,
         'docusign_enviado_em' => 'datetime',
         'docusign_concluido_em' => 'datetime',
+        'prazo_reenvio' => 'date',
     ];
 
     public function estagio()

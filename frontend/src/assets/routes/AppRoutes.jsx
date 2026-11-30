@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import AuthProvider from '../../components/auth/AuthProvider.jsx';
 import PrivateRoute from '../../components/auth/PrivateRoute.jsx';
 import RoleRoute from '../../components/auth/RoleRoute.jsx';
+import AcessoEmpresa from '../../components/auth/AcessoEmpresa.jsx';
 import LandingPage from '../../pages/LandingPage.jsx';
 import PaginaNaoEncontrada from '../../pages/PaginaNaoEncontrada.jsx';
 import DashboardAluno from '../../pages/DashboardAluno.jsx';
@@ -19,6 +20,8 @@ import MeusEstagiosAluno from '../../pages/MeusEstagiosAluno.jsx';
 import DashboardDiretor from '../../pages/DashboardDiretor.jsx';
 import DashboardProfessor from '../../pages/DashboardProfessor.jsx';
 import DashboardEmpresa from '../../pages/DashboardEmpresa.jsx';
+import SituacaoConvenioEmpresa from '../../pages/SituacaoConvenioEmpresa.jsx';
+import ConvenioRejeitadoEmpresa from '../../pages/ConvenioRejeitadoEmpresa.jsx';
 import PainelAlunosDiretor from '../../pages/PainelAlunosDiretor.jsx';
 import PainelOrientadoresDiretor from '../../pages/PainelOrientadoresDiretor.jsx';
 import PainelConveniosDiretor from '../../pages/PainelConveniosDiretor.jsx';
@@ -28,6 +31,7 @@ import PerfilCandidato from '../../pages/PerfilCandidato.jsx';
 import MeusEstagiarios from '../../pages/MeusEstagiarios.jsx';
 import SupervisaoCampo from '../../pages/SupervisaoCampo.jsx';
 import EnviarDocumento from "../../pages/EnviarDocumento.jsx";
+import ReenviarDocumento from '../../pages/ReenviarDocumento.jsx';
 
 function AppRoutes() {
   return (
@@ -38,6 +42,7 @@ function AppRoutes() {
           <Route path="/sage" element={<LandingPage />} />
 
           <Route element={<PrivateRoute />}>
+            <Route path="/sage/documentos/:documentoId/reenvio" element={<ReenviarDocumento />} />
             <Route element={<RoleRoute roles={['aluno']} />}>
               <Route path="/sage/aluno" element={<DashboardAluno />} />
               <Route path="/sage/aluno/perfil" element={<PerfilAluno />} />
@@ -66,14 +71,18 @@ function AppRoutes() {
             </Route>
 
             <Route element={<RoleRoute roles={['empresa']} />}>
-              <Route path="/sage/empresa" element={<DashboardEmpresa />} />
-              <Route path="/sage/empresa/candidatos" element={<GestaoCandidatos />} />
-              <Route path="/sage/empresa/vagas/:vagaId/candidatos" element={<GestaoCandidatos />} />
-              <Route path="/sage/empresa/candidatos/:candidatoId" element={<PerfilCandidato />} />
-              <Route path="/sage/empresa/vagas/:vagaId/candidatos/:candidatoId" element={<PerfilCandidato />} />
-              <Route path="/sage/empresa/candidato/perfil" element={<PerfilCandidato />} />
-              <Route path="/sage/empresa/estagiarios" element={<MeusEstagiarios />} />
-              <Route path="/sage/empresa/estagiarios/:id" element={<MeusEstagiarios />} />
+              <Route element={<AcessoEmpresa />}>
+                <Route path="/sage/empresa" element={<DashboardEmpresa />} />
+                <Route path="/sage/empresa/convenio" element={<SituacaoConvenioEmpresa />} />
+                <Route path="/sage/empresa/convenio-rejeitado" element={<ConvenioRejeitadoEmpresa />} />
+                <Route path="/sage/empresa/candidatos" element={<GestaoCandidatos />} />
+                <Route path="/sage/empresa/vagas/:vagaId/candidatos" element={<GestaoCandidatos />} />
+                <Route path="/sage/empresa/candidatos/:candidatoId" element={<PerfilCandidato />} />
+                <Route path="/sage/empresa/vagas/:vagaId/candidatos/:candidatoId" element={<PerfilCandidato />} />
+                <Route path="/sage/empresa/candidato/perfil" element={<PerfilCandidato />} />
+                <Route path="/sage/empresa/estagiarios" element={<MeusEstagiarios />} />
+                <Route path="/sage/empresa/estagiarios/:id" element={<MeusEstagiarios />} />
+              </Route>
             </Route>
           </Route>
 

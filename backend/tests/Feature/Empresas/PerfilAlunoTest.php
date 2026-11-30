@@ -49,7 +49,7 @@ class PerfilAlunoTest extends CasoEmpresa
         $this->getJson('/api/aluno/perfil')->assertOk()->assertJsonPath('data.perfil', null)
             ->assertJsonPath('data.formacao.curso', 'Outro curso');
         $url = "/api/empresa/candidatos/{$inscricao->id}";
-        $this->autenticar($this->empresa()->user);
+        $this->autenticar($this->empresaVigente()->user);
         $this->getJson($url)->assertNotFound();
 
         $this->autenticar($empresa->user);

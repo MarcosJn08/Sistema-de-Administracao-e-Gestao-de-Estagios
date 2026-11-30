@@ -62,6 +62,12 @@ class UpdateUserRequest extends FormRequest
             'telefone'          => ['sometimes', 'nullable', 'string', 'max:30'],
             'maximoOrientandos' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:100'],
             'curso'             => ['sometimes', 'nullable', 'string', 'max:150'],
+            'curso_id'          => ['sometimes', 'required_with:turma_id', 'integer', Rule::exists('cursos', 'id')->where('status', 'ativo')],
+            'turma_id'          => ['sometimes', 'required_with:curso_id', 'integer', Rule::exists('turmas', 'id')->where('status', 'ativa'), function (string $attribute, mixed $value, \Closure $fail): void {
+                if ($value && $this->input('curso_id') && ! \App\Models\Turma::whereKey($value)->where('curso_id', $this->input('curso_id'))->exists()) {
+                    $fail('A turma selecionada não pertence ao curso informado.');
+                }
+            }],
         ];
     }
 

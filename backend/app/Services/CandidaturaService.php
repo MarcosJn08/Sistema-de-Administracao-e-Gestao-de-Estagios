@@ -43,8 +43,18 @@ class CandidaturaService
                     throw ValidationException::withMessages(['curriculo' => 'Esta vaga exige o envio de um currículo em PDF.']);
                 }
 
-                $candidatura = $registro->candidaturas()->create([
-                    'aluno_id' => $aluno->id,
+                $candidatura = $registro->candidaturas()->firstOrNew(['aluno_id' => $aluno->id]);
+                if ($candidatura->exists) {
+                    $anteriores = $candidatura->anexos()->pluck('path')->all();
+                    if ($candidatura->curriculo_path) {
+                        $anteriores[] = $candidatura->curriculo_path;
+                    }
+                    $candidatura->anexos()->delete();
+                    DB::afterCommit(static function () use ($anteriores) {
+                        rescue(fn () => Storage::disk('local')->delete($anteriores));
+                    });
+                }
+                $candidatura->fill([
                     'status' => StatusCandidatura::EM_ANALISE,
                     'carta_apresentacao' => $dados['carta_apresentacao'],
                     'curriculo_path' => $curriculo === null ? null : $this->arquivos->salvarCurriculo($curriculo, $gravados),
@@ -52,7 +62,7 @@ class CandidaturaService
                     'habilidades' => $dados['habilidades'] ?? [],
                     'resumo' => $dados['resumo'] ?? null,
                     'experiencia' => $dados['experiencia'] ?? null,
-                ]);
+                ])->save();
                 foreach ($dados['anexos'] ?? [] as $anexo) {
                     $this->arquivos->salvarAnexo($candidatura, $anexo, $gravados);
                 }
@@ -74,6 +84,7 @@ class CandidaturaService
             ->with(['vaga.empresa.convenio', 'vaga.curso', 'anexos', 'aluno.turma.curso'])
             ->when(isset($filtros['vaga_id']), fn (Builder $q) => $q->where('vaga_id', $filtros['vaga_id']))
             ->when(isset($filtros['status']), fn (Builder $q) => $q->where('status', $filtros['status']))
+            ->when($filtros['excluir_aprovadas'] ?? false, fn (Builder $q) => $q->where('status', '!=', StatusCandidatura::APROVADO))
             ->when(isset($filtros['busca']), fn (Builder $q) => $q->whereHas('vaga', fn (Builder $vaga) => VagaService::buscar($vaga, $filtros['busca'])))
             ->latest('data_candidatura')->latest('id');
     }

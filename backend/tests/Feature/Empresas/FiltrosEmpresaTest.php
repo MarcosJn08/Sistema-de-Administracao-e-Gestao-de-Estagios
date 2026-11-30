@@ -48,7 +48,7 @@ class FiltrosEmpresaTest extends CasoEmpresa
     public function test_listagens_rejeitam_filtros_e_paginacao_invalidos(string $rota, string $perfil, string $chave, mixed $valor): void
     {
         if ($perfil === 'empresa') {
-            $empresa = $this->empresa();
+            $empresa = $this->empresaVigente();
             $this->autenticar($empresa->user);
             if (str_contains($rota, '{vaga}')) {
                 $rota = str_replace('{vaga}', (string) $this->vaga($empresa, $this->curso())->id, $rota);

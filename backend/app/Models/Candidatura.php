@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Enums\StatusCandidatura;
+use App\Enums\StatusEstagio;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -23,6 +25,14 @@ class Candidatura extends Model
         'status' => StatusCandidatura::class, 'data_candidatura' => 'immutable_datetime', 'habilidades' => 'array',
     ];
 
+    public function scopeComAprovacaoVigente(Builder $query, int $alunoId): Builder
+    {
+        return $query->where('aluno_id', $alunoId)->where('status', StatusCandidatura::APROVADO)
+            ->whereDoesntHave('estagio', fn ($estagio) => $estagio->whereIn('status', [
+                StatusEstagio::CONCLUIDO, StatusEstagio::ENCERRADO, StatusEstagio::CANCELADO_DESVIO_FUNCAO,
+            ]));
+    }
+
     public function vaga(): BelongsTo
     {
         return $this->belongsTo(Vaga::class);
@@ -31,6 +41,11 @@ class Candidatura extends Model
     public function aluno(): BelongsTo
     {
         return $this->belongsTo(Aluno::class);
+    }
+
+    public function estagio()
+    {
+        return $this->hasOne(Estagio::class);
     }
 
     public function anexos(): HasMany

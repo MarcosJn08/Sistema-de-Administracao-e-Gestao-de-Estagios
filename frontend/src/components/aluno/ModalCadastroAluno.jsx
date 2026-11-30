@@ -5,8 +5,9 @@ import { mascararCampoAluno, validarCamposAluno } from '../../utils/camposAluno.
 import Button from '../Button/Button.jsx';
 import './ModalCadastroAluno.css';
 
-function ModalCadastroAluno({ aberto, cursos, aoCadastrar, aoFechar }) {
+function ModalCadastroAluno({ aberto, cursos, turmas, erroAcademico, aoCadastrar, aoFechar }) {
   const [camposInvalidos, setCamposInvalidos] = useState({});
+  const [cursoSelecionado, setCursoSelecionado] = useState('');
   const [erro, setErro] = useState('');
   const [carregando, setCarregando] = useState(false);
 
@@ -73,6 +74,7 @@ function ModalCadastroAluno({ aberto, cursos, aoCadastrar, aoFechar }) {
         }}>
           <p className="modal-cadastro-aluno-ajuda">O aluno será cadastrado inicialmente com a situação “Sem estágio”.</p>
           {erro && <p className="modal-cadastro-aluno-erro" role="alert">{erro}</p>}
+          {erroAcademico && <p className="modal-cadastro-aluno-erro" role="alert">{erroAcademico}</p>}
           <div className="modal-cadastro-aluno-formulario">
             <label>Nome completo
               <input {...campoProps('nome')} required maxLength={120} autoFocus />
@@ -99,11 +101,18 @@ function ModalCadastroAluno({ aberto, cursos, aoCadastrar, aoFechar }) {
               {feedback('telefone')}
             </label>
             <label>Curso
-              <select {...campoProps('curso')} defaultValue="" required>
+              <select {...campoProps('curso_id')} value={cursoSelecionado} required onChange={(evento) => setCursoSelecionado(evento.target.value)}>
                 <option value="" disabled>Selecione</option>
-                {cursos.map((curso) => <option key={curso} value={curso}>{curso}</option>)}
+                {cursos.map((curso) => <option key={curso.id} value={curso.id}>{curso.nome}</option>)}
               </select>
-              {feedback('curso')}
+              {feedback('curso_id')}
+            </label>
+            <label>Turma
+              <select {...campoProps('turma_id')} key={cursoSelecionado} defaultValue="" required disabled={!cursoSelecionado}>
+                <option value="" disabled>Selecione a turma</option>
+                {turmas.filter((turma) => String(turma.curso_id) === cursoSelecionado).map((turma) => <option key={turma.id} value={turma.id}>{turma.nome} · {turma.ano}/{turma.semestre}</option>)}
+              </select>
+              {feedback('turma_id')}
             </label>
             <label>Semestre
               <input {...campoProps('semestre')} type="number" min="1" max="20" defaultValue="1" required />
@@ -128,7 +137,7 @@ function ModalCadastroAluno({ aberto, cursos, aoCadastrar, aoFechar }) {
       </Modal.Body>
       <Modal.Footer>
         <Button tipo="botao-acao-contorno" onClick={fechar}>Cancelar</Button>
-        <button type="submit" form="cadastro-aluno-form" className="botao-sage-verde" disabled={carregando}>
+        <button type="submit" form="cadastro-aluno-form" className="botao-sage-verde" disabled={carregando || Boolean(erroAcademico)}>
           {carregando ? 'Cadastrando...' : 'Cadastrar aluno'}
         </button>
       </Modal.Footer>

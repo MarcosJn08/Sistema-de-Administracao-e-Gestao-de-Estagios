@@ -9,13 +9,14 @@ import { buscarStatusAssinaturas, iniciarAssinaturaDocuSign } from '../../utils/
 const status = {
   AGUARDANDO_ORIENTADOR: 'Aguardando análise do orientador',
   EM_ANALISE: 'Enviado ao diretor · Em análise',
-  DEFERIDO: 'Aprovado',
+  DEFERIDO: 'Concluído',
   NECESSITA_AJUSTES: 'Devolvido para correção',
+  REJEITADO: 'Rejeitado',
   PENDENTE: 'Pronto para envio',
   EXPIRADO: 'Expirado',
 };
 
-export default function DocumentosEstagio({ estagioId, outrosDocumentos = [], aoBaixarOutro }) {
+export default function DocumentosEstagio({ estagioId, outrosDocumentos = [], aoBaixarOutro, aoAtualizar, podeConcluir = false }) {
   const base = `/estagios/${estagioId}`;
   const [lista, setLista] = useState([]);
   const [erro, setErro] = useState('');
@@ -28,6 +29,7 @@ export default function DocumentosEstagio({ estagioId, outrosDocumentos = [], ao
   const [assinandoDocuSign, setAssinandoDocuSign] = useState(false);
   const [versao, setVersao] = useState(0);
   const [confirmacao, setConfirmacao] = useState(null);
+  const [podeFinalizar, setPodeFinalizar] = useState(false);
 
   useEffect(() => {
     if (window.location.search.includes('docusign=success')) {
@@ -39,7 +41,11 @@ export default function DocumentosEstagio({ estagioId, outrosDocumentos = [], ao
   useEffect(() => {
     const controller = new AbortController();
     api.get(`${base}/catalogo-documentos`, { signal: controller.signal })
-      .then(({ data }) => setLista(data.data))
+      .then(({ data }) => {
+        setLista(data.data);
+        setPodeFinalizar(['TCE', 'PLANO_ATIVIDADES', 'RELATORIO_ESTAGIO', 'AVALIACAO_ALUNO', 'AVALIACAO_EMPRESA', 'CONTROLE_FREQUENCIA']
+          .every((tipo) => data.data.some((item) => item.tipo === tipo && item.documento?.status === 'DEFERIDO')));
+      })
       .catch((error) => { if (!controller.signal.aborted) setErro(error.message); });
     return () => controller.abort();
   }, [base, versao]);
@@ -107,16 +113,28 @@ export default function DocumentosEstagio({ estagioId, outrosDocumentos = [], ao
     nome: item.nome,
     descricao: item.documento?.status === 'NECESSITA_AJUSTES' && item.documento.observacoes
       ? `O que corrigir: ${item.documento.observacoes}`
-      : item.documento?.observacoes || (!item.editavel && !item.documento && item.tipo === 'AVALIACAO_ALUNO'
-      ? 'Preenchimento disponível após cumprir a carga horária obrigatória.'
-      : 'Documento vinculado ao estágio.'),
-    status: status[item.documento?.status] || 'Pendente de preenchimento',
+      : item.tipo === 'CONTROLE_FREQUENCIA' && !item.documento
+        ? 'Disponível para envio à empresa após cumprir as horas do TCE.'
+      : item.tipo === 'CONTROLE_FREQUENCIA' && item.etapa === 'empresa' && item.documento?.status === 'PENDENTE'
+        ? 'A empresa deve baixar o controle, anexar seu PDF e encaminhar à direção.'
+      : item.tipo === 'AVALIACAO_EMPRESA' && item.etapa === 'aluno' && item.documento?.status === 'PENDENTE'
+        ? 'Baixe a avaliação da empresa, anexe seu PDF e depois encaminhe ao diretor.'
+      : item.tipo === 'RELATORIO_ESTAGIO' && !item.editavel && !item.documento
+        ? 'Preenchimento liberado quando as horas previstas no TCE forem cumpridas.'
+        : item.tipo === 'AVALIACAO_ALUNO' && !item.editavel && !item.documento
+          ? 'Preenchimento liberado quando as horas previstas no TCE forem cumpridas.'
+          : item.documento?.observacoes || 'Documento vinculado ao estágio.',
+    status: item.etapa === 'aluno' && item.documento?.status === 'PENDENTE' ? 'Aguardando aluno'
+      : item.etapa === 'empresa' && item.documento?.status === 'PENDENTE' ? 'Aguardando empresa'
+        : status[item.documento?.status] || 'Pendente de preenchimento',
     data: item.documento?.created_at && new Date(item.documento.created_at).toLocaleDateString('pt-BR'),
     acoes: ['Visualizar', 'Baixar PDF', 'Preencher campos', 'Anexar arquivo PDF', 'Encaminhar para análise'],
     acoesDesabilitadas: {
-      'Preencher campos': !item.editavel || item.tipo === 'PLANO_ATIVIDADES',
+      'Visualizar': item.tipo === 'CONTROLE_FREQUENCIA' && !item.documento,
+      'Baixar PDF': item.tipo === 'CONTROLE_FREQUENCIA' && !item.documento,
+      'Preencher campos': !item.editavel || item.tipo === 'PLANO_ATIVIDADES' || (item.tipo === 'AVALIACAO_EMPRESA' && item.etapa === 'aluno'),
       'Anexar arquivo PDF': !item.editavel,
-      'Encaminhar para análise': !item.editavel || item.documento?.status !== 'PENDENTE',
+      'Encaminhar para análise': !item.editavel || !item.pode_encaminhar || !['PENDENTE', 'NECESSITA_AJUSTES'].includes(item.documento?.status) || !item.documento?.arquivo_nome,
     },
     item,
   }));
@@ -146,6 +164,18 @@ export default function DocumentosEstagio({ estagioId, outrosDocumentos = [], ao
     <CardDocumentos titulo="Documentos do estágio" documentos={[...linhas, ...outrosDocumentos]}
       ocultarId
       exibirData acoesSomenteIcones aoClicarAcao={acionar} />
+    {lista.some((item) => item.tipo === 'CONTROLE_FREQUENCIA' && item.pode_iniciar) &&
+      <button type="button" className="btn btn-outline-success mb-3" disabled={ocupado} onClick={() => executar(async () => {
+        await api.post(`${base}/controle-frequencia/enviar-empresa`);
+        atualizar();
+        setConfirmacao({ id: Date.now(), mensagem: 'Controle de frequência enviado à empresa.' });
+      })}>Enviar controle de frequência à empresa</button>}
+    {podeConcluir && podeFinalizar && <button type="button" className="btn btn-success mb-3" disabled={ocupado}
+      onClick={() => executar(async () => {
+        await api.patch(`${base}/status`, { status: 'CONCLUIDO' });
+        setConfirmacao({ id: Date.now(), mensagem: 'Estágio concluído. Você já pode se candidatar a outras vagas.' });
+        aoAtualizar?.();
+      })}>Finalizar estágio</button>}
     {anexo && <Modal show onHide={() => setAnexo(null)} centered>
       <Modal.Header closeButton><Modal.Title>Anexar PDF</Modal.Title></Modal.Header>
       <Modal.Body>
@@ -172,6 +202,7 @@ export default function DocumentosEstagio({ estagioId, outrosDocumentos = [], ao
       <Modal.Header closeButton><Modal.Title>{editor.item.nome}</Modal.Title></Modal.Header>
       <Modal.Body>
         {erro && <Alert variant="danger">{erro}</Alert>}
+        {editor.item.tipo === 'RELATORIO_ESTAGIO' && <p className="text-secondary">Preencha as seções do relatório. Você pode salvar e voltar para continuar depois; use “Visualizar” para conferir o PDF.</p>}
         <form id="campos-documento-estagio" onSubmit={salvar}>
           {!editor.campos.length && <p>Todos os campos disponíveis já estão preenchidos.</p>}
           {editor.campos.map((campo) => {
@@ -187,7 +218,8 @@ export default function DocumentosEstagio({ estagioId, outrosDocumentos = [], ao
                 <option value="">Selecione</option>
                 {campo.opcoes.map((opcao) => <option key={opcao}>{opcao}</option>)}
               </select> : campo.percentual ? <input className="form-control" type="number" min="0" max="100" {...props} />
-                : <textarea className="form-control" rows={2} maxLength={2000} {...props} />}
+                : <textarea className="form-control" rows={editor.item.tipo === 'RELATORIO_ESTAGIO' ? 8 : 2}
+                  maxLength={editor.item.tipo === 'RELATORIO_ESTAGIO' ? 20000 : 2000} {...props} />}
             </label>;
           })}
         </form>

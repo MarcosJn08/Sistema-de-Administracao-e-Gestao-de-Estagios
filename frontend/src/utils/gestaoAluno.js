@@ -3,7 +3,7 @@ import api from '../services/api.js';
 export const assinaturaPartes = { empresa: 'Empresa', aluno: 'Aluno', direcao: 'Direção' };
 
 export const situacoesEstagio = {
-  RASCUNHO: 'Rascunho',
+  RASCUNHO: 'Em preparação',
   EM_ANALISE: 'Em análise',
   EM_ANDAMENTO: 'Em estágio ativo',
   CONCLUIDO: 'Concluído',
@@ -21,6 +21,25 @@ export async function finalizarEstagio(estagioId, acao) {
   } catch (error) {
     throw new Error(error.errors?.[campo]?.[0] || error.errors?.status?.[0] || error.message, { cause: error });
   }
+}
+
+export async function analisarAproveitamentoProjeto(id, { status, parecer, horas_homologadas }) {
+  try {
+    const { data } = await api.post(`/aproveitamento-projetos/${id}/analisar`, {
+      status,
+      parecer: parecer.trim(),
+      ...(status === 'HOMOLOGADO' ? { horas_homologadas } : {}),
+    });
+    return data.data;
+  } catch (error) {
+    const mensagem = Object.values(error.errors ?? {}).flat()[0] || error.message;
+    throw new Error(mensagem, { cause: error });
+  }
+}
+
+export async function baixarAnexoProjeto(id, anexo) {
+  const { data } = await api.get(`/aproveitamento-projetos/${id}/anexos/${anexo}`, { responseType: 'blob' });
+  baixarArquivo(data, `${anexo}-projeto-${id}.pdf`);
 }
 
 export function exigeHomologacaoFinal(documento) {
@@ -90,7 +109,6 @@ export function aplicarAcaoAluno(aluno, acao, { perfil, alunos = [] } = {}) {
   }
   const agora = new Date().toISOString();
   const motivo = String(acao.motivo || '').trim();
-  const estagioEditavel = aluno.estagio && !['Encerrado', 'Concluído'].includes(aluno.situacao);
 
   switch (acao.tipo) {
     case 'cadastro': {
@@ -102,15 +120,6 @@ export function aplicarAcaoAluno(aluno, acao, { perfil, alunos = [] } = {}) {
         throw new Error('Esta matrícula já pertence a outro aluno.');
       }
       return { ...aluno, ...campos };
-    }
-    case 'horas': {
-      if (aluno.modalidade !== 'Ensino Médio Integrado') throw new Error('Esta validação está disponível para o Ensino Médio Integrado.');
-      if (!estagioEditavel || aluno.progresso.homologadoEm) throw new Error('A carga horária não está disponível para alteração.');
-      const horas = Number(acao.horas);
-      if (String(acao.horas).trim() === '' || !Number.isFinite(horas) || horas < 0 || horas > 40) throw new Error('O total de projetos deve estar entre 0 e 40 horas.');
-      if (!motivo) throw new Error('Informe o projeto e a justificativa da validação.');
-      return { ...aluno, progresso: { ...aluno.progresso, horasProjeto: horas,
-        horasConcluidas: aluno.progresso.horasEstagio + horas, justificativaProjetos: motivo, projetosValidadosEm: agora } };
     }
     case 'homologar':
       if (!podeHomologarHoras(aluno)) throw new Error('É necessário atingir a carga horária obrigatória para homologar.');
@@ -143,10 +152,14 @@ export function aplicarAcaoAluno(aluno, acao, { perfil, alunos = [] } = {}) {
 
 export function baixarPreviaCertidao(aluno) {
   const texto = `SAGE — PRÉVIA DA CERTIDÃO DE CARGA HORÁRIA\nSem validade oficial ou assinatura digital.\n\nAluno: ${aluno.nome}\nMatrícula: ${aluno.matricula}\nCurso: ${aluno.curso}\nEmpresa: ${aluno.estagio?.empresa || 'Não informada'}\n\nCarga horária cumprida: ${aluno.progresso.horasConcluidas}h\nHoras de estágio: ${aluno.progresso.horasEstagio}h\nAproveitamento de projetos: ${aluno.progresso.horasProjeto}h\nCarga horária obrigatória: ${aluno.progresso.metaHoras}h\n\nPrévia gerada em: ${new Date().toLocaleDateString('pt-BR')}\nA emissão oficial depende da homologação e assinatura no sistema institucional.`;
-  const url = URL.createObjectURL(new Blob([texto], { type: 'text/plain;charset=utf-8' }));
+  baixarArquivo(new Blob([texto], { type: 'text/plain;charset=utf-8' }), `previa-certidao-aluno-${aluno.id}.txt`);
+}
+
+function baixarArquivo(arquivo, nome) {
+  const url = URL.createObjectURL(arquivo);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `previa-certidao-aluno-${aluno.id}.txt`;
+  link.download = nome;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
