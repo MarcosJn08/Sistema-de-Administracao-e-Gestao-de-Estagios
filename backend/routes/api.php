@@ -163,6 +163,7 @@ Route::middleware(['auth:sanctum', 'ativo', 'throttle:api', ExigeConvenioEmpresa
     Route::post('/estagios/{estagio}/encerrar', [EncerramentoEstagioController::class, 'encerrar'])->whereNumber('estagio');
     Route::get('/diretor/documentos-estagio', [DocumentoController::class, 'recebidos']);
     Route::get('/estagios/{estagio}/catalogo-documentos', [DocumentoController::class, 'catalogo']);
+    Route::post('/estagios/{estagio}/controle-frequencia/enviar-empresa', [DocumentoController::class, 'iniciarControle']);
     Route::match(['get', 'patch'], '/estagios/{estagio}/modelos-documentos/{tipo}', [DocumentoController::class, 'modelo']);
     Route::post('/estagios/{estagio}/documentos/arquivo', [DocumentoController::class, 'anexar']);
     Route::post('/estagios/{estagio}/documentos/{documento}/encaminhar', [DocumentoController::class, 'encaminhar']);
@@ -174,6 +175,7 @@ Route::middleware(['auth:sanctum', 'ativo', 'throttle:api', ExigeConvenioEmpresa
     Route::get('/estagios/{estagio}/documentos/{documento}/historico', [DocumentoController::class, 'history']);
     Route::get('/estagios/{estagio}/documentos/{documento}/download', [DocumentoController::class, 'download']);
     Route::get('/estagios/{estagio}/frequencias', [FrequenciaController::class, 'index']);
+    Route::get('/estagios/{estagio}/controle-frequencia', [FrequenciaController::class, 'controle']);
     Route::post('/estagios/{estagio}/frequencias', [FrequenciaController::class, 'store']);
     Route::put('/estagios/{estagio}/frequencias/{frequencia}', [FrequenciaController::class, 'update']);
     Route::post('/estagios/{estagio}/frequencias/{frequencia}/assinatura', [FrequenciaController::class, 'sign']);

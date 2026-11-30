@@ -92,15 +92,19 @@ class EstagioContratoTest extends TestCase
         $this->criar(['data_inicio' => now()->addMonths(2)->toDateString(), 'data_termino' => now()->addMonths(3)->toDateString()])->assertCreated();
     }
 
-    public function test_teto_frequencia_e_reducao_do_contrato(): void
+    public function test_horas_excedentes_sao_registradas_mas_nao_contam_no_tce(): void
     {
         $id = $this->criar(['meta_horas_tce' => 2])->assertCreated()->json('data.id');
         Estagio::findOrFail($id)->update(['status' => StatusEstagio::EM_ANDAMENTO]);
         $url = '/api/estagios/'.$id.'/frequencias';
         $f = $this->actingAs($this->alunoUser, 'sanctum')->postJson($url, ['data' => today()->toDateString(), 'hora_entrada' => '08:00', 'hora_saida' => '10:00'])->assertCreated()->json('data.id');
-        $this->postJson($url, ['data' => today()->subDay()->toDateString(), 'hora_entrada' => '08:00', 'hora_saida' => '08:01'])->assertUnprocessable();
+        $extra = $this->postJson($url, ['data' => today()->subDay()->toDateString(), 'hora_entrada' => '08:00', 'hora_saida' => '09:00'])->assertCreated()->json('data.id');
         $this->actingAs($this->supervisorUser, 'sanctum')->postJson($url.'/'.$f.'/assinatura')->assertOk();
-        $this->actingAs($this->diretor, 'sanctum')->putJson('/api/estagios/'.$id, ['meta_horas_tce' => 1])->assertUnprocessable();
+        $this->postJson($url.'/'.$extra.'/assinatura')->assertOk();
+        $this->getJson($url)->assertOk()->assertJsonPath('data.horas_registradas', 3)->assertJsonPath('data.horas_cumpridas', 2);
+        $this->assertEquals(2, Aluno::findOrFail($this->payload['aluno_id'])->carga_horaria_cumprida);
+        $this->actingAs($this->diretor, 'sanctum')->putJson('/api/estagios/'.$id, ['meta_horas_tce' => 1])->assertOk()
+            ->assertJsonPath('data.horas_registradas', 3)->assertJsonPath('data.horas_cumpridas', 1);
     }
 
     public function test_supervisor_limite_de_dez_alunos_e_filtro_empresa(): void

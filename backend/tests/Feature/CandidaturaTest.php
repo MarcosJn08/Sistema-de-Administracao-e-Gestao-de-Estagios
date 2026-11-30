@@ -171,7 +171,7 @@ class CandidaturaTest extends TestCase
                 $this->autenticar($aluno->usuario);
                 $this->getJson('/api/estagios/'.$estagio->id)->assertOk()
                     ->assertJsonPath('data.candidatura_id', $id)->assertJsonPath('data.status', 'RASCUNHO');
-                $this->getJson('/api/estagios/'.$estagio->id.'/catalogo-documentos')->assertOk()->assertJsonCount(4, 'data');
+                $this->getJson('/api/estagios/'.$estagio->id.'/catalogo-documentos')->assertOk()->assertJsonCount(6, 'data');
                 $campos = $this->getJson('/api/estagios/'.$estagio->id.'/modelos-documentos/TCE')->assertOk()->json('data');
                 $this->assertSame('08:00 às 12:00', collect($campos)->firstWhere('rotulo', 'Horários de trabalho')['valor']);
                 $this->getJson('/api/aluno/candidaturas?excluir_aprovadas=1')->assertOk()->assertJsonPath('data.total', 0);
@@ -286,6 +286,7 @@ class CandidaturaTest extends TestCase
             ->assertOk()->assertJsonPath('data.etapa', 'empresa');
         $this->autenticar($base->empresa->user);
         $this->getJson($baseDocumentos.'/catalogo-documentos')->assertOk()->assertJsonPath('data.1.editavel', true);
+        $this->postJson("$baseDocumentos/documentos/$documentoId/encaminhar")->assertUnprocessable()->assertJsonValidationErrors('arquivo');
         $this->post($baseDocumentos.'/documentos/arquivo', ['tipo' => 'TCE', 'arquivo' => $arquivo()])->assertCreated()->assertJsonPath('data.id', $documentoId);
         $this->postJson("$baseDocumentos/documentos/$documentoId/encaminhar")->assertOk();
         $this->autenticar($aluno->usuario);

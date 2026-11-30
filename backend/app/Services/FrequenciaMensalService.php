@@ -134,6 +134,11 @@ class FrequenciaMensalService
                     'frequencia' => ['Esta folha de frequência já foi aprovada anteriormente.'],
                 ]);
             }
+            $inicio = Carbon::create($folha->ano_competencia, $folha->mes_competencia, 1)->startOfMonth()->toDateString();
+            $fim = Carbon::create($folha->ano_competencia, $folha->mes_competencia, 1)->endOfMonth()->toDateString();
+            if ($estagio->frequencias()->where('assinado_supervisor', true)->whereBetween('data', [$inicio, $fim])->exists()) {
+                throw ValidationException::withMessages(['frequencia' => 'Este mês já tem presenças diárias confirmadas. As horas não podem ser contadas novamente pela folha mensal.']);
+            }
 
             $orientadorId = $user->professor?->id;
             if ($orientadorId === null && $user->role === 'diretor') {
