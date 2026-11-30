@@ -68,6 +68,8 @@ class Vaga extends Model
     public function scopePublicadas(Builder $query): Builder
     {
         return $query->where('status', StatusVaga::ATIVA)
+            ->where('quantidade', '>', Candidatura::query()->selectRaw('count(*)')
+                ->whereColumn('vaga_id', 'vagas.id')->where('status', StatusCandidatura::APROVADO))
             ->whereHas('empresa.convenio', fn (Builder $q) => $q->vigentes())
             ->whereHas('curso', fn (Builder $q) => $q->where('status', StatusCurso::ATIVO));
     }
@@ -76,7 +78,13 @@ class Vaga extends Model
     {
         return $this->status === StatusVaga::ATIVA
             && $this->curso->status === StatusCurso::ATIVO
-            && ($this->empresa->convenio?->estaVigente() ?? false);
+            && ($this->empresa->convenio?->estaVigente() ?? false)
+            && $this->lugaresDisponiveis() > 0;
+    }
+
+    public function lugaresDisponiveis(): int
+    {
+        return max(0, $this->quantidade - ($this->aprovados_count ?? $this->candidaturasAprovadas()->count()));
     }
 
     public function scopeComMetricas(Builder $query): Builder

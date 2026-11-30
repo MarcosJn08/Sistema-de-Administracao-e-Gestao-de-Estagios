@@ -92,7 +92,7 @@ class SwaggerEmpresaTest extends TestCase
             }
         }
 
-        $this->assertCount(34, $operacoesEsperadas);
+        $this->assertCount(35, $operacoesEsperadas);
         $this->assertEqualsCanonicalizing($operacoesEsperadas, $operacoesDocumentadas);
         $this->assertSame($ids, array_unique($ids), 'IDs de operação devem ser únicos.');
     }

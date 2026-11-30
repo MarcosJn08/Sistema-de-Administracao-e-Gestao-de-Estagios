@@ -14,6 +14,8 @@ php artisan serve
 
 O comando de criação do diretor solicita a senha de forma oculta. Não há senha administrativa padrão. O seeder é opcional (`php artisan db:seed`), idempotente e executa apenas em `local`/`testing`; cria curso, turma e empresa de demonstração, sem contas de acesso. Contas antigas não são removidas: se o antigo `admin@sage.test` já existir, altere sua senha ou desative-o.
 
+Para entregar notificações de documentos, configure `FRONTEND_URL` com a origem pública da SPA e o transporte Laravel Mail (`MAIL_MAILER`, credenciais do provedor e remetente). Após as migrations, mantenha um worker supervisionado para essa fila: `php artisan queue:work documentos --queue=documentos`. Este worker é separado do worker da fila padrão. Se o host não aceitar timeout de jobs (por exemplo, Windows), configure também um timeout de conexão/SMTP menor do que o `retry_after` de 90 segundos.
+
 Configure `CORS_ALLOWED_ORIGINS` com as origens do front-end separadas por vírgula. A autenticação usa token, sem cookies de sessão cross-origin. Todas as requisições protegidas precisam de `Authorization: Bearer <token>`. O token expira em 120 minutos por padrão (configurável por `SANCTUM_TOKEN_EXPIRATION`, em minutos); logout revoga o token atual. Alterar senha ou desativar a conta revoga todos os tokens. Usuários inativos são bloqueados mesmo quando ainda possuem um token.
 
 ## Convenções da API
@@ -119,7 +121,7 @@ Contas vinculadas devem estar ativas e com o perfil correspondente. Vínculos j�
 | POST | `/api/estagios` | Diretor ou empresa vinculada: criar contrato com termo formalizado |
 | GET | `/api/estagios/{estagio}` | Diretor ou participante vinculado: detalhes |
 | PUT, PATCH | `/api/estagios/{estagio}` | Diretor: atualizar parâmetros contratuais |
-| PATCH | `/api/estagios/{estagio}/status` | Diretor: mudar estado com `status` e, quando exigido, `motivo` |
+| PATCH | `/api/estagios/{estagio}/status` | Direção: mudar estado ou homologar conclusão; aluno titular: solicitar `CONCLUIDO` |
 | POST | `/api/estagios/{id}/cancelar-desvio-funcao` | Diretor ou orientador vinculado aplica a RN08 com `justificativa_pedagogica` |
 | POST | `/api/estagios/{id}/encerrar` | Diretor encerra administrativamente com `motivo` |
 
@@ -165,16 +167,17 @@ Frequências pendentes e assinadas reservam horas para os limites diário, seman
 | `RASCUNHO` | `EM_ANALISE`, `EM_ANDAMENTO`, `ENCERRADO` |
 | `EM_ANALISE` | `EM_ANDAMENTO`, `ENCERRADO`, `CANCELADO_DESVIO_FUNCAO` |
 | `EM_ANDAMENTO` | `CONCLUIDO`, `ENCERRADO`, `CANCELADO_DESVIO_FUNCAO` |
-| `CONCLUIDO`, `ENCERRADO`, `CANCELADO_DESVIO_FUNCAO` | Nenhum |
+| `CONCLUIDO` | Sem mudança de estado; a Direção pode homologar a conclusão |
+| `ENCERRADO`, `CANCELADO_DESVIO_FUNCAO` | Nenhum |
 
-Ativar exige TCE, plano de atividades e ficha de matrícula deferidos, apólice e plano estruturado cadastrados, período não terminado, vínculos válidos e capacidade disponível. Concluir exige relatório aprovado e carga horária do curso cumprida pelo aluno.
+Para ativar, o estágio precisa de TCE e plano de atividades deferidos, vínculos válidos e período vigente. A conclusão, solicitada pelo aluno titular ou pela Direção, exige a meta de horas do TCE cumprida e os documentos finais deferidos. A homologação, exclusiva da Direção, verifica também a carga curricular do aluno e libera a certidão oficial. Veja [Certidão e TCE em PDF](../docs/documentos-oficiais-estagio.md).
 
 ### Reprovação pedagógica e encerramento administrativo
 
 - `POST /api/estagios/{id}/cancelar-desvio-funcao` aplica a RN08 por desvio de função ou incompatibilidade com o PPC a um estágio submetido para análise pedagógica (`EM_ANALISE`) ou em `EM_ANDAMENTO`. O Diretor ou o Professor Orientador atribuído envia `justificativa_pedagogica`, com 20 a 2.000 caracteres. O novo estado é `CANCELADO_DESVIO_FUNCAO`. A transação registra também a notificação pendente. Após o commit, a notificação é encaminhada à fila configurada no SAGE. Se o enfileiramento falhar, o agendador tenta novamente a cada cinco minutos. Para reprocessar manualmente, use `php artisan estagios:reprocessar-notificacoes-cancelamento`. Mantenha o scheduler e o worker de fila ativos.
 - `POST /api/estagios/{id}/encerrar` aceita `RASCUNHO`, `EM_ANALISE` e `EM_ANDAMENTO`. Somente o Diretor pode enviar o `motivo` formal obrigatório, de até 2.000 caracteres. O novo estado é `ENCERRADO`.
 
-As duas operações registram estado anterior, novo estado, autor, justificativa e data em `historico_estagios`. O resultado das rotas `POST` é `200` com o estágio atualizado e `data.horas_curriculares`. Repetir uma solicitação válida para o mesmo estado preserva o primeiro registro e não cria outra notificação. A rota `PATCH /api/estagios/{estagio}/status` continua exclusiva do Diretor e usa as mesmas regras de transição. Para o cancelamento, o Diretor envia o parecer no campo `motivo`, com 20 a 2.000 caracteres.
+As duas operações registram estado anterior, novo estado, autor, justificativa e data em `historico_estagios`. O resultado das rotas `POST` é `200` com o estágio atualizado e `data.horas_curriculares`. Repetir uma solicitação válida para o mesmo estado preserva o primeiro registro e não cria outra notificação. Na rota `PATCH /api/estagios/{estagio}/status`, o aluno titular só pode solicitar `CONCLUIDO`; as demais transições são exclusivas da Direção. Para o cancelamento, o Diretor envia o parecer no campo `motivo`, com 20 a 2.000 caracteres.
 
 ### Permissões dos participantes
 
@@ -182,7 +185,7 @@ As duas operações registram estado anterior, novo estado, autor, justificativa
 |---|---|---|---|---|
 | Consultar estágio/documentos/frequências | Sim | Sim | Sim | Sim |
 | Criar contrato | Sim | Não | Não | Sim, para o próprio vínculo |
-| Atualizar contrato / mudar status | Sim | Não | Não | Não |
+| Atualizar contrato / mudar status | Sim | Apenas concluir o próprio estágio | Não | Não |
 | Cancelar por desvio de função (RN08) | Sim | Não | Sim | Não |
 | Encerrar administrativamente | Sim | Não | Não | Não |
 | Enviar documentos / lançar frequência / salvar complementos | Sim | Sim | Não | Não |
@@ -196,15 +199,21 @@ Conhecer o ID não concede acesso. Documento e frequência devem pertencer ao es
 
 | Método | Endpoint | Corpo / resultado |
 |---|---|---|
+| POST | `/api/documentos` | Multipart: `tipo`, `arquivo` (PDF até 10 MiB), `estagio_id` (omita apenas para a ficha de matrícula do aluno); retorna 201 |
+| PATCH | `/api/documentos/{documento}/analise` | `status`: `aprovado`, `correcao_solicitada` ou `rejeitado`; `motivo` obrigatório para correção ou rejeição (10 a 2.000 caracteres); `prazo_reenvio` opcional (`AAAA-MM-DD`) na correção |
+| GET | `/api/documentos/{documento}/reenvio` | Retorna o parecer, o prazo (quando informado) e as opções de reenvio ao responsável |
+| POST | `/api/documentos/{documento}/reenvio` | Multipart com o PDF corrigido; o controle gerado pelo SAGE dispensa anexo quando devolvido ao aluno |
 | GET | `/api/estagios/{estagio}/documentos` | Metadados paginados, sem caminho de armazenamento |
 | POST | `/api/estagios/{estagio}/documentos` | Multipart: `tipo` e `arquivo` PDF até 10 MiB; retorna 201 |
-| PATCH | `/api/estagios/{estagio}/documentos/{documento}/analise` | `status`: `DEFERIDO` ou `NECESSITA_AJUSTES`; ajustes exigem `observacoes` |
+| PATCH | `/api/estagios/{estagio}/documentos/{documento}/analise` | Aceita também os nomes legados `DEFERIDO`, `NECESSITA_AJUSTES` e `observacoes` |
 | GET | `/api/estagios/{estagio}/documentos/{documento}/historico` | Histórico de submissão/análise; `page`, 20 registros por página |
 | GET | `/api/estagios/{estagio}/documentos/{documento}/download` | Download privado autorizado |
 
 Tipos: `TCE`, `PLANO_ATIVIDADES`, `FICHA_MATRICULA`, `RELATORIO_PARCIAL`, `RELATORIO_FINAL`, `FOLHA_FREQUENCIA`.
 
-Uploads entram em `EM_ANALISE`. Um documento em análise/deferido bloqueia outro do mesmo tipo; após ajustes, envie uma nova versão. A análise só é permitida para documento em análise e estágio não finalizado. Arquivos ficam em `storage/app/private/documentos`, sem URL pública ou necessidade de `storage:link`.
+Uma submissão direta entra em `EM_ANALISE` ou `AGUARDANDO_ORIENTADOR`, conforme a etapa. Documentos com etapas sequenciais continuam usando o catálogo e só passam à etapa seguinte prevista. Um documento em análise, deferido ou rejeitado definitivamente bloqueia outro do mesmo tipo no mesmo fluxo. Após devolução, só o dono/responsável atual pode reenviar o documento. Arquivos ficam em `storage/app/private/documentos`, sem URL pública.
+
+A submissão, o reenvio e a decisão registram histórico e enfileiram a notificação no mesmo banco da transação. Rascunhos e pareceres intermediários não geram avisos de submissão ou aprovação final. Correções são enviadas somente à conta responsável pelo reenvio, sem cópias. O prazo informado aparece no aviso e na tela de reenvio. Falhas no transporte são tentadas novamente em 30, 60, 120 e 240 segundos e não revertem o documento. Os logs `documento.email` registram `documento_id`, `destinatario_id`, `template`, `status` e `tentativas`, sem expor o parecer. Jobs que esgotam as tentativas ficam em `failed_jobs`.
 
 ## Frequências
 

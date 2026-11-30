@@ -27,7 +27,7 @@ function DashboardAluno() {
   const { user } = useAuth();
   const [vagaSelecionada, setVagaSelecionada] = useState(null);
   const perfil = usePerfilAluno();
-  const candidaturas = useCandidaturasAluno({ per_page: 3 });
+  const candidaturas = useCandidaturasAluno({ priorizar_aprovacao: 1, per_page: 3 });
 
   const [contratos, setContratos] = useState([]);
   const [resumo, setResumo] = useState(null);
@@ -148,8 +148,8 @@ function DashboardAluno() {
                 <CardProgresso
                   horasConcluidas={Number(resumo.progresso.horas_cumpridas)}
                   metaHoras={Number(resumo.progresso.meta_horas)}
-                  horasEstagio={Number(resumo.progresso.horas_cumpridas)}
-                  horasProjeto={null}
+                  horasEstagio={Number(resumo.progresso.horas_cumpridas) - Number(resumo.progresso.horas_projetos_homologadas ?? 0)}
+                  horasProjeto={Number(resumo.progresso.horas_projetos_homologadas ?? 0)}
                 />
               </> : <div className="cartao-sage">Carga horária exigida pelo curso ainda não informada.</div>}
             </Col>

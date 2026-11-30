@@ -2,25 +2,24 @@ import { useState } from 'react';
 import { Alert } from 'react-bootstrap';
 import api from '../../services/api.js';
 
-export default function SecretariaFicha({ ficha, aoAtualizarArquivo }) {
+export default function SecretariaFicha({ ficha, temArquivoDirecao, ocupado, aoAlterarOcupacao, aoAtualizar }) {
   const [parecer, setParecer] = useState(ficha.secretaria || {});
-  const [temArquivo, setTemArquivo] = useState(ficha.tem_arquivo_direcao);
   const [arquivo, setArquivo] = useState(null);
-  const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState(null);
   const editavel = ficha.podeAvaliar;
   const url = ficha.download;
 
   const alterar = (campo, valor) => setParecer((atual) => ({ ...atual, [campo]: valor }));
   async function executar(acao) {
-    setOcupado(true);
+    if (ocupado) return;
+    aoAlterarOcupacao(true);
     setAviso(null);
     try {
       await acao();
     } catch (erro) {
       setAviso({ variante: 'danger', texto: Object.values(erro.errors || {}).flat().join(' ') || erro.message });
     } finally {
-      setOcupado(false);
+      aoAlterarOcupacao(false);
     }
   }
 
@@ -31,6 +30,7 @@ export default function SecretariaFicha({ ficha, aoAtualizarArquivo }) {
         data: parecer.data || null,
         dependencias: parecer.situacao === 'DEPENDENCIA' ? parecer.dependencias : null,
       } });
+      aoAtualizar();
       setAviso({ variante: 'success', texto: 'Parecer da Secretaria salvo.' });
     });
   }
@@ -43,11 +43,10 @@ export default function SecretariaFicha({ ficha, aoAtualizarArquivo }) {
     dados.append('arquivo', arquivo);
     executar(async () => {
       await api.post(url, dados);
-      setTemArquivo(true);
-      aoAtualizarArquivo();
+      aoAtualizar({ arquivoAlterado: true });
       setArquivo(null);
       formulario.reset();
-      setAviso({ variante: 'success', texto: 'Documento atualizado. A prévia já mostra o novo PDF.' });
+      setAviso({ variante: 'success', texto: 'PDF da Direção enviado.' });
     });
   }
 
@@ -90,11 +89,11 @@ export default function SecretariaFicha({ ficha, aoAtualizarArquivo }) {
         <input className="form-control" type="file" accept="application/pdf,.pdf" required disabled={ocupado}
           onChange={(evento) => setArquivo(evento.target.files?.[0] || null)} />
       </label>
-      <button type="submit" className="btn btn-success" disabled={!arquivo || ocupado}>{ocupado ? 'Atualizando…' : 'Atualizar'}</button>
+      <button type="submit" className="btn btn-success" disabled={!arquivo || ocupado}>Atualizar</button>
     </form>}
     <div className="d-flex flex-wrap gap-2 mt-3">
       <button type="button" className="btn btn-outline-success" disabled={ocupado} onClick={() => baixar('gerado')}>Baixar ficha gerada</button>
-      {temArquivo && <button type="button" className="btn btn-outline-success" disabled={ocupado} onClick={() => baixar('direcao')}>Baixar PDF da Direção</button>}
+      {temArquivoDirecao && <button type="button" className="btn btn-outline-success" disabled={ocupado} onClick={() => baixar('direcao')}>Baixar PDF da Direção</button>}
     </div>
   </section>;
 }

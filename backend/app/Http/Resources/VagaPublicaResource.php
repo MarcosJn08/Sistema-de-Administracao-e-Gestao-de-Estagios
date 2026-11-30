@@ -24,6 +24,7 @@ class VagaPublicaResource extends JsonResource
             'bolsa' => $this->bolsa,
             'carga_horaria_semanal' => $this->carga_horaria_semanal,
             'horario' => $this->horario,
+            'vagas_disponiveis' => $this->lugaresDisponiveis(),
             'quantidade' => $this->quantidade,
             'curriculo_obrigatorio' => $this->curriculo_obrigatorio,
             'descricao' => $this->descricao,

@@ -18,6 +18,6 @@ class UpdateStatusCandidaturaRequest extends FormRequest
 
     public function rules(): array
     {
-        return ['status' => ['required', Rule::enum(StatusCandidatura::class)]];
+        return ['status' => ['required', Rule::enum(StatusCandidatura::class)->except(StatusCandidatura::RETIRADA)]];
     }
 }

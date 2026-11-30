@@ -16,7 +16,6 @@ class EstagioController extends Controller
 {
     public function status(Request $request, Estagio $estagio, EstagioService $service, EncerramentoEstagioService $encerramento): JsonResponse
     {
-        Gate::authorize('transition', $estagio);
         $data = $request->validate([
             'status' => ['required', Rule::enum(StatusEstagio::class)],
             'motivo' => $request->input('status') === StatusEstagio::CANCELADO_DESVIO_FUNCAO->value
@@ -24,6 +23,11 @@ class EstagioController extends Controller
                 : ['nullable', 'string', 'max:2000'],
         ]);
         $destino = StatusEstagio::from($data['status']);
+        if ($destino === StatusEstagio::CONCLUIDO && $request->user()->temPerfil('ALUNO')) {
+            Gate::authorize('view', $estagio);
+        } else {
+            Gate::authorize('transition', $estagio);
+        }
         $autor = $request->user();
         $motivo = $data['motivo'] ?? null;
         $estagio = match ($destino) {

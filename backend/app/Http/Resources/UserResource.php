@@ -16,6 +16,7 @@ class UserResource extends JsonResource
         $isLegacy = $plainToken !== null || (bool) $request->attributes->get('_legacy_email');
 
         $aluno = $role === 'aluno' ? $this->aluno : null;
+        $aluno?->loadSum('aproveitamentosProjetosHomologados as horas_projetos_homologadas', 'aproveitamentos_projetos.horas_homologadas');
         $turma = $aluno?->turma;
         $curso = $turma?->curso;
 
@@ -34,6 +35,7 @@ class UserResource extends JsonResource
             ]),
             'progresso' => $this->when($role === 'aluno', [
                 'horas_cumpridas' => $aluno?->carga_horaria_cumprida ?? 0,
+                'horas_projetos_homologadas' => $aluno?->horasProjetosHomologadas() ?? 0,
                 'meta_horas' => $curso?->carga_horaria_estagio ?? $curso?->horas_minimas_estagio,
             ]),
             'siape' => $this->when(in_array($role, ['professor', 'diretor'], true), $this->siape),

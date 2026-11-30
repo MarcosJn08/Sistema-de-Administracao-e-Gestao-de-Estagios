@@ -22,7 +22,7 @@ export default function PedidosOrientacaoProfessor({ aoAceitar }) {
   return <section className="cartao-sage mb-4" aria-labelledby="pedidos-orientacao-titulo">
     <h2 id="pedidos-orientacao-titulo" className="cartao-sage-titulo">Pedidos de orientação</h2>
     {carregando && <p role="status">Carregando pedidos…</p>}
-    {erro && <Alert variant="danger">{erro} <button type="button" className="btn btn-link" onClick={recarregar}>Tentar novamente</button></Alert>}
+    {erro && <Alert variant="danger">{erro.message} <button type="button" className="btn btn-link" onClick={recarregar}>Tentar novamente</button></Alert>}
     {erroResposta && <Alert variant="danger">{erroResposta}</Alert>}
     {dados && !dados.length && <p className="mb-0">Nenhum pedido pendente.</p>}
     {dados?.map((item) => <div key={item.id} className="d-flex flex-wrap align-items-center justify-content-between gap-2 border-top py-3">

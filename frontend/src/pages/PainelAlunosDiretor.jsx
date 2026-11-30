@@ -54,6 +54,7 @@ function exibirEstagioDoAluno(aluno, vinculos = [], estagioSelecionadoId = null)
       ...aluno.progresso,
       metaHoras: discente.carga_horaria_exigida ?? 0,
       horasEstagio: estagio.horas_cumpridas,
+      horasProjeto: discente.horas_projetos_homologadas,
       horasConcluidas: discente.horas_curriculares,
     },
   };
@@ -349,6 +350,7 @@ function PainelAlunosDiretor() {
           aoSalvar={vinculoSalvo} aoDesvincular={desvincularOrientador} aoFechar={() => setVinculoAberto(false)} />
       ) : (
         <DetalhesAluno key={alunoSelecionadoId} aberto aluno={alunoSelecionado} perfil="diretor"
+          aoAnalisarProjeto={recarregarVinculos}
           aoAtualizar={atualizarAluno} cursos={cursos} turmas={turmas} aoVincularProfessor={() => setVinculoAberto(true)}
           contratos={vinculosDoAluno.map(({ estagio }) => estagio)} contratoSelecionadoId={estagioSelecionadoId}
           aoSelecionarContrato={setEstagioSelecionadoId} carregandoContratos={carregandoVinculos}

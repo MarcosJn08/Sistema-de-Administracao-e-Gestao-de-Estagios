@@ -94,10 +94,12 @@ class EstagioService
         return DB::transaction(function () use ($estagio, $destino, $autor, $motivo) {
             $estagio = Estagio::whereKey($estagio->id)->lockForUpdate()->firstOrFail();
             $origem = $estagio->status;
-            $homologandoConclusao = $destino === StatusEstagio::CONCLUIDO;
-            if ($homologandoConclusao) {
-                Gate::forUser($autor)->authorize('transition', $estagio);
-                if ($estagio->conclusaoHomologada()) {
+            $concluindo = $destino === StatusEstagio::CONCLUIDO;
+            $homologandoConclusao = $concluindo && $autor->temPerfil('DIRETOR');
+            if ($concluindo) {
+                $habilidade = $autor->temPerfil('ALUNO') ? 'submit' : 'transition';
+                Gate::forUser($autor)->authorize($habilidade, $estagio);
+                if ($estagio->conclusaoHomologada() || ($origem === StatusEstagio::CONCLUIDO && ! $homologandoConclusao)) {
                     return $estagio;
                 }
             }
@@ -139,9 +141,25 @@ class EstagioService
                     throw ValidationException::withMessages(['documentos' => 'A ativação exige o TCE e o plano de estágio aprovados.']);
                 }
             }
+            if ($concluindo && $origem !== StatusEstagio::CONCLUIDO) {
+                $tiposFinais = [
+                    TipoDocumento::TCE, TipoDocumento::PLANO_ATIVIDADES, TipoDocumento::RELATORIO_ESTAGIO,
+                    TipoDocumento::AVALIACAO_ALUNO, TipoDocumento::AVALIACAO_EMPRESA, TipoDocumento::CONTROLE_FREQUENCIA,
+                ];
+                $aprovados = $estagio->documentos()->whereIn('tipo', $tiposFinais)
+                    ->where('status', StatusDocumento::DEFERIDO)->distinct()->count('tipo');
+                if (! $estagio->meta_horas_tce || $estagio->horasCumpridas() < (float) $estagio->meta_horas_tce || $aprovados !== count($tiposFinais)) {
+                    throw ValidationException::withMessages(['status' => 'A conclusão exige a meta de horas do TCE e todos os documentos do estágio concluídos.']);
+                }
+            }
             if ($homologandoConclusao) {
-                if (! $estagio->relatorio()->where('aprovado', true)->exists() || $estagio->aluno->cargaHorariaRestante() > 0) {
-                    throw ValidationException::withMessages(['status' => 'A conclusão exige relatório aprovado e carga horária do curso cumprida.']);
+                // Vínculos já concluídos podem ter o relatório aprovado no fluxo anterior ao catálogo.
+                $relatorio = $estagio->documentos()->where('tipo', TipoDocumento::RELATORIO_ESTAGIO)->latest('id')->first();
+                $relatorioAprovado = $relatorio
+                    ? $relatorio->status === StatusDocumento::DEFERIDO
+                    : ($origem === StatusEstagio::CONCLUIDO && $estagio->relatorio()->where('aprovado', true)->exists());
+                if (! $relatorioAprovado || $estagio->aluno->cargaHorariaRestante() > 0) {
+                    throw ValidationException::withMessages(['status' => 'A homologação exige relatório aprovado e carga horária do curso cumprida.']);
                 }
                 $estagio->forceFill([
                     'homologado_em' => now(),

@@ -16,10 +16,12 @@ com um token do Sanctum para testar os downloads; o validador não exige autenti
 | `GET /api/estagios/{id}/gerar-tce-pdf?comprovante=1` | Para TCE deferido, baixa um comprovante separado com QR e SHA-256 do PDF original. |
 | `GET /api/public/validar-documento/{hash}` | Consulta pública do registro de emissão e do SHA-256 do arquivo original. Uma minuta não é um documento oficial. |
 
-No painel **Direção → Alunos → Detalhes do aluno**, selecione o estágio, use **Homologar conclusão**
-e depois **Baixar certidão oficial (PDF)**. O backend exige relatório aprovado e carga curricular cumprida
-antes de registrar o ato e congelar a carga validada daquele estágio. Um estágio antigo apenas marcado
-como concluído não emite certidão até que a Direção confirme a homologação.
+O aluno pode finalizar o estágio após cumprir a meta de horas do TCE e ter os documentos finais aprovados.
+Isso não libera a certidão oficial. No painel **Direção → Alunos → Detalhes do aluno**, selecione o estágio,
+use **Homologar conclusão** e depois **Baixar certidão oficial (PDF)**. A Direção também pode concluir e homologar
+em uma única ação se todos os requisitos estiverem satisfeitos. A homologação exige relatório aprovado e carga
+curricular cumprida antes de registrar o ato e congelar as horas daquele estágio. Estágios legados já concluídos
+podem ser homologados com o relatório aprovado no fluxo antigo. Sem a homologação, não emitem certidão.
 
 O código impresso e o QR consultam o registro. Para confirmar que um arquivo não foi alterado, compare
 o SHA-256 retornado pelo validador com o do PDF recebido. O carimbo eletrônico do SAGE não é uma

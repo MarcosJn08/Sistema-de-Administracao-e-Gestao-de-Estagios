@@ -113,9 +113,9 @@ class VagaEmpresaTest extends TestCase
         }
 
         $this->getJson("/api/empresa/vagas/{$id}")->assertOk()
-            ->assertJsonPath('data.candidaturas', ['total' => 3, 'em_analise' => 1, 'aprovados' => 1, 'reprovados' => 1]);
+            ->assertJsonPath('data.candidaturas', ['total' => 4, 'em_analise' => 1, 'aprovados' => 1, 'reprovados' => 1]);
         $this->getJson('/api/empresa/vagas?busca=nada')->assertOk()
-            ->assertJsonPath('data.total', 0)->assertJsonPath('data.metricas.candidatos_totais', 3);
+            ->assertJsonPath('data.total', 0)->assertJsonPath('data.metricas.candidatos_totais', 4);
         $this->putJson("/api/empresa/vagas/{$id}", ['curso_id' => $outroCurso->id])
             ->assertUnprocessable()->assertJsonValidationErrors('curso_id');
     }

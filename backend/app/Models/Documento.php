@@ -18,6 +18,7 @@ class Documento extends Model
         'secretaria' => 'array',
         'tipo' => TipoDocumento::class,
         'status' => StatusDocumento::class,
+        'prazo_reenvio' => 'date',
     ];
 
     public function estagio()

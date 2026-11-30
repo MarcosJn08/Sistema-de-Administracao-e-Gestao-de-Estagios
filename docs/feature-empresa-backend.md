@@ -30,7 +30,15 @@ php artisan db:seed --class=AuthDemoSeeder
 php artisan db:seed --class=EmpresaDemoSeeder
 ```
 
-Se as contas de demonstração já existem, basta o segundo comando. Ele não muda senhas nem faz parte de `DatabaseSeeder`. Vincula `empresa.demo@example.com` a uma concedente com convênio vigente, histórico e três PDFs fictícios. Também cria quatro vagas (ativa, rascunho, pausada e encerrada), três candidaturas na vaga ativa e seus currículos privados. O aluno `aluno.demo@aluno.ifnmg.edu.br` aparece na triagem e pode se candidatar a outras vagas do mesmo curso. Se já estiver vinculado a uma turma de curso ativo, o vínculo é preservado e as vagas usam esse curso. Os outros dois candidatos são fictícios e têm login desativado.
+Se as contas de demonstração já existem, basta o segundo comando. Ele preserva as senhas existentes e vincula `empresa.demo@example.com` a uma concedente com convênio vigente, histórico e três PDFs fictícios. Também cria seis vagas abertas, uma em rascunho, uma pausada e uma encerrada. A vaga de Desenvolvimento Web recebe três candidaturas com currículos privados. O aluno `aluno.demo@aluno.ifnmg.edu.br` aparece na triagem e pode se candidatar a outras vagas do mesmo curso. Se já estiver vinculado a uma turma de curso ativo, o vínculo é preservado e as vagas usam esse curso. Os outros dois candidatos são fictícios e têm login desativado.
+
+Na carga padrão local, `DatabaseSeeder` cria o cenário com a conta `contato@techinovacoes.com.br`. Para completar uma carga antiga, execute em `backend/`:
+
+```sh
+php artisan db:seed --class=EmpresaDemoSeeder
+```
+
+O comando reconhece a conta pelo registro de origem de demonstração no histórico do convênio. Se houver uma única vaga elegível para a vitrine, acrescenta as cinco vagas de demonstração no mesmo curso ativo e convênio vigente, preservando as vagas, candidaturas e edições existentes. O registro do complemento no histórico permite reexecutar o comando sem duplicar vagas, mesmo após editar seus títulos.
 
 Rode somente em `local` ou `testing`, de preferência em banco dedicado. O seeder não envia e-mails nem sobrescreve cadastros conflitantes. Se o cenário já foi carregado, repetir o comando não duplica registros nem desfaz alterações feitas durante a demonstração.
 

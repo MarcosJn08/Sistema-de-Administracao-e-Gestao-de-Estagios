@@ -6,7 +6,7 @@ import StatusBadge from '../StatusBadge.jsx';
 import { apresentarStatusCandidatura } from '../../utils/candidaturaAluno.js';
 import './ListaCandidaturasAluno.css';
 
-export default function ListaCandidaturasAluno({ candidaturas }) {
+export default function ListaCandidaturasAluno({ candidaturas, aoRetirar, retirando }) {
   const navigate = useNavigate();
   if (!candidaturas.length) return (
     <div className="candidaturas-aluno-vazio">
@@ -32,6 +32,10 @@ export default function ListaCandidaturasAluno({ candidaturas }) {
               </div>
             </div>
             <div className="candidaturas-aluno-item-acoes">
+              {aoRetirar && candidatura.status === 'Em Análise' && <Botao tipo="botao-acao-contorno" disabled={retirando != null}
+                onClick={() => aoRetirar(candidatura)}>Retirar candidatura</Botao>}
+              {candidatura.status === 'Retirada' && candidatura.publicada && <Botao tipo="botao-acao-contorno"
+                onClick={() => navigate(`/sage/vagas/${candidatura.vagaId}/candidatura`)}>Inscrever-se novamente</Botao>}
               <StatusBadge status={status.texto} variante={status.variante} />
               <Botao tipo="botao-sage-verde" className="gap-2 text-nowrap"
                 aria-label={`Ver detalhes da candidatura para ${candidatura.vaga} na ${candidatura.empresa}`}

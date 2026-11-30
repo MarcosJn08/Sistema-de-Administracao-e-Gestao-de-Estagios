@@ -14,7 +14,7 @@ import Header from '../components/Header.jsx';
 import Footer from '../components/Footer.jsx';
 import Botao from "../components/Button/Button.jsx";
 import CardMetricaEmpresa from '../components/empresa/CardMetricaEmpresa.jsx';
-import SecaoFrequenciasMensais from '../components/frequencia/SecaoFrequenciasMensais.jsx';
+import SecaoFrequenciaDiaria from '../components/frequencia/SecaoFrequenciaDiaria.jsx';
 import useAuth from '../hooks/useAuth.js';
 import { useNavigate, useParams } from 'react-router-dom';
 import api from '../services/api.js';
@@ -73,6 +73,7 @@ function MeusEstagiarios() {
   const [selecionado, setSelecionado] = useState(null);
   const id = selecionado || idRota;
   const [estado, setEstado] = useState({ carregando: true });
+  const [revisaoDetalhes, setRevisaoDetalhes] = useState(0);
   const [erroDownload, setErroDownload] = useState('');
   useEffect(() => {
     if (!id) return;
@@ -81,7 +82,7 @@ function MeusEstagiarios() {
       .then(({ data }) => { if (!controller.signal.aborted) setEstado({ id, contrato: data.data }); })
       .catch((e) => { if (!controller.signal.aborted) setEstado({ id, erro: e.status === 404 ? 'Contrato não encontrado.' : e.message }); });
     return () => controller.abort();
-  }, [id]);
+  }, [id, revisaoDetalhes]);
   async function baixar(documento) {
     setErroDownload('');
     try {
@@ -343,7 +344,8 @@ function MeusEstagiarios() {
     {c.documentos.length ? <ul>{c.documentos.map((d) => <li key={d.id}>{d.tipo} — {d.status} <button type="button" className="btn btn-link" onClick={() => baixar(d)}>Baixar PDF</button></li>)}</ul> : <p>Nenhum documento cadastrado.</p>}
 
     {c.status === 'EM_ANDAMENTO' && <div className="mt-4">
-      <SecaoFrequenciasMensais estagioId={c.id} podeAprovar={ehOrientadorOuDiretor} podeEnviar={true} />
+      <SecaoFrequenciaDiaria estagioId={c.id} empresa dataInicio={c.data_inicio} dataTermino={c.data_termino}
+        aoAtualizar={() => setRevisaoDetalhes((atual) => atual + 1)} />
     </div>}
   </>}
         </Modal.Body>

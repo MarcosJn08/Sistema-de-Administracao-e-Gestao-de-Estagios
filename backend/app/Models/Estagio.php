@@ -6,6 +6,7 @@ use App\Enums\ModalidadeEstagio;
 use App\Enums\StatusEstagio;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Estagio extends Model
 {
@@ -104,13 +105,33 @@ class Estagio extends Model
         return $this->hasMany(Documento::class);
     }
 
-    public function horasCumpridas(): float
+    public function aproveitamentosProjetos(): HasMany
     {
-        $horasDiario = (float) $this->frequencias()->where('assinado_supervisor', true)->sum('horas_diarias');
-        $horasCampo = (float) $this->frequenciasCampo()->where('presente', true)->sum('horas_cumpridas');
-        $horasMensais = (float) $this->frequenciasMensais()->where('status', 'APROVADO')->sum('total_horas_mes');
+        return $this->hasMany(AproveitamentoProjeto::class);
+    }
+
+    public function horasRegistradas(): float
+    {
+        $horasDiario = $this->horasFrequenciaDiaria();
+        $horasCampo = (float) ($this->attributes['horas_campo_creditadas'] ?? $this->attributes['horas_campo']
+            ?? $this->frequenciasCampo()->where('presente', true)->sum('horas_cumpridas'));
+        $horasMensais = (float) ($this->attributes['horas_mensais_creditadas'] ?? $this->attributes['horas_mensais']
+            ?? $this->frequenciasMensais()->where('status', 'APROVADO')->sum('total_horas_mes'));
 
         return $horasDiario + $horasCampo + $horasMensais;
+    }
+
+    public function horasFrequenciaDiaria(): float
+    {
+        return (float) ($this->attributes['horas_diario_creditadas'] ?? $this->attributes['horas_cumpridas']
+            ?? $this->frequencias()->where('assinado_supervisor', true)->sum('horas_diarias'));
+    }
+
+    public function horasCumpridas(): float
+    {
+        $registradas = $this->horasRegistradas();
+
+        return $this->meta_horas_tce === null ? $registradas : min($registradas, (float) $this->meta_horas_tce);
     }
 
     public function conclusaoHomologada(): bool

@@ -72,7 +72,6 @@ class ContratoEstagioService
             }
         }
         if ($contrato->exists) {
-            $total = 0;
             $semanas = [];
             foreach ($contrato->frequencias()->get() as $f) {
                 if ($f->data < $contrato->data_inicio || $f->data > $contrato->data_termino) {
@@ -83,11 +82,7 @@ class ContratoEstagioService
                     $this->fail('carga_horaria_diaria', 'Existem frequências superiores à carga diária proposta.');
                 }
                 $semana = $f->data->copy()->startOfWeek(Carbon::MONDAY)->toDateString();
-                $total += $valor;
                 $semanas[$semana] = ($semanas[$semana] ?? 0) + $valor;
-            }
-            if ($total > round((float) $contrato->meta_horas_tce * 100)) {
-                $this->fail('meta_horas_tce', 'O teto é inferior às frequências já registradas.');
             }
             if ($semanas && max($semanas) > round((float) $contrato->carga_horaria_semanal * 100)) {
                 $this->fail('carga_horaria_semanal', 'Existem semanas com frequência superior ao limite proposto.');
@@ -104,11 +99,7 @@ class ContratoEstagioService
         $fim = $inicio->copy()->addDays(6);
         $query = $estagio->frequencias()->when($ignorar, fn ($q) => $q->where('id', '!=', $ignorar));
         $valor = (int) round($horas * 100);
-        $total = (int) round((float) (clone $query)->sum('horas_diarias') * 100);
         $semana = (int) round((float) $query->whereBetween('data', [$inicio->toDateString(), $fim->toDateString()])->sum('horas_diarias') * 100);
-        if ($total + $valor > round((float) $estagio->meta_horas_tce * 100)) {
-            $this->fail('horas', 'A frequência excede o teto total do TCE.');
-        }
         if ($semana + $valor > round((float) $estagio->carga_horaria_semanal * 100)) {
             $this->fail('horas', 'A frequência excede a carga semanal contratada.');
         }

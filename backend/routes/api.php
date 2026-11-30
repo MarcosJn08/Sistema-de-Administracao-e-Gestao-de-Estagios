@@ -8,10 +8,12 @@ use App\Http\Controllers\Api\CursoController;
 use App\Http\Controllers\Api\DocumentoGeradoController;
 use App\Http\Controllers\Api\DashboardMetricsController;
 use App\Http\Controllers\Api\EmpresaCadastroController;
+use App\Http\Controllers\Api\CicloDocumentoController;
 use App\Http\Controllers\Api\FichaMatriculaController;
 use App\Http\Controllers\Api\FrequenciaCampoController;
 use App\Http\Controllers\Api\FrequenciaMensalController;
 use App\Http\Controllers\Api\GoogleAuthController;
+use App\Http\Controllers\Api\LandingPageController;
 use App\Http\Controllers\Api\PasswordResetController;
 use App\Http\Controllers\Api\PerfilAlunoController;
 use App\Http\Controllers\Api\SolicitacaoOrientacaoController;
@@ -19,6 +21,7 @@ use App\Http\Controllers\Api\TriagemCandidatoController;
 use App\Http\Controllers\Api\VagaAlunoController;
 use App\Http\Controllers\Api\VagaEmpresaController;
 use App\Http\Controllers\Api\UsuarioController;
+use App\Http\Controllers\AproveitamentoProjetoController;
 use App\Http\Controllers\CadastroController;
 use App\Http\Controllers\ComplementoEstagioController;
 use App\Http\Controllers\ContratoEstagioController;
@@ -70,6 +73,8 @@ Route::middleware(['auth:sanctum', 'account.active', 'ativo', 'throttle:api', Ex
     });
 
 Route::middleware('throttle:api')->group(function (): void {
+    Route::get('/public/estatisticas', [LandingPageController::class, 'estatisticas']);
+    Route::get('/public/vagas-recentes', [LandingPageController::class, 'vagasRecentes']);
     Route::get('/vagas', [VagaAlunoController::class, 'index']);
     Route::get('/vagas/cursos', [VagaAlunoController::class, 'cursos']);
     Route::get('/vagas/{vaga}', [VagaAlunoController::class, 'show'])->whereNumber('vaga');
@@ -80,6 +85,7 @@ Route::middleware(['auth:sanctum', 'account.active', 'ativo', 'throttle:api'])->
         Route::get('/aluno/perfil', [PerfilAlunoController::class, 'show']);
         Route::patch('/aluno/perfil', [PerfilAlunoController::class, 'update']);
         Route::post('/vagas/{vaga}/candidatar', [CandidaturaController::class, 'store'])->whereNumber('vaga');
+        Route::delete('/aluno/candidaturas/{candidatura}', [CandidaturaController::class, 'retirar'])->whereNumber('candidatura');
         Route::get('/aluno/candidaturas', [CandidaturaController::class, 'index']);
         Route::get('/aluno/candidaturas/{candidatura}/curriculo', [CandidaturaController::class, 'download'])
             ->whereNumber('candidatura')->name('aluno.candidaturas.curriculo');
@@ -137,7 +143,7 @@ Route::middleware(['auth:sanctum', 'ativo', 'throttle:api', ExigeConvenioEmpresa
         Route::get('/arquivo', [FichaMatriculaController::class, 'download']);
     });
     Route::get('/diretor/fichas-matricula', [FichaMatriculaController::class, 'pending']);
-    Route::patch('/diretor/fichas-matricula/{documento}', [FichaMatriculaController::class, 'review']);
+    Route::patch('/diretor/fichas-matricula/{documento}', [FichaMatriculaController::class, 'review'])->name('diretor.ficha-matricula.analise');
     Route::post('/diretor/fichas-matricula/{documento}/arquivo', [FichaMatriculaController::class, 'directorUpload']);
     Route::get('/diretor/fichas-matricula/{documento}/arquivo', [FichaMatriculaController::class, 'directorDownload']);
     Route::post('/cursos', [CursoController::class, 'store']);
@@ -152,6 +158,11 @@ Route::middleware(['auth:sanctum', 'ativo', 'throttle:api', ExigeConvenioEmpresa
         Route::get('/aluno/orientadores-disponiveis', [SolicitacaoOrientacaoController::class, 'orientadores']);
         Route::get('/estagios/{estagio}/solicitacao-orientador', [SolicitacaoOrientacaoController::class, 'atual'])->whereNumber('estagio');
         Route::post('/estagios/{estagio}/solicitacao-orientador', [SolicitacaoOrientacaoController::class, 'solicitar'])->whereNumber('estagio');
+        Route::post('/estagios/{estagio}/aproveitamento-projetos', [AproveitamentoProjetoController::class, 'store'])->whereNumber('estagio');
+        Route::get('/alunos/{aluno}/aproveitamento-projetos', [AproveitamentoProjetoController::class, 'index'])->whereNumber('aluno');
+        Route::post('/aproveitamento-projetos/{aproveitamento}/analisar', [AproveitamentoProjetoController::class, 'analisar'])->whereNumber('aproveitamento');
+        Route::get('/aproveitamento-projetos/{aproveitamento}/anexos/{anexo}', [AproveitamentoProjetoController::class, 'download'])
+            ->whereNumber('aproveitamento')->whereIn('anexo', ['certificado', 'declaracao-horas']);
         Route::get('/orientador/solicitacoes', [SolicitacaoOrientacaoController::class, 'pendentes']);
         Route::patch('/orientador/solicitacoes/{solicitacao}', [SolicitacaoOrientacaoController::class, 'responder'])->whereNumber('solicitacao');
         Route::get('/orientadores', [OrientadorEstagioController::class, 'index'])->middleware('perfil:DIRETOR');
@@ -172,7 +183,14 @@ Route::middleware(['auth:sanctum', 'ativo', 'throttle:api', ExigeConvenioEmpresa
     Route::post('/estagios/{estagio}/cancelar-desvio-funcao', [EncerramentoEstagioController::class, 'cancelarDesvioFuncao'])->whereNumber('estagio');
     Route::post('/estagios/{estagio}/encerrar', [EncerramentoEstagioController::class, 'encerrar'])->whereNumber('estagio');
     Route::get('/diretor/documentos-estagio', [DocumentoController::class, 'recebidos']);
+    Route::middleware('account.active')->group(function (): void {
+        Route::post('/documentos', [CicloDocumentoController::class, 'store']);
+        Route::patch('/documentos/{documento}/analise', [CicloDocumentoController::class, 'review'])->whereNumber('documento')->name('documentos.analise');
+        Route::get('/documentos/{documento}/reenvio', [CicloDocumentoController::class, 'correcao'])->whereNumber('documento');
+        Route::post('/documentos/{documento}/reenvio', [CicloDocumentoController::class, 'reenvio'])->whereNumber('documento');
+    });
     Route::get('/estagios/{estagio}/catalogo-documentos', [DocumentoController::class, 'catalogo']);
+    Route::post('/estagios/{estagio}/controle-frequencia/enviar-empresa', [DocumentoController::class, 'iniciarControle']);
     Route::match(['get', 'patch'], '/estagios/{estagio}/modelos-documentos/{tipo}', [DocumentoController::class, 'modelo']);
     Route::post('/estagios/{estagio}/documentos/arquivo', [DocumentoController::class, 'anexar']);
     Route::post('/estagios/{estagio}/documentos/{documento}/encaminhar', [DocumentoController::class, 'encaminhar']);
@@ -184,6 +202,7 @@ Route::middleware(['auth:sanctum', 'ativo', 'throttle:api', ExigeConvenioEmpresa
     Route::get('/estagios/{estagio}/documentos/{documento}/historico', [DocumentoController::class, 'history']);
     Route::get('/estagios/{estagio}/documentos/{documento}/download', [DocumentoController::class, 'download']);
     Route::get('/estagios/{estagio}/frequencias', [FrequenciaController::class, 'index']);
+    Route::get('/estagios/{estagio}/controle-frequencia', [FrequenciaController::class, 'controle']);
     Route::post('/estagios/{estagio}/frequencias', [FrequenciaController::class, 'store']);
     Route::put('/estagios/{estagio}/frequencias/{frequencia}', [FrequenciaController::class, 'update']);
     Route::post('/estagios/{estagio}/frequencias/{frequencia}/assinatura', [FrequenciaController::class, 'sign']);

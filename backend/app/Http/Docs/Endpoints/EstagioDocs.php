@@ -7,6 +7,7 @@ use OpenApi\Attributes as OA;
 #[OA\Patch(
     path: '/api/estagios/{estagio}/status',
     summary: 'Alterar situação do estágio',
+    description: 'O aluno titular pode solicitar CONCLUIDO após cumprir a meta de horas do TCE e ter os documentos finais aprovados. Só a Direção homologa a conclusão e habilita a emissão da certidão.',
     tags: ['Estágios'],
     security: [['bearerAuth' => []]],
     parameters: [

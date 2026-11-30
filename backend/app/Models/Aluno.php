@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\StatusAproveitamentoProjeto;
 use App\Enums\StatusEstagio;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -13,12 +14,6 @@ class Aluno extends Model
     use HasFactory;
 
     public const INSTITUICAO = 'IFNMG - Campus Almenara';
-
-    private const SOMAS_HORAS_CURRICULARES = [
-        'horas_diario_creditadas' => ['diariosComCredito', 'horas_diarias'],
-        'horas_campo_creditadas' => ['frequenciasCampoComCredito', 'horas_cumpridas'],
-        'horas_mensais_creditadas' => ['folhasMensaisComCredito', 'total_horas_mes'],
-    ];
 
     protected $fillable = [
         'usuario_id',
@@ -52,25 +47,50 @@ class Aluno extends Model
         return $this->hasOneThrough(Curso::class, Turma::class, 'id', 'id', 'turma_id', 'curso_id');
     }
 
+    public function aproveitamentosProjetos(): HasManyThrough
+    {
+        return $this->hasManyThrough(AproveitamentoProjeto::class, Estagio::class);
+    }
+
+    public function aproveitamentosProjetosHomologados(): HasManyThrough
+    {
+        return $this->aproveitamentosProjetos()->where('aproveitamentos_projetos.status', StatusAproveitamentoProjeto::HOMOLOGADO);
+    }
+
+    public function horasProjetosHomologadas(): float
+    {
+        $horas = array_key_exists('horas_projetos_homologadas', $this->attributes)
+            ? $this->attributes['horas_projetos_homologadas']
+            : $this->aproveitamentosProjetosHomologados()->sum('aproveitamentos_projetos.horas_homologadas');
+
+        return round((float) $horas, 2);
+    }
+
     public function getCargaHorariaCumpridaAttribute(): float
     {
-        $horas = 0;
-        foreach (self::SOMAS_HORAS_CURRICULARES as $alias => [$relacao, $coluna]) {
-            $horas += (float) (array_key_exists($alias, $this->attributes)
-                ? $this->attributes[$alias]
-                : $this->{$relacao}()->sum($coluna));
-        }
+        $estagios = $this->relationLoaded('estagios') ? $this->estagios : $this->estagiosComSomas()->get();
 
-        return $horas;
+        return (float) $estagios->reject(fn (Estagio $estagio) => $estagio->status === StatusEstagio::CANCELADO_DESVIO_FUNCAO)
+            ->sum(fn (Estagio $estagio) => $estagio->horasCumpridas()) + $this->horasProjetosHomologadas();
     }
 
     public function scopeComHorasCurriculares(Builder $query): Builder
     {
-        foreach (self::SOMAS_HORAS_CURRICULARES as $alias => [$relacao, $coluna]) {
-            $query->withSum("$relacao as $alias", $coluna);
-        }
+        return $query->with(['estagios' => fn ($estagios) => $this->aplicarSomas($estagios->getQuery())])
+            ->withSum('aproveitamentosProjetosHomologados as horas_projetos_homologadas', 'aproveitamentos_projetos.horas_homologadas');
+    }
 
-        return $query;
+    private function estagiosComSomas(): Builder
+    {
+        return $this->aplicarSomas($this->estagios()->getQuery());
+    }
+
+    private function aplicarSomas(Builder $estagios): Builder
+    {
+        return $estagios
+            ->withSum(['frequencias as horas_diario_creditadas' => fn (Builder $q) => $q->where('assinado_supervisor', true)], 'horas_diarias')
+            ->withSum(['frequenciasCampo as horas_campo_creditadas' => fn (Builder $q) => $q->where('presente', true)], 'horas_cumpridas')
+            ->withSum(['frequenciasMensais as horas_mensais_creditadas' => fn (Builder $q) => $q->where('status', 'APROVADO')], 'total_horas_mes');
     }
 
     public function diariosComCredito(): HasManyThrough

@@ -25,6 +25,7 @@ class EstagioResource extends JsonResource
             'carga_horaria_diaria' => $this->carga_horaria_diaria,
             'carga_horaria_semanal' => $this->carga_horaria_semanal, 'meta_horas_tce' => $this->meta_horas_tce,
             'horas_cumpridas' => $horas,
+            'horas_registradas' => $this->horasRegistradas(),
             'horas_restantes_tce' => $this->meta_horas_tce === null ? null : max(0, (float) $this->meta_horas_tce - $horas),
             'bolsa_auxilio' => $this->bolsa_auxilio,
             'encerrado_em' => $this->encerrado_em?->toIso8601String(), 'motivo_encerramento' => $this->motivo_encerramento,
