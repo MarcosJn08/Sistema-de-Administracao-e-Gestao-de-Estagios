@@ -20,5 +20,5 @@ export function useInscricaoVaga(vaga) {
     else if (curso.id !== vaga.curso_id) impedimento = 'Você só pode se candidatar a vagas do seu curso.';
   }
 
-  return { candidatura: consulta.candidaturas[0], curso, impedimento, recarregar: consulta.recarregar };
+  return { candidatura: consulta.candidaturas.find((item) => item.status !== 'Retirada'), curso, impedimento, recarregar: consulta.recarregar };
 }

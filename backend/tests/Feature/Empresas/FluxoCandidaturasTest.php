@@ -185,10 +185,16 @@ class FluxoCandidaturasTest extends CasoEmpresa
         $aluno = $this->aluno($curso);
         $candidatura = $this->candidatura($vaga, $aluno, $origem);
         $this->autenticar($empresa->user);
-        $this->patchJson("/api/empresa/candidaturas/{$candidatura->id}/status", [
+        $resposta = $this->patchJson("/api/empresa/candidaturas/{$candidatura->id}/status", [
             'status' => $destino->value, 'carta_apresentacao' => 'Outro texto',
             'aluno_id' => $aluno->id + 1, 'curriculo_path' => 'curriculos/outro.pdf',
-        ])->assertOk()->assertJsonPath('data.status', $destino->value)->assertJsonPath('data.carta_apresentacao', 'Carta de teste');
+        ]);
+        if ($origem === StatusCandidatura::RETIRADA || $destino === StatusCandidatura::RETIRADA) {
+            $resposta->assertUnprocessable();
+            $this->assertSame($origem, $candidatura->fresh()->status);
+            return;
+        }
+        $resposta->assertOk()->assertJsonPath('data.status', $destino->value)->assertJsonPath('data.carta_apresentacao', 'Carta de teste');
         $nova = $candidatura->fresh();
         $this->assertSame($destino, $nova->status);
         $this->assertSame($aluno->id, $nova->aluno_id);

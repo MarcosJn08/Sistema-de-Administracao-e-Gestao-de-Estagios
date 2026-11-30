@@ -75,6 +75,7 @@ Route::middleware(['auth:sanctum', 'account.active', 'ativo', 'throttle:api'])->
         Route::get('/aluno/perfil', [PerfilAlunoController::class, 'show']);
         Route::patch('/aluno/perfil', [PerfilAlunoController::class, 'update']);
         Route::post('/vagas/{vaga}/candidatar', [CandidaturaController::class, 'store'])->whereNumber('vaga');
+        Route::delete('/aluno/candidaturas/{candidatura}', [CandidaturaController::class, 'retirar'])->whereNumber('candidatura');
         Route::get('/aluno/candidaturas', [CandidaturaController::class, 'index']);
         Route::get('/aluno/candidaturas/{candidatura}/curriculo', [CandidaturaController::class, 'download'])
             ->whereNumber('candidatura')->name('aluno.candidaturas.curriculo');

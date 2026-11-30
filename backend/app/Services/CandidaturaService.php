@@ -43,8 +43,18 @@ class CandidaturaService
                     throw ValidationException::withMessages(['curriculo' => 'Esta vaga exige o envio de um currículo em PDF.']);
                 }
 
-                $candidatura = $registro->candidaturas()->create([
-                    'aluno_id' => $aluno->id,
+                $candidatura = $registro->candidaturas()->firstOrNew(['aluno_id' => $aluno->id]);
+                if ($candidatura->exists) {
+                    $anteriores = $candidatura->anexos()->pluck('path')->all();
+                    if ($candidatura->curriculo_path) {
+                        $anteriores[] = $candidatura->curriculo_path;
+                    }
+                    $candidatura->anexos()->delete();
+                    DB::afterCommit(static function () use ($anteriores) {
+                        rescue(fn () => Storage::disk('local')->delete($anteriores));
+                    });
+                }
+                $candidatura->fill([
                     'status' => StatusCandidatura::EM_ANALISE,
                     'carta_apresentacao' => $dados['carta_apresentacao'],
                     'curriculo_path' => $curriculo === null ? null : $this->arquivos->salvarCurriculo($curriculo, $gravados),
@@ -52,7 +62,7 @@ class CandidaturaService
                     'habilidades' => $dados['habilidades'] ?? [],
                     'resumo' => $dados['resumo'] ?? null,
                     'experiencia' => $dados['experiencia'] ?? null,
-                ]);
+                ])->save();
                 foreach ($dados['anexos'] ?? [] as $anexo) {
                     $this->arquivos->salvarAnexo($candidatura, $anexo, $gravados);
                 }

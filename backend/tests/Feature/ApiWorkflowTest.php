@@ -596,6 +596,19 @@ class ApiWorkflowTest extends TestCase
         $this->actingAs($this->alunoUser, 'sanctum')->putJson($base.'/complementos/relatorio', $report)->assertUnprocessable();
     }
 
+    public function test_professor_can_list_a_draft_without_supervisor_or_dates(): void
+    {
+        $estagio = $this->stage();
+        $estagio->update(['supervisor_empresa_id' => null, 'data_inicio' => null, 'data_termino' => null]);
+
+        $this->actingAs($this->professorUser, 'sanctum')->getJson('/api/orientador/meus-discentes')
+            ->assertOk()
+            ->assertJsonPath('data.0.estagios.0.id', $estagio->id)
+            ->assertJsonPath('data.0.estagios.0.supervisor', null)
+            ->assertJsonPath('data.0.estagios.0.data_inicio', null)
+            ->assertJsonPath('data.0.estagios.0.data_termino', null);
+    }
+
     public function test_director_assigns_and_transfers_orientation_and_access_follows_the_current_link(): void
     {
         $diretor = User::findOrFail($this->diretor->id);

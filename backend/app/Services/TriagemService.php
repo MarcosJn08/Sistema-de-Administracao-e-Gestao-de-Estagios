@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\StatusCandidatura;
+use App\Models\Aluno;
 use App\Models\Candidatura;
 use App\Models\Estagio;
 use App\Models\User;
@@ -34,11 +35,26 @@ class TriagemService
         return DB::transaction(function () use ($usuario, $candidatura, $status): Candidatura {
             // Serializa triagens e alterações de quantidade que disputam as mesmas vagas.
             $vaga = Vaga::query()->lockForUpdate()->findOrFail($candidatura->vaga_id);
+            Aluno::query()->lockForUpdate()->findOrFail($candidatura->aluno_id);
             $registro = $vaga->candidaturas()->lockForUpdate()->findOrFail($candidatura->id)->setRelation('vaga', $vaga);
             Gate::forUser($usuario)->authorize('update', $registro);
             if ($status === StatusCandidatura::APROVADO && $registro->status !== StatusCandidatura::APROVADO
                 && $vaga->candidaturasAprovadas()->count() >= $vaga->quantidade) {
                 throw ValidationException::withMessages(['status' => 'Esta vaga já atingiu o limite de candidatos aprovados.']);
+            }
+            if ($registro->status === StatusCandidatura::RETIRADA) {
+                throw ValidationException::withMessages(['status' => 'Esta candidatura foi retirada.']);
+            }
+            $novaAprovacao = $status === StatusCandidatura::APROVADO && $registro->status !== $status;
+            if ($novaAprovacao && Candidatura::comAprovacaoVigente($registro->aluno_id)->whereKeyNot($registro->id)->exists()) {
+                throw ValidationException::withMessages(['status' => 'O aluno já foi aprovado em outra vaga.']);
+            }
+            if ($novaAprovacao) {
+                Candidatura::where('aluno_id', $registro->aluno_id)->whereKeyNot($registro->id)
+                    ->where('status', StatusCandidatura::EM_ANALISE)->update(['status' => StatusCandidatura::RETIRADA]);
+            }
+            if ($novaAprovacao || ($registro->status === StatusCandidatura::APROVADO && $registro->status !== $status)) {
+                DB::afterCommit(fn () => app(LandingPageService::class)->invalidarCache());
             }
             $registro->update(['status' => $status]);
             if ($status === StatusCandidatura::APROVADO) {

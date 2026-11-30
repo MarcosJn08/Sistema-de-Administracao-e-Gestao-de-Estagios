@@ -39,7 +39,7 @@ class LandingPageService
         return Cache::remember($this->chaveVagasRecentes(), self::CACHE_TTL, static function (): array {
             $vagas = Vaga::query()
                 ->publicadas()
-                ->with(['empresa', 'curso'])
+                ->withCount('candidaturasAprovadas as aprovados_count')->with(['empresa', 'curso'])
                 ->latest('data_publicacao')
                 ->latest('id')
                 ->limit(6)

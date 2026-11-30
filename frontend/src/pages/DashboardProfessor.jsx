@@ -158,7 +158,7 @@ export default function DashboardProfessor() {
           </div>
           <PedidosOrientacaoProfessor aoAceitar={recarregar} />
           {carregando && <p role="status">Carregando seus discentes…</p>}
-          {erro && <Alert variant="danger" role="alert">{erro} <Button onClick={recarregar}>Tentar novamente</Button></Alert>}
+          {erro && <Alert variant="danger" role="alert">{erro.message} <Button onClick={recarregar}>Tentar novamente</Button></Alert>}
           {dados && <>
           <Row className="g-4 mb-4">{indicadores.map((indicador) => (
             <Col key={indicador.titulo} xs={12} sm={6} lg={3}><CardPequeno {...indicador} /></Col>

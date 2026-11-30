@@ -367,7 +367,7 @@ function GestaoCandidatos({ vagaId }) {
                                 const botao = e.currentTarget;
                                 setMenuAberto((atual) => atual?.id === candidato.id ? null : { id: candidato.id, botao });
                               }}
-                              disabled={ocupado}
+                              disabled={ocupado || candidato.status === 'Retirada'}
                               title="Mais opções"
                               aria-label={`Mais opções para ${candidato.nome}`}
                               aria-expanded={menuAberto?.id === candidato.id}
@@ -462,7 +462,7 @@ function GestaoCandidatos({ vagaId }) {
         aberto={Boolean(idModal && candidatoModal)}
         candidato={candidatoModal}
         vagaTitulo={vagaAtual?.titulo}
-        bloqueado={ocupado}
+        bloqueado={ocupado || candidatoModal?.status === 'Retirada'}
         aoFechar={() => setIdModal(null)}
         aoAprovar={lidarComAprovar}
         aoReprovar={lidarComReprovar}
