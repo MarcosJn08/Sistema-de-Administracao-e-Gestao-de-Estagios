@@ -9,6 +9,7 @@ const status = {
   EM_ANALISE: 'Enviado ao diretor · Em análise',
   DEFERIDO: 'Concluído',
   NECESSITA_AJUSTES: 'Devolvido para correção',
+  REJEITADO: 'Rejeitado',
   PENDENTE: 'Pronto para envio',
   EXPIRADO: 'Expirado',
 };

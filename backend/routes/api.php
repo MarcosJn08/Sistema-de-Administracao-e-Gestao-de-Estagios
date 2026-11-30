@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\ConvenioController;
 use App\Http\Controllers\Api\CursoController;
 use App\Http\Controllers\Api\DashboardMetricsController;
 use App\Http\Controllers\Api\EmpresaCadastroController;
+use App\Http\Controllers\Api\CicloDocumentoController;
 use App\Http\Controllers\Api\FichaMatriculaController;
 use App\Http\Controllers\Api\FrequenciaCampoController;
 use App\Http\Controllers\Api\FrequenciaMensalController;
@@ -127,7 +128,7 @@ Route::middleware(['auth:sanctum', 'ativo', 'throttle:api', ExigeConvenioEmpresa
         Route::get('/arquivo', [FichaMatriculaController::class, 'download']);
     });
     Route::get('/diretor/fichas-matricula', [FichaMatriculaController::class, 'pending']);
-    Route::patch('/diretor/fichas-matricula/{documento}', [FichaMatriculaController::class, 'review']);
+    Route::patch('/diretor/fichas-matricula/{documento}', [FichaMatriculaController::class, 'review'])->name('diretor.ficha-matricula.analise');
     Route::post('/diretor/fichas-matricula/{documento}/arquivo', [FichaMatriculaController::class, 'directorUpload']);
     Route::get('/diretor/fichas-matricula/{documento}/arquivo', [FichaMatriculaController::class, 'directorDownload']);
     Route::post('/cursos', [CursoController::class, 'store']);
@@ -162,6 +163,12 @@ Route::middleware(['auth:sanctum', 'ativo', 'throttle:api', ExigeConvenioEmpresa
     Route::post('/estagios/{estagio}/cancelar-desvio-funcao', [EncerramentoEstagioController::class, 'cancelarDesvioFuncao'])->whereNumber('estagio');
     Route::post('/estagios/{estagio}/encerrar', [EncerramentoEstagioController::class, 'encerrar'])->whereNumber('estagio');
     Route::get('/diretor/documentos-estagio', [DocumentoController::class, 'recebidos']);
+    Route::middleware('account.active')->group(function (): void {
+        Route::post('/documentos', [CicloDocumentoController::class, 'store']);
+        Route::patch('/documentos/{documento}/analise', [CicloDocumentoController::class, 'review'])->whereNumber('documento')->name('documentos.analise');
+        Route::get('/documentos/{documento}/reenvio', [CicloDocumentoController::class, 'correcao'])->whereNumber('documento');
+        Route::post('/documentos/{documento}/reenvio', [CicloDocumentoController::class, 'reenvio'])->whereNumber('documento');
+    });
     Route::get('/estagios/{estagio}/catalogo-documentos', [DocumentoController::class, 'catalogo']);
     Route::post('/estagios/{estagio}/controle-frequencia/enviar-empresa', [DocumentoController::class, 'iniciarControle']);
     Route::match(['get', 'patch'], '/estagios/{estagio}/modelos-documentos/{tipo}', [DocumentoController::class, 'modelo']);

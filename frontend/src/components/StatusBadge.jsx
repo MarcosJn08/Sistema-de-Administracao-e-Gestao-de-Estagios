@@ -48,6 +48,8 @@ function StatusBadge({ status, aberto, variante, variant, children, className })
 
     if (
       textoNormalizado.includes('indeferido') ||
+      textoNormalizado === 'rejeitado' ||
+      textoNormalizado === 'rejeitada' ||
       textoNormalizado.includes('reprovado') ||
       textoNormalizado.includes('cancelado') ||
       textoNormalizado.includes('requer ajuste') ||

@@ -4,6 +4,89 @@ namespace App\Http\Docs\Endpoints;
 
 use OpenApi\Attributes as OA;
 
+#[OA\Post(
+    path: '/api/documentos',
+    summary: 'Submeter um documento e agendar e-mail de recebimento',
+    description: 'Para a ficha de matrícula independente, envie FICHA_MATRICULA sem estagio_id. Documentos com preparação sequencial continuam usando o catálogo.',
+    tags: ['Documentos de estágio'],
+    security: [['bearerAuth' => []]],
+    requestBody: new OA\RequestBody(
+        required: true,
+        content: new OA\MediaType(mediaType: 'multipart/form-data', schema: new OA\Schema(type: 'object', required: ['tipo', 'arquivo'],
+            properties: [
+                new OA\Property(property: 'tipo', type: 'string'),
+                new OA\Property(property: 'estagio_id', type: 'integer', minimum: 1),
+                new OA\Property(property: 'arquivo', description: 'PDF de até 10 MiB', type: 'string', format: 'binary'),
+            ],
+        )),
+    ),
+    responses: [
+        new OA\Response(response: 201, description: 'Documento submetido.'),
+        new OA\Response(response: 401, description: 'Token ausente ou inválido.'),
+        new OA\Response(response: 403, description: 'Acesso não permitido.'),
+        new OA\Response(response: 404, description: 'Estágio não encontrado.'),
+        new OA\Response(response: 422, description: 'Dados inválidos ou etapa de envio incorreta.'),
+    ],
+)]
+
+#[OA\Patch(
+    path: '/api/documentos/{documento}/analise',
+    summary: 'Aprovar, solicitar correções ou rejeitar definitivamente',
+    description: 'Registra a decisão e agenda e-mail para o responsável. Um parecer intermediário não é aprovação final.',
+    tags: ['Documentos de estágio'],
+    security: [['bearerAuth' => []]],
+    parameters: [new OA\Parameter(name: 'documento', in: 'path', required: true, schema: new OA\Schema(type: 'integer', minimum: 1))],
+    requestBody: new OA\RequestBody(
+        required: true,
+        content: new OA\JsonContent(type: 'object', required: ['status'], properties: [
+            new OA\Property(property: 'status', type: 'string', enum: ['aprovado', 'correcao_solicitada', 'rejeitado']),
+            new OA\Property(property: 'motivo', description: 'Obrigatório para correção ou rejeição (mínimo de 10 caracteres).', type: 'string', maxLength: 2000),
+            new OA\Property(property: 'prazo_reenvio', description: 'Prazo opcional para correção.', type: 'string', format: 'date'),
+            new OA\Property(property: 'destinatario', description: 'Usado nas etapas de correção que permitem definir o responsável.', type: 'string', enum: ['aluno', 'empresa', 'orientador']),
+        ]),
+    ),
+    responses: [
+        new OA\Response(response: 200, description: 'Análise registrada.'),
+        new OA\Response(response: 401, description: 'Token ausente ou inválido.'),
+        new OA\Response(response: 403, description: 'Acesso não permitido.'),
+        new OA\Response(response: 404, description: 'Documento não encontrado.'),
+        new OA\Response(response: 422, description: 'Decisão inválida, motivo ausente ou estado incompatível.'),
+    ],
+)]
+
+#[OA\Get(
+    path: '/api/documentos/{documento}/reenvio',
+    summary: 'Consultar instruções para corrigir e reenviar',
+    tags: ['Documentos de estágio'],
+    security: [['bearerAuth' => []]],
+    parameters: [new OA\Parameter(name: 'documento', in: 'path', required: true, schema: new OA\Schema(type: 'integer', minimum: 1))],
+    responses: [
+        new OA\Response(response: 200, description: 'Parecer, prazo opcional e forma de reenvio.'),
+        new OA\Response(response: 401, description: 'Token ausente ou inválido.'),
+        new OA\Response(response: 404, description: 'Documento não disponível para esta conta.'),
+        new OA\Response(response: 422, description: 'Documento não aguarda correção.'),
+    ],
+)]
+
+#[OA\Post(
+    path: '/api/documentos/{documento}/reenvio',
+    summary: 'Reenviar documento corrigido e agendar confirmação',
+    tags: ['Documentos de estágio'],
+    security: [['bearerAuth' => []]],
+    parameters: [new OA\Parameter(name: 'documento', in: 'path', required: true, schema: new OA\Schema(type: 'integer', minimum: 1))],
+    requestBody: new OA\RequestBody(
+        content: new OA\MediaType(mediaType: 'multipart/form-data', schema: new OA\Schema(type: 'object', properties: [
+            new OA\Property(property: 'arquivo', description: 'PDF corrigido, exceto para controle gerado pelo SAGE.', type: 'string', format: 'binary'),
+        ])),
+    ),
+    responses: [
+        new OA\Response(response: 201, description: 'Documento reenviado.'),
+        new OA\Response(response: 401, description: 'Token ausente ou inválido.'),
+        new OA\Response(response: 404, description: 'Documento não disponível para esta conta.'),
+        new OA\Response(response: 422, description: 'Arquivo inválido ou documento não aguarda correção.'),
+    ],
+)]
+
 #[OA\Get(
     path: '/api/diretor/documentos-estagio',
     summary: 'Listar documentos dos alunos para a Direção',
@@ -112,9 +195,9 @@ use OpenApi\Attributes as OA;
 
 #[OA\Patch(
     path: '/api/estagios/{estagio}/documentos/{documento}/analise',
-    summary: 'Aprovar ou devolver para ajustes',
+    summary: 'Aprovar, devolver para ajustes ou rejeitar',
     tags: ['Documentos de estágio'],
-    description: 'Status DEFERIDO ou NECESSITA_AJUSTES. Envie observacoes ao solicitar ajustes.',
+    description: 'Aceita DEFERIDO, NECESSITA_AJUSTES e REJEITADO. Envie observacoes (mínimo de 10 caracteres) ao solicitar ajustes ou rejeitar.',
     security: [['bearerAuth' => []]],
     parameters: [
         new OA\Parameter(name: 'estagio', in: 'path', required: true, schema: new OA\Schema(type: 'integer', minimum: 1)),

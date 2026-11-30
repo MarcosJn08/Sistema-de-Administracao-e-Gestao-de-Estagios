@@ -26,6 +26,7 @@ const STATUS_DOCUMENTO = {
   EM_ANALISE: 'Em análise',
   DEFERIDO: 'Deferido',
   NECESSITA_AJUSTES: 'Requer ajuste',
+  REJEITADO: 'Rejeitado',
   EXPIRADO: 'Expirado',
 };
 const TIPO_DOCUMENTO = {
@@ -129,18 +130,19 @@ export default function DashboardProfessor() {
     },
   ];
   const limparFiltros = () => { setBusca(''); setCurso(''); setPeriodo(''); setPagina(1); };
-  const atualizarAluno = async ({ tipo, documentoId, motivo }) => {
+  const atualizarAluno = async ({ tipo, documentoId, motivo, prazo }) => {
     const status = tipo === 'aprovar' ? 'DEFERIDO' : 'NECESSITA_AJUSTES';
     try {
       await api.patch('/estagios/' + alunoSelecionado.vinculoId + '/documentos/' + documentoId + '/analise', {
         status,
         observacoes: motivo?.trim() || null,
+        prazo_reenvio: prazo,
       });
       recarregar();
       recarregarMetricas();
     } catch (error) {
       if (error.status === 403) recarregar();
-      throw new Error(error.errors?.observacoes?.[0] || error.errors?.status?.[0] || error.message, { cause: error });
+      throw new Error(Object.values(error.errors || {}).flat().join(' ') || error.message, { cause: error });
     }
   };
 

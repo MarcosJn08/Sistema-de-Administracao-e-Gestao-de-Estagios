@@ -8,7 +8,7 @@ import Button from "../components/Button/Button.jsx";
 import GoogleButton from "../components/GoogleButton.jsx";
 import ImgLogin from "../assets/LoginHD.png";
 import ModalRecuperacaoSenha from "../components/auth/ModalRecuperacaoSenha.jsx";
-import useAuth, { getPostLoginPath } from "../hooks/useAuth.js";
+import useAuth, { getPostLoginPath, isDocumentResubmissionPath } from "../hooks/useAuth.js";
 import api from "../services/api.js";
 
 function Login() {
@@ -41,14 +41,21 @@ function Login() {
     }
 
     if (googleError) {
+      sessionStorage.removeItem('sage:reenvio-apos-google');
       setError('Permissão negada ou cancelada pelo Google.');
       navigate(location.pathname, { replace: true });
       return;
     }
 
+    const destinoGoogle = () => {
+      const salvo = sessionStorage.getItem('sage:reenvio-apos-google');
+      sessionStorage.removeItem('sage:reenvio-apos-google');
+      return location.state?.from ?? (isDocumentResubmissionPath(salvo) ? salvo : null);
+    };
+
     if (token && role) {
       aplicarSessaoGoogle(token, expiresAt, role);
-      navigate(getPostLoginPath(role, location.state?.from), { replace: true });
+      navigate(getPostLoginPath(role, destinoGoogle()), { replace: true });
       return;
     }
 
@@ -56,11 +63,12 @@ function Login() {
       codeProcessadoRef.current = code;
       setGoogleLoading(true);
       setError('');
+      const destino = destinoGoogle();
       navigate(location.pathname, { replace: true });
 
       loginComGoogleCallback(code)
         .then((authenticatedUser) => {
-          navigate(getPostLoginPath(authenticatedUser.role, location.state?.from), { replace: true });
+          navigate(getPostLoginPath(authenticatedUser.role, destino), { replace: true });
         })
         .catch((failure) => {
           let msg = failure.message;
@@ -86,6 +94,11 @@ function Login() {
     try {
       const { data } = await api.get('/auth/google/redirect', { skipAuth: true });
       if (data?.url) {
+        if (isDocumentResubmissionPath(location.state?.from)) {
+          sessionStorage.setItem('sage:reenvio-apos-google', location.state.from);
+        } else {
+          sessionStorage.removeItem('sage:reenvio-apos-google');
+        }
         window.location.href = data.url;
       } else {
         throw new Error('Não foi possível obter a URL de autenticação do Google.');

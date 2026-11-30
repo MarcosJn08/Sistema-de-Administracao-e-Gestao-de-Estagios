@@ -31,6 +31,7 @@ import PerfilCandidato from '../../pages/PerfilCandidato.jsx';
 import MeusEstagiarios from '../../pages/MeusEstagiarios.jsx';
 import SupervisaoCampo from '../../pages/SupervisaoCampo.jsx';
 import EnviarDocumento from "../../pages/EnviarDocumento.jsx";
+import ReenviarDocumento from '../../pages/ReenviarDocumento.jsx';
 
 function AppRoutes() {
   return (
@@ -41,6 +42,7 @@ function AppRoutes() {
           <Route path="/sage" element={<LandingPage />} />
 
           <Route element={<PrivateRoute />}>
+            <Route path="/sage/documentos/:documentoId/reenvio" element={<ReenviarDocumento />} />
             <Route element={<RoleRoute roles={['aluno']} />}>
               <Route path="/sage/aluno" element={<DashboardAluno />} />
               <Route path="/sage/aluno/perfil" element={<PerfilAluno />} />

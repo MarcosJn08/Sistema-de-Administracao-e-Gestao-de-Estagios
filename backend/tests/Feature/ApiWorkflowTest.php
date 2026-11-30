@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Enums\StatusEstagio;
 use App\Enums\UserRole;
 use App\Events\EstagioCanceladoDesvioFuncaoEvent;
+use App\Jobs\EnviarEmailConfirmacaoSubmissaoJob;
+use App\Jobs\EnviarEmailStatusDocumentoJob;
 use App\Models\Aluno;
 use App\Models\Convenio;
 use App\Models\Curso;
@@ -19,6 +21,7 @@ use App\Services\EstagioService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -85,6 +88,37 @@ class ApiWorkflowTest extends TestCase
                 $this->actingAs($this->diretor, 'sanctum')->patchJson($base.'/documentos/'.$documento.'/analise', ['status' => 'DEFERIDO'])->assertOk();
             }
         }
+    }
+
+    public function test_email_documental_respeita_a_aprovacao_final_e_o_responsavel_pela_correcao(): void
+    {
+        Queue::fake();
+        $stage = $this->stage();
+        $id = $this->actingAs($this->alunoUser, 'sanctum')->post('/api/documentos', [
+            'estagio_id' => $stage->id, 'tipo' => 'TCE', 'arquivo' => UploadedFile::fake()->create('tce.pdf', 10, 'application/pdf'),
+        ])->assertCreated()->assertJsonPath('data.status', 'AGUARDANDO_ORIENTADOR')->json('data.id');
+        Queue::assertPushed(EnviarEmailConfirmacaoSubmissaoJob::class, fn ($job) => $job->evento->destinatarioId === $this->alunoUser->id);
+        $analise = "/api/documentos/{$id}/analise";
+        $reenvio = "/api/documentos/{$id}/reenvio";
+        $this->actingAs($this->professorUser, 'sanctum')
+            ->patchJson($analise, ['status' => 'correcao_solicitada', 'motivo' => 'Corrija os dados de identificação.'])->assertOk();
+        Queue::assertPushed(EnviarEmailStatusDocumentoJob::class, fn ($job) => $job->evento->template === 'correcao_solicitada'
+            && $job->evento->destinatarioId === $this->alunoUser->id);
+        $this->getJson($reenvio)->assertNotFound();
+        $id = $this->actingAs($this->alunoUser, 'sanctum')->post($reenvio, ['arquivo' => UploadedFile::fake()->create('tce-corrigido.pdf', 10, 'application/pdf')])
+            ->assertCreated()->assertJsonPath('data.status', 'AGUARDANDO_ORIENTADOR')->json('data.id');
+        Queue::assertPushed(EnviarEmailConfirmacaoSubmissaoJob::class, fn ($job) => $job->evento->documentoId === $id
+            && $job->evento->template === 'reenvio');
+        $this->actingAs($this->professorUser, 'sanctum')->postJson("/api/estagios/{$stage->id}/documentos/{$id}/arquivo-orientador", [
+            'arquivo' => UploadedFile::fake()->create('tce-revisado.pdf', 10, 'application/pdf'),
+        ])->assertOk();
+        $analise = "/api/documentos/{$id}/analise";
+        $this->patchJson($analise, ['status' => 'aprovado'])->assertOk()->assertJsonPath('data.status', 'EM_ANALISE');
+        Queue::assertNotPushed(EnviarEmailStatusDocumentoJob::class, fn ($job) => $job->evento->template === 'aprovado');
+        $this->actingAs($this->diretor, 'sanctum')->patchJson($analise, ['status' => 'aprovado'])
+            ->assertOk()->assertJsonPath('data.status', 'DEFERIDO');
+        Queue::assertPushed(EnviarEmailStatusDocumentoJob::class, fn ($job) => $job->evento->template === 'aprovado'
+            && $job->evento->documentoId === $id && $job->evento->destinatarioId === $this->alunoUser->id);
     }
 
     public function test_document_catalog_separates_attachment_from_submission(): void

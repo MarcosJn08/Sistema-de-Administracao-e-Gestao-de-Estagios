@@ -3,7 +3,7 @@ import api from '../services/api.js';
 
 const situacoes = {
   PENDENTE: 'Pendente', EM_ANALISE: 'Em análise', DEFERIDO: 'Deferido',
-  NECESSITA_AJUSTES: 'Correção solicitada', EXPIRADO: 'Expirado',
+  NECESSITA_AJUSTES: 'Correção solicitada', EXPIRADO: 'Expirado', REJEITADO: 'Rejeitado',
 };
 
 export default function useDocumentosDiretor({ ativo = true, alunoId } = {}) {
@@ -38,12 +38,13 @@ export default function useDocumentosDiretor({ ativo = true, alunoId } = {}) {
     };
   });
 
-  async function avaliar(doc, aprovar, motivo, destinatario) {
-    await api.patch(doc.analise, { status: aprovar ? 'DEFERIDO' : 'NECESSITA_AJUSTES', observacoes: motivo, destinatario });
+  async function avaliar(doc, { tipo, motivo, destinatario, prazo }) {
+    const status = { aprovar: 'DEFERIDO', devolver: 'NECESSITA_AJUSTES', rejeitar: 'REJEITADO' }[tipo];
+    await api.patch(doc.analise, { status, observacoes: motivo, destinatario, prazo_reenvio: prazo });
     setConsulta((anterior) => anterior?.dados ? {
       ...anterior,
       dados: anterior.dados.map((item) => item.id === doc.id ? {
-        ...item, status: aprovar ? 'DEFERIDO' : 'NECESSITA_AJUSTES', observacoes: motivo, pode_analisar: false,
+        ...item, status, observacoes: motivo, pode_analisar: false,
       } : item),
     } : anterior);
     setVersao((valor) => valor + 1);

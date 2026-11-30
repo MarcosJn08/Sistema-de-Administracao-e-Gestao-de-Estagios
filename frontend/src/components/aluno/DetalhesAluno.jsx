@@ -248,7 +248,7 @@ function DetalhesAluno({
                   <ul className="perfil-aluno-documentos-lista">
                     {grupo.documentos.map((documento) => (
                       <DocumentoAluno key={documento.id} documento={documento} perfil={perfil}
-                        aoAtualizar={consultarDocumentos ? (alteracao) => consulta.avaliar(documento, alteracao.tipo === 'aprovar', alteracao.motivo, alteracao.destinatario) : typeof aoAtualizar === 'function' ? salvar : undefined} />
+                        aoAtualizar={consultarDocumentos ? (alteracao) => consulta.avaliar(documento, alteracao) : typeof aoAtualizar === 'function' ? salvar : undefined} />
                     ))}
                   </ul>
                 </section>)}

@@ -7,6 +7,7 @@ use App\Enums\TipoDocumento;
 use App\Http\Controllers\Controller;
 use App\Models\Aluno;
 use App\Models\Documento;
+use App\Services\CicloDocumento;
 use App\Services\PerfilAlunoService;
 use Dompdf\Dompdf;
 use Illuminate\Http\JsonResponse;
@@ -20,7 +21,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class FichaMatriculaController extends Controller
 {
-    public function __construct(private readonly PerfilAlunoService $service) {}
+    public function __construct(private readonly PerfilAlunoService $service, private readonly CicloDocumento $ciclo) {}
 
     private function aluno(Request $request): Aluno
     {
@@ -106,20 +107,40 @@ class FichaMatriculaController extends Controller
 
     public function upload(Request $request): JsonResponse
     {
+        return $this->receberArquivo($request);
+    }
+
+    public function submeterDireto(Request $request, ?Documento $corrigido = null): JsonResponse
+    {
+        return $this->receberArquivo($request, true, $corrigido);
+    }
+
+    private function receberArquivo(Request $request, bool $encaminhar = false, ?Documento $corrigido = null): JsonResponse
+    {
         $aluno = $this->aluno($request);
         $request->validate(['arquivo' => ['required', 'file', 'mimes:pdf', 'max:10240']]);
         $file = $request->file('arquivo');
         $path = $file->store('documentos/fichas', 'local');
+        abort_unless($path, 500, 'Não foi possível armazenar o documento.');
         try {
-            $documento = DB::transaction(function () use ($aluno, $file, $path, $request) {
+            $documento = DB::transaction(function () use ($aluno, $file, $path, $request, $encaminhar, $corrigido) {
                 Aluno::whereKey($aluno->id)->lockForUpdate()->firstOrFail();
-                if (in_array($this->ficha($aluno)?->status, [StatusDocumento::EM_ANALISE, StatusDocumento::DEFERIDO], true)) {
-                    throw ValidationException::withMessages(['arquivo' => 'A ficha enviada já está em análise ou aprovada.']);
+                $anterior = $this->ficha($aluno);
+                if ($corrigido && ($anterior?->id !== $corrigido->id || $anterior->status !== StatusDocumento::NECESSITA_AJUSTES)) {
+                    throw ValidationException::withMessages(['documento' => 'Apenas a última ficha devolvida pode ser reenviada.']);
+                }
+                if (in_array($anterior?->status, [StatusDocumento::EM_ANALISE, StatusDocumento::DEFERIDO, StatusDocumento::REJEITADO], true)) {
+                    throw ValidationException::withMessages(['arquivo' => 'A ficha enviada já está em análise ou tem decisão definitiva.']);
                 }
                 $documento = new Documento;
-                $documento->forceFill(['aluno_id' => $aluno->id, 'tipo' => TipoDocumento::FICHA_MATRICULA, 'status' => StatusDocumento::PENDENTE,
+                $documento->forceFill(['aluno_id' => $aluno->id, 'tipo' => TipoDocumento::FICHA_MATRICULA,
+                    'status' => $encaminhar ? StatusDocumento::EM_ANALISE : StatusDocumento::PENDENTE,
                     'arquivo_path' => $path, 'arquivo_nome' => $file->getClientOriginalName(), 'arquivo_mime' => 'application/pdf',
                     'arquivo_tamanho' => $file->getSize(), 'enviado_por' => $request->user()->id])->save();
+                if ($encaminhar) {
+                    $this->ciclo->registrar($documento, $request->user()->id,
+                        $anterior?->status === StatusDocumento::NECESSITA_AJUSTES ? 'reenvio' : 'submissao');
+                }
                 return $documento;
             });
         } catch (\Throwable $e) { Storage::disk('local')->delete($path); throw $e; }
@@ -135,7 +156,9 @@ class FichaMatriculaController extends Controller
             abort_unless($ficha && $ficha->status === StatusDocumento::PENDENTE, 422, 'Envie uma ficha pendente antes de encaminhar.');
             $ficha->status = StatusDocumento::EM_ANALISE;
             $ficha->save();
-            DB::table('historico_documentos')->insert(['documento_id' => $ficha->id, 'usuario_id' => $request->user()->id, 'status' => $ficha->status->value, 'created_at' => now()]);
+            $anterior = Documento::where('aluno_id', $aluno->id)->whereNull('estagio_id')->where('tipo', TipoDocumento::FICHA_MATRICULA)
+                ->where('id', '<', $ficha->id)->where('status', '!=', StatusDocumento::PENDENTE)->latest('id')->first();
+            $this->ciclo->registrar($ficha, $request->user()->id, $anterior?->status === StatusDocumento::NECESSITA_AJUSTES ? 'reenvio' : 'submissao');
             return response()->json(['data' => $ficha]);
         });
     }
@@ -155,14 +178,12 @@ class FichaMatriculaController extends Controller
     {
         abort_unless($request->user()->temPerfil('DIRETOR') && $documento->aluno_id && $documento->tipo === TipoDocumento::FICHA_MATRICULA, 403);
         abort_unless($documento->estagio_id === null, 403);
-        $dados = $request->validate([
-            'status' => ['sometimes', Rule::in(['DEFERIDO', 'NECESSITA_AJUSTES'])],
-            'observacoes' => ['required_if:status,NECESSITA_AJUSTES', 'nullable', 'string', 'max:2000'],
+        $dados = $this->ciclo->validarAnalise($request, [
             'secretaria' => ['sometimes', 'array:situacao,dependencias,data'],
             'secretaria.situacao' => ['required_with:secretaria', Rule::in(['MATRICULADO', 'INTEGRALIZADO', 'DEPENDENCIA'])],
             'secretaria.dependencias' => ['required_if:secretaria.situacao,DEPENDENCIA', 'nullable', 'string', 'max:500'],
             'secretaria.data' => ['nullable', 'date_format:Y-m-d'],
-        ]);
+        ], ! $request->routeIs('diretor.ficha-matricula.analise'));
 
         return DB::transaction(function () use ($documento, $request, $dados) {
             $aluno = Aluno::whereKey($documento->aluno_id)->lockForUpdate()->firstOrFail();
@@ -171,7 +192,7 @@ class FichaMatriculaController extends Controller
             $ficha->forceFill($dados)->save();
             if (isset($dados['status'])) {
                 $ficha->forceFill(['analisado_por' => $request->user()->id, 'analisado_em' => now()])->save();
-                DB::table('historico_documentos')->insert(['documento_id' => $ficha->id, 'usuario_id' => $request->user()->id, 'status' => $ficha->status->value, 'observacoes' => $ficha->observacoes, 'created_at' => now()]);
+                $this->ciclo->registrar($ficha, $request->user()->id, $this->ciclo->templateAnalise($ficha->status));
             }
 
             return response()->json(['data' => $ficha]);
