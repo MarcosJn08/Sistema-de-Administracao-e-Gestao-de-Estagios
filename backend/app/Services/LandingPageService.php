@@ -18,9 +18,8 @@ class LandingPageService
     public function estatisticas(): array
     {
         $hoje = today()->toDateString();
-        $hojeConvenios = Convenio::hoje()->toDateString();
 
-        return Cache::remember('landing-page.estatisticas.'.$hoje.'.'.$hojeConvenios, self::CACHE_TTL, static function () use ($hoje): array {
+        return Cache::remember($this->chaveEstatisticas($hoje), self::CACHE_TTL, static function () use ($hoje): array {
             return [
                 'estagios_vigentes' => Estagio::query()
                     ->where('status', StatusEstagio::EM_ANDAMENTO)
@@ -37,9 +36,7 @@ class LandingPageService
 
     public function vagasRecentes(): array
     {
-        $hoje = Convenio::hoje()->toDateString();
-
-        return Cache::remember('landing-page.vagas-recentes.v2.'.$hoje, self::CACHE_TTL, static function (): array {
+        return Cache::remember($this->chaveVagasRecentes(), self::CACHE_TTL, static function (): array {
             $vagas = Vaga::query()
                 ->publicadas()
                 ->with(['empresa', 'curso'])
@@ -50,5 +47,21 @@ class LandingPageService
 
             return VagaPublicaResource::collection($vagas)->resolve();
         });
+    }
+
+    public function invalidarCache(): void
+    {
+        Cache::forget($this->chaveEstatisticas(today()->toDateString()));
+        Cache::forget($this->chaveVagasRecentes());
+    }
+
+    private function chaveEstatisticas(string $hoje): string
+    {
+        return 'landing-page.estatisticas.'.$hoje.'.'.Convenio::hoje()->toDateString();
+    }
+
+    private function chaveVagasRecentes(): string
+    {
+        return 'landing-page.vagas-recentes.v2.'.Convenio::hoje()->toDateString();
     }
 }

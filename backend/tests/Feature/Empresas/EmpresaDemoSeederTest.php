@@ -33,6 +33,10 @@ class EmpresaDemoSeederTest extends TestCase
 {
     use RefreshDatabase;
 
+    private const TITULO_VAGA_ORIGINAL = 'Estágio em Desenvolvimento Web (Demo)';
+
+    private const COMPLEMENTO_VAGAS = 'complemento_vagas_demo';
+
     public function test_seed_padrao_local_vincula_a_empresa_legada_e_popula_a_gestao_de_vagas(): void
     {
         $this->discoDemo();
@@ -51,20 +55,68 @@ class EmpresaDemoSeederTest extends TestCase
         $this->assertSame($convenioLegado->id, $empresa->convenio->id);
         $this->assertTrue($empresa->convenio->estaVigente());
         $this->assertCount(3, $empresa->documentosCadastro);
-        $this->assertSame(4, $empresa->vagas()->count());
-        $vaga = $empresa->vagas()->publicadas()->sole();
+        $this->assertSame(9, $empresa->vagas()->count());
+        $this->assertSame(6, $empresa->vagas()->publicadas()->count());
+        $vaga = $empresa->vagas()->publicadas()->where('titulo', self::TITULO_VAGA_ORIGINAL)->sole();
         $this->assertSame(3, $vaga->candidaturas()->count());
 
         $empresa->vagas()->whereKey($vaga->id)->update(['titulo' => 'Título alterado localmente']);
         $this->seed(DatabaseSeeder::class);
         $this->assertSame('Título alterado localmente', $vaga->fresh()->titulo);
-        $this->assertSame(4, $empresa->vagas()->count());
+        $this->assertSame(9, $empresa->vagas()->count());
         $this->assertSame(3, $vaga->candidaturas()->count());
         $this->assertDatabaseHas('empresas_concedentes', ['id' => $empresa->id, 'user_id' => $conta->id]);
 
         $this->actingAs($conta, 'sanctum')->getJson('/api/empresa/vagas')->assertOk()
             ->assertJsonPath('data.cadastro_vinculado', true)->assertJsonPath('data.pode_publicar', true)
-            ->assertJsonPath('data.total', 4);
+            ->assertJsonPath('data.total', 9);
+    }
+
+    public function test_complementa_cenario_antigo_local_e_preserva_edicoes_ao_reexecutar(): void
+    {
+        $disk = $this->discoDemo();
+        $this->app->instance('env', 'local');
+        $this->seed(DatabaseSeeder::class);
+
+        $empresa = User::query()->where('email', 'contato@techinovacoes.com.br')->sole()->empresaConcedente;
+        $historico = $empresa->convenio->historico();
+        $vaga = $empresa->vagas()->where('titulo', self::TITULO_VAGA_ORIGINAL)->sole();
+        // Reconstitui o cenário anterior ao complemento.
+        $empresa->vagas()->publicadas()->whereKeyNot($vaga->id)->delete();
+        $historico->where('acao', self::COMPLEMENTO_VAGAS)->delete();
+        $vaga->update(['titulo' => 'Título editado antes do complemento']);
+        $vagasAntes = $empresa->vagas()->orderBy('id')->get()->map->getRawOriginal()->keyBy('id')->all();
+        $candidaturasAntes = $vaga->candidaturas()->orderBy('id')->get()->map->getRawOriginal()->all();
+        $arquivosAntes = $disk->allFiles();
+        $this->assertCount(4, $vagasAntes);
+        $this->getJson('/api/public/vagas-recentes')->assertOk()->assertJsonCount(1, 'data');
+        $this->getJson('/api/public/estatisticas')->assertOk()->assertJsonPath('data.vagas_abertas', 1);
+
+        $this->artisan('db:seed', ['--class' => EmpresaDemoSeeder::class])->assertSuccessful();
+
+        $this->assertSame(9, $empresa->vagas()->count());
+        $this->assertSame($vagasAntes, $empresa->vagas()->whereKey(array_keys($vagasAntes))->orderBy('id')->get()->map->getRawOriginal()->keyBy('id')->all());
+        $this->assertSame($candidaturasAntes, $vaga->candidaturas()->orderBy('id')->get()->map->getRawOriginal()->all());
+        $this->assertSame($arquivosAntes, $disk->allFiles());
+        $this->assertSame([$vaga->curso_id], $empresa->vagas()->publicadas()->distinct()->pluck('curso_id')->all());
+        $this->getJson('/api/vagas')->assertOk()->assertJsonPath('data.total', 6);
+        $this->getJson('/api/public/vagas-recentes')->assertOk()->assertJsonCount(6, 'data')
+            ->assertJsonPath('data.*.inscricoes_abertas', array_fill(0, 6, true));
+        $this->getJson('/api/public/estatisticas')->assertOk()->assertJsonPath('data.vagas_abertas', 6);
+
+        $complementares = $empresa->vagas()->publicadas()->whereKeyNot($vaga->id);
+        $editada = (clone $complementares)->firstOrFail();
+        $editada->update(['titulo' => 'Título editado após o complemento']);
+        $this->artisan('db:seed', ['--class' => EmpresaDemoSeeder::class])->assertSuccessful();
+        $this->assertSame(6, $empresa->vagas()->publicadas()->count());
+        $this->assertSame(9, $empresa->vagas()->count());
+        $this->assertSame('Título editado após o complemento', $editada->fresh()->titulo);
+
+        $complementares->update(['status' => StatusVaga::PAUSADA]);
+        $this->artisan('db:seed', ['--class' => EmpresaDemoSeeder::class])->assertSuccessful();
+        $this->assertSame(1, $empresa->vagas()->publicadas()->count());
+        $this->assertSame(9, $empresa->vagas()->count());
+        $this->assertSame(['origem' => 'empresa_demo'], $empresa->convenio->historico()->where('acao', self::COMPLEMENTO_VAGAS)->sole()->dados);
     }
 
     public function test_o_cenario_demo_aparece_na_vitrine_e_permite_baixar_os_pdfs_privados(): void
@@ -79,7 +131,7 @@ class EmpresaDemoSeederTest extends TestCase
         $convenio = $empresa->convenio;
         $this->assertTrue($convenio->estaVigente());
         $this->assertSame(Convenio::hoje()->addYearsNoOverflow(5)->toDateString(), $convenio->data_vencimento->toDateString());
-        $this->assertSame(['homologacao', 'cadastro'], $convenio->historico->pluck('acao')->all());
+        $this->assertSame([self::COMPLEMENTO_VAGAS, 'homologacao', 'cadastro'], $convenio->historico->pluck('acao')->all());
         $this->assertCount(3, $empresa->documentosCadastro);
         foreach ($empresa->documentosCadastro as $documento) {
             $pdf = $disk->get($documento->path);
@@ -88,17 +140,23 @@ class EmpresaDemoSeederTest extends TestCase
             $this->assertSame(hash('sha256', $pdf), $documento->sha256);
         }
 
-        $vaga = $empresa->vagas()->publicadas()->sole();
-        $this->getJson('/api/vagas')->assertOk()
-            ->assertJsonPath('data.total', 1)
-            ->assertJsonPath('data.items.0.id', $vaga->id);
+        $vaga = $empresa->vagas()->publicadas()->where('titulo', self::TITULO_VAGA_ORIGINAL)->sole();
+        $vitrine = $this->getJson('/api/vagas')->assertOk()
+            ->assertJsonPath('data.total', 6)
+            ->assertJsonCount(6, 'data.items');
+        $this->assertContains($vaga->id, $vitrine->json('data.items.*.id'));
+        $this->assertCount(6, array_unique($vitrine->json('data.items.*.titulo')));
+
+        $this->getJson('/api/public/vagas-recentes')->assertOk()
+            ->assertJsonPath('data', $vitrine->json('data.items'))
+            ->assertJsonPath('data.*.inscricoes_abertas', array_fill(0, 6, true));
 
         $auth = $this->postJson('/api/auth/login', [
             'identifier' => 'empresa.demo@example.com',
             'password' => 'DemoEmpresa123!',
         ])->assertOk();
         $this->withToken($auth->json('token'));
-        $this->getJson('/api/empresa/vagas')->assertOk()->assertJsonPath('data.total', 4);
+        $this->getJson('/api/empresa/vagas')->assertOk()->assertJsonPath('data.total', 9);
         $this->getJson("/api/empresa/vagas/{$vaga->id}/candidatos")->assertOk()
             ->assertJsonPath('data.metricas', ['total' => 3, 'em_analise' => 1, 'aprovado' => 1, 'reprovado' => 1]);
 
@@ -117,7 +175,7 @@ class EmpresaDemoSeederTest extends TestCase
         $this->criarContasDemo();
         $this->seed(EmpresaDemoSeeder::class);
         $empresa = EmpresaConcedente::query()->sole();
-        $vaga = $empresa->vagas()->publicadas()->sole();
+        $vaga = $empresa->vagas()->publicadas()->where('titulo', self::TITULO_VAGA_ORIGINAL)->sole();
         $vaga->update(['titulo' => 'Título editado após o seed']);
         $empresa->convenio->update(['numero_processo' => 'Processo editado']);
         $arquivos = $disk->allFiles();
@@ -128,9 +186,9 @@ class EmpresaDemoSeederTest extends TestCase
         $this->assertModelExists($vaga);
         $this->assertSame('Título editado após o seed', $vaga->fresh()->titulo);
         $this->assertSame('Processo editado', $empresa->convenio()->sole()->numero_processo);
-        $this->assertDatabaseCount('vagas', 4);
+        $this->assertDatabaseCount('vagas', 9);
         $this->assertDatabaseCount('candidaturas', 3);
-        $this->assertDatabaseCount('historicos_convenio', 2);
+        $this->assertDatabaseCount('historicos_convenio', 3);
         $this->assertDatabaseCount('usuarios', 6);
     }
 
@@ -145,7 +203,7 @@ class EmpresaDemoSeederTest extends TestCase
         $this->seed(EmpresaDemoSeeder::class);
 
         $this->assertSame($turma->id, $aluno->fresh()->turma_id);
-        $this->assertSame($turma->curso_id, Vaga::query()->publicadas()->sole()->curso_id);
+        $this->assertSame([$turma->curso_id], Vaga::query()->publicadas()->distinct()->pluck('curso_id')->all());
         $this->assertDatabaseCount('cursos', 1);
         $this->assertSame(1, $turma->alunos()->count());
     }
@@ -201,6 +259,23 @@ class EmpresaDemoSeederTest extends TestCase
         $this->expectExceptionMessage('local/testing');
 
         Artisan::call('db:seed', ['--class' => EmpresaDemoSeeder::class, '--force' => true]);
+    }
+
+    public function test_conta_local_com_cadastro_de_outra_origem_nao_recebe_o_complemento(): void
+    {
+        $conta = User::factory()->create(['email' => 'contato@techinovacoes.com.br', 'role' => 'empresa', 'cnpj' => '11222333000181']);
+        $empresa = EmpresaConcedente::factory()->for($conta, 'user')->create(['cnpj' => $conta->cnpj]);
+        $convenio = Convenio::factory()->vigente()->for($empresa, 'empresa')->create();
+        HistoricoConvenio::factory()->for($convenio)->create(['acao' => 'cadastro', 'dados' => ['origem' => 'outro_cadastro']]);
+        Vaga::factory()->comStatus(StatusVaga::ATIVA)->for($empresa, 'empresa')->create();
+
+        $this->expectExceptionMessage('AuthDemoSeeder');
+        try {
+            $this->seed(EmpresaDemoSeeder::class);
+        } finally {
+            $this->assertDatabaseCount('vagas', 1);
+            $this->assertDatabaseCount('historicos_convenio', 1);
+        }
     }
 
     public function test_popula_triagem_da_empresa_demo_ja_vinculada_sem_alterar_os_dados_existentes(): void
