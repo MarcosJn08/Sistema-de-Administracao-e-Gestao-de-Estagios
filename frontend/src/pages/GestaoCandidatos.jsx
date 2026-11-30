@@ -87,17 +87,9 @@ function GestaoCandidatos({ vagaId }) {
     }
   };
 
-  const linksNavegacaoEmpresa = [
-    ['Dashboard', '/sage/empresa'],
-    ['Estagiários', '/sage/empresa/estagiarios'],
-  ];
-
   return (
     <div className="gestao-candidatos-wrapper">
-      <Header
-        paginaAtiva="Dashboard"
-        customLinks={linksNavegacaoEmpresa}
-      />
+      <Header paginaAtiva="Dashboard" />
 
       <main className="flex-grow-1">
         <div className="gestao-candidatos-container">

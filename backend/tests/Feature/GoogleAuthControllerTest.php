@@ -76,7 +76,7 @@ class GoogleAuthControllerTest extends TestCase
 
         $this->assertDatabaseHas('usuarios', [
             'email' => 'joao.silva@aluno.ifnmg.edu.br',
-            'role' => 'aluno',
+            'perfil' => 'ALUNO',
             'status' => 'ativo',
         ]);
     }
@@ -103,7 +103,7 @@ class GoogleAuthControllerTest extends TestCase
 
         $this->assertDatabaseHas('usuarios', [
             'email' => 'maria.docente@ifnmg.edu.br',
-            'role' => 'professor',
+            'perfil' => 'PROFESSOR',
         ]);
     }
 

@@ -295,8 +295,10 @@ class AuthenticationTest extends TestCase
     {
         $user = User::factory()->create();
         $token = $user->createToken('teste')->plainTextToken;
-        $user->forceFill(['is_active' => false])->save();
+        $user->update(['status' => 'inativo']);
 
+        $this->withToken($token)->getJson('/api/auth/me')->assertForbidden();
+        $this->app['auth']->forgetGuards();
         $this->withToken($token)->getJson('/api/auth/me')->assertUnauthorized();
 
         $this->assertDatabaseCount('personal_access_tokens', 0);

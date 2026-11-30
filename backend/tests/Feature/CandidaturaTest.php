@@ -301,7 +301,7 @@ class CandidaturaTest extends TestCase
         $this->putJson($baseDocumentos.'/complementos/plano', ['objetivos' => 'Aprender', 'atividades_previstas' => 'Programar', 'cronograma' => 'Semanal'])
             ->assertUnprocessable()->assertJsonValidationErrors('orientador');
         $this->getJson($baseDocumentos.'/catalogo-documentos')->assertOk()->assertJsonPath('data.0.editavel', false);
-        $professor = User::factory()->create(['perfil' => \App\Enums\UserRole::PROFESSOR]);
+        $professor = User::factory()->professor()->create();
         $orientador = \App\Models\ProfessorOrientador::create(['usuario_id' => $professor->id, 'siape_matricula' => 'P99', 'departamento_area' => 'TI', 'max_orientados' => 10]);
         $pedido = $this->postJson($baseDocumentos.'/solicitacao-orientador', ['professor_orientador_id' => $orientador->id])
             ->assertCreated()->assertJsonPath('data.status', 'PENDENTE')->json('data.id');

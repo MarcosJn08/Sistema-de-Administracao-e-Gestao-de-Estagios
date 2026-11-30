@@ -49,7 +49,7 @@ class FrequenciaCampoSeeder extends Seeder
                 return;
             }
 
-            $empresaUser = User::where('role', 'empresa')->where('status', 'ativo')->first();
+            $empresaUser = User::where('perfil', 'EMPRESA')->where('status', 'ativo')->first();
             $empresa = EmpresaConcedente::where('status_convenio', 'ATIVO')->first();
 
             if (! $empresa) {
@@ -65,7 +65,7 @@ class FrequenciaCampoSeeder extends Seeder
             $supervisor = SupervisorEmpresa::firstOrCreate(
                 ['empresa_concedente_id' => $empresa->id, 'email' => 'ana.campo@hospital.demo.br'],
                 [
-                    'usuario_id' => $empresaUser?->id ?? User::where('role', 'empresa')->value('id'),
+                    'usuario_id' => $empresaUser?->id ?? User::where('perfil', 'EMPRESA')->value('id'),
                     'nome' => 'Supervisora Ana Campo',
                     'cargo' => 'Enfermeira Supervisora',
                     'formacao' => 'Bacharelado em Enfermagem',

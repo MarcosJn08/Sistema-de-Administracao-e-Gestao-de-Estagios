@@ -12,6 +12,12 @@ php artisan serve
 
 `composer setup` instala as dependências, cria `.env` se necessário, gera a chave e executa migrations. Em instalações existentes, preserve `APP_KEY`: use `composer install` e `php artisan migrate`, sem executar `composer setup` novamente.
 
+### Consolidação da tabela `usuarios`
+
+A migração mantém `nome`, `perfil` e `status`; remove `name`, `role` e `is_active` do banco. As chaves legadas da API são derivadas das colunas mantidas, sem exigir mudança no frontend. Os IDs, vínculos, hashes de senha e tokens válidos são preservados.
+
+Em banco existente, **faça backup e interrompa requisições e workers durante a atualização do código e a migração**. A migração usa o nome legado apenas quando `nome` estiver vazio. Valor inativo em qualquer campo de atividade prevalece; contas sem perfil ficam inativas. Se houver perfis inválidos ou divergentes, a migração para antes da remoção e informa os IDs a revisar. Confirme o perfil correto desses registros antes de tentar novamente. O rollback recria as colunas legadas a partir dos valores consolidados; somente o backup preserva os valores divergentes que existiam antes.
+
 O comando de criação do diretor solicita a senha de forma oculta. Não há senha administrativa padrão. O seeder é opcional (`php artisan db:seed`), idempotente e executa apenas em `local`/`testing`; cria curso, turma e empresa de demonstração, sem contas de acesso. Contas antigas não são removidas: se o antigo `admin@sage.test` já existir, altere sua senha ou desative-o.
 
 Para entregar notificações de documentos, configure `FRONTEND_URL` com a origem pública da SPA e o transporte Laravel Mail (`MAIL_MAILER`, credenciais do provedor e remetente). Após as migrations, mantenha um worker supervisionado para essa fila: `php artisan queue:work documentos --queue=documentos`. Este worker é separado do worker da fila padrão. Se o host não aceitar timeout de jobs (por exemplo, Windows), configure também um timeout de conexão/SMTP menor do que o `retry_after` de 90 segundos.

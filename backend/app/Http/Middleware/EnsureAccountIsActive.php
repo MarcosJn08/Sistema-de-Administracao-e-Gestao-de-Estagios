@@ -13,14 +13,9 @@ class EnsureAccountIsActive
     {
         $user = $request->user();
 
-        if ($user && ($user->status === 'inativo' || ! $user->is_active)) {
+        if ($user?->status === 'inativo') {
             $user->currentAccessToken()?->delete();
-
-            if ($user->status === 'inativo') {
-                abort(403, 'Usuário inativo.');
-            }
-
-            throw new AuthenticationException;
+            abort(403, 'Usuário inativo.');
         }
 
         if (! $user?->canAuthenticate()) {

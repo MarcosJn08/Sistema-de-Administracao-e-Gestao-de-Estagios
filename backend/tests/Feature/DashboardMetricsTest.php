@@ -33,8 +33,7 @@ class DashboardMetricsTest extends TestCase
     private function criarUsuarioComPerfil(string $role): User
     {
         return User::factory()->create([
-            'role' => $role,
-            'is_active' => true,
+            'perfil' => $role,
             'status' => 'ativo',
         ]);
     }
@@ -145,6 +144,11 @@ class DashboardMetricsTest extends TestCase
 
         $empresaUser = $this->criarUsuarioComPerfil(UserRole::EMPRESA->value);
         $empresa = $this->criarEmpresa($empresaUser);
+        $empresa->convenio()->create([
+            'status' => StatusConvenio::ATIVO,
+            'data_inicio' => today()->subDay(),
+            'data_vencimento' => today()->addYear(),
+        ]);
         $supervisor = $this->criarSupervisor($empresa);
 
         $vaga = Vaga::create([

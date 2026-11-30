@@ -834,7 +834,7 @@ class ApiWorkflowTest extends TestCase
             ->assertUnprocessable()->assertJsonValidationErrors('professor_orientador_id');
         $this->actingAs($primeiro, 'sanctum')->getJson('/api/orientador/meus-discentes')->assertForbidden();
 
-        $semVinculo = User::factory()->create(['perfil' => UserRole::PROFESSOR]);
+        $semVinculo = User::factory()->professor()->create();
         $this->actingAs($semVinculo, 'sanctum')->getJson('/api/orientador/meus-discentes')->assertOk()
             ->assertExactJson(['success' => true, 'message' => 'Operação realizada com sucesso.', 'data' => [], 'errors' => []]);
     }

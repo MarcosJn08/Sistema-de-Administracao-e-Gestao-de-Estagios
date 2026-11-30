@@ -52,7 +52,7 @@ class CandidaturasEmpresaDemoSeeder extends Seeder
 
     private function contaDemo(string $email, string $perfil): User
     {
-        $usuario = User::query()->where('email', $email)->where('role', $perfil)->lockForUpdate()->first();
+        $usuario = User::query()->where('email', $email)->where('perfil', strtoupper($perfil))->lockForUpdate()->first();
         if ($usuario === null || ! $usuario->canAuthenticate()) {
             throw new RuntimeException("Conta de demonstração indisponível: {$email}. Execute php artisan db:seed --class=AuthDemoSeeder.");
         }
