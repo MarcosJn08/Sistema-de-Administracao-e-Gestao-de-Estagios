@@ -137,10 +137,10 @@ function PerfilAluno({ user, perfilInicial }) {
           </select>
         ) : (
           <input id={id} name={campo} type={campo === 'data_nascimento' ? 'date' : campo === 'telefone_fixo' ? 'tel' : 'text'}
+            maxLength={({ cep: 9, telefone_fixo: 14, identidade: 20, orgao_expedidor: 20, numero: 15 })[campo] ?? 255}
             max={campo === 'data_nascimento' ? new Date().toISOString().slice(0, 10) : undefined}
             inputMode={['cep', 'telefone_fixo'].includes(campo) ? 'numeric' : undefined}
             placeholder={exemplos[campo]} {...propsCampo(campo, 'form-control')}
-            maxLength={campo === 'cep' ? 9 : campo === 'telefone_fixo' ? 14 : campo === 'numero' ? 15 : campo === 'identidade' ? 20 : 255}
             value={dadosFicha[campo] || ''} onChange={atualizarFicha} />
         )}
         {feedbackCampo(campo)}

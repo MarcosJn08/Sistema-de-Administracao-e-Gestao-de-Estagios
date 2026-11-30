@@ -49,11 +49,11 @@ class StoreUserRequest extends FormRequest
                     }
                 },
             ],
-            'cpf'       => ['nullable', 'string', 'max:14', Rule::unique('usuarios', 'cpf')],
+            'cpf'       => ['nullable', 'string', 'digits:11', Rule::unique('usuarios', 'cpf')],
             'password'  => ['required', 'string', 'max:1024', Password::min(8)->letters()->numbers()],
             'perfil'    => ['required', Rule::enum(UserRole::class)],
             'matricula' => ['nullable', 'string', 'max:32', Rule::unique('usuarios', 'matricula')],
-            'siape'     => ['nullable', 'string', 'max:32', Rule::unique('usuarios', 'siape')],
+            'siape'     => ['nullable', 'string', 'regex:/^[0-9]{7}$/D', Rule::unique('usuarios', 'siape')],
             'cnpj'              => ['nullable', 'string', 'max:14', Rule::unique('usuarios', 'cnpj')],
             'status'            => ['sometimes', Rule::in(['ativo', 'inativo'])],
             'titulacao'         => ['nullable', 'string', 'max:100'],
@@ -71,7 +71,7 @@ class StoreUserRequest extends FormRequest
             }],
             'dataNascimento'    => ['nullable', 'date', 'before:today'],
             'semestre'          => ['nullable', 'integer', 'min:1', 'max:20'],
-            'periodoAno'        => ['nullable', 'string', 'max:30'],
+            'periodoAno'        => ['nullable', 'string', 'regex:/^[0-9]{4}\/[12]$/D'],
             'turno'             => ['nullable', Rule::in(['Matutino', 'Vespertino', 'Noturno', 'Integral'])],
         ];
     }
@@ -86,6 +86,8 @@ class StoreUserRequest extends FormRequest
             'password.required' => 'A senha é obrigatória.',
             'perfil.required'   => 'O perfil é obrigatório.',
             'matricula.unique'  => 'Esta matrícula já está cadastrada.',
+            'siape.regex' => 'O SIAPE deve conter exatamente 7 dígitos.',
+            'cpf.digits' => 'O CPF deve conter exatamente 11 dígitos.',
             'siape.unique'      => 'Este SIAPE já está cadastrado.',
         ];
     }

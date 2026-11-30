@@ -19,6 +19,11 @@ class UpdateUserRequest extends FormRequest
         if (is_string($this->input('email'))) {
             $this->merge(['email' => strtolower(trim($this->input('email')))]);
         }
+        foreach (['siape', 'matricula'] as $campo) {
+            if (is_string($this->input($campo))) {
+                $this->merge([$campo => trim($this->input($campo))]);
+            }
+        }
         if (is_string($this->input('cpf'))) {
             $this->merge(['cpf' => preg_replace('/\D/', '', $this->input('cpf'))]);
         }
@@ -48,11 +53,11 @@ class UpdateUserRequest extends FormRequest
                     }
                 },
             ],
-            'cpf'       => ['sometimes', 'nullable', 'string', 'max:14', Rule::unique('usuarios', 'cpf')->ignore($usuarioId)],
+            'cpf'       => ['sometimes', 'nullable', 'string', 'digits:11', Rule::unique('usuarios', 'cpf')->ignore($usuarioId)],
             'password'  => ['sometimes', 'string', 'max:1024', Password::min(8)->letters()->numbers()],
             'perfil'    => ['sometimes', Rule::enum(UserRole::class)],
             'matricula' => ['sometimes', 'nullable', 'string', 'max:32', Rule::unique('usuarios', 'matricula')->ignore($usuarioId)],
-            'siape'     => ['sometimes', 'nullable', 'string', 'max:32', Rule::unique('usuarios', 'siape')->ignore($usuarioId)],
+            'siape'     => ['sometimes', 'nullable', 'string', 'regex:/^[0-9]{7}$/D', Rule::unique('usuarios', 'siape')->ignore($usuarioId)],
             'cnpj'              => ['sometimes', 'nullable', 'string', 'max:14', Rule::unique('usuarios', 'cnpj')->ignore($usuarioId)],
             'status'            => ['sometimes', Rule::in(['ativo', 'inativo'])],
             'titulacao'         => ['sometimes', 'nullable', 'string', 'max:100'],
@@ -77,6 +82,8 @@ class UpdateUserRequest extends FormRequest
             'email.unique'     => 'Este e-mail já está em uso.',
             'cpf.unique'       => 'Este CPF já está cadastrado.',
             'matricula.unique' => 'Esta matrícula já está cadastrada.',
+            'siape.regex' => 'O SIAPE deve conter exatamente 7 dígitos.',
+            'cpf.digits' => 'O CPF deve conter exatamente 11 dígitos.',
             'siape.unique'     => 'Este SIAPE já está cadastrado.',
         ];
     }

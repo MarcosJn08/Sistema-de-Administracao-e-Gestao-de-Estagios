@@ -3,6 +3,8 @@ import { Modal } from 'react-bootstrap';
 import { CheckCircle2, Clock3, Download, ExternalLink, FileText, Maximize2 } from 'lucide-react';
 import StatusBadge from '../StatusBadge.jsx';
 import api from '../../services/api.js';
+import Button from '../Button/Button.jsx';
+import '../documento/ModalAnaliseDocumento.css';
 import {
   assinaturaPartes,
   buscarStatusAssinaturas,
@@ -12,10 +14,9 @@ import {
   podeAvaliarDocumentoAluno,
 } from '../../utils/gestaoAluno.js';
 
-export default function DocumentoAluno({ documento, perfil = 'professor', aoAtualizar, abrirPrevia = false }) {
+export default function DocumentoAluno({ documento, perfil = 'professor', aoAtualizar, aluno, abrirPrevia = false }) {
   const [decisao, setDecisao] = useState(null);
   const devolvendo = decisao === 'devolver';
-  const [visualizando, setVisualizando] = useState(false);
   const [erro, setErro] = useState('');
   const [salvando, setSalvando] = useState(false);
   const [baixando, setBaixando] = useState(false);
@@ -33,7 +34,7 @@ export default function DocumentoAluno({ documento, perfil = 'professor', aoAtua
 
   // Carrega status detalhado de assinaturas via API se disponível
   useEffect(() => {
-    if (!documento.id) return;
+    if (!documento.id || !previaAberta) return;
     let ativo = true;
     buscarStatusAssinaturas(documento.id)
       .then((dados) => {
@@ -43,10 +44,10 @@ export default function DocumentoAluno({ documento, perfil = 'professor', aoAtua
         // Fallback silencioso se o documento não possuir rota de assinaturas vinculada ainda
       });
     return () => { ativo = false; };
-  }, [documento.id]);
+  }, [documento.id, previaAberta, versaoArquivo]);
 
   useEffect(() => {
-    if ((!previaAberta && !modalExpandido) || !documento.temArquivo) return;
+    if (!previaAberta || !documento.temArquivo) return;
     const controller = new AbortController();
     let url;
     api.get(urlArquivo, { responseType: 'blob', signal: controller.signal })
@@ -64,10 +65,6 @@ export default function DocumentoAluno({ documento, perfil = 'professor', aoAtua
     };
   }, [previaAberta, documento.temArquivo, urlArquivo, versaoArquivo]);
 
-  function alternarPrevia() {
-    setPrevia(null);
-    setPreviaAberta((aberta) => !aberta);
-  }
 
   const integrado = documento.integrado || documento.estagioId != null;
   const homologacaoFinal = !integrado && exigeHomologacaoFinal(documento);
@@ -170,45 +167,84 @@ export default function DocumentoAluno({ documento, perfil = 'professor', aoAtua
   }
 
   return (
-    <li className="perfil-aluno-documento">
+    <li className="perfil-aluno-documento perfil-aluno-documento-linha">
       <div className="perfil-aluno-documento-cabecalho">
-        <div>
-          <h4>{integrado && documento.temArquivo
-            ? <button type="button" className="btn btn-link text-start p-0 fw-bold" onClick={alternarPrevia}
-                aria-expanded={previaAberta}>{documento.nome}</button>
-            : documento.nome}</h4>
-          {documento.empresa && <p className="perfil-aluno-documento-data">{documento.empresa} · Estágio #{documento.estagioId}</p>}
-          <p className="perfil-aluno-documento-data">Registro: {documento.data || 'Não informado'}</p>
+        <div className="d-flex align-items-center gap-2">
+          <FileText size={20} aria-hidden="true" />
+          <div>
+            <h4>{documento.nome}</h4>
+            <p className="perfil-aluno-documento-data">Registro: {documento.data || 'Não informado'}</p>
+          </div>
         </div>
         <StatusBadge status={documento.status} />
       </div>
+      <button type="button" className="perfil-aluno-botao" onClick={() => { setPrevia(null); setPreviaAberta(true); }}
+        aria-label={`Abrir documento ${documento.nome}`}>Abrir documento</button>
+      {previaAberta && <Modal show onHide={salvando || assinando ? undefined : () => setPreviaAberta(false)} size="xl" centered scrollable
+        className="modal-analise-documento detalhes-documento-aluno" aria-labelledby={`analise-aluno-${documento.id}`}>
+        <Modal.Header closeButton={!salvando && !assinando} closeLabel="Fechar documento">
+          <Modal.Title as="h2" id={`analise-aluno-${documento.id}`}>{podeAvaliar ? 'Análise de documento' : 'Visualização de documento'}</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          <div className="analise-documento-grid">
+            <section className="analise-documento-previa" aria-label="Prévia do documento">
+              <div className="analise-documento-arquivo-barra"><FileText size={18} aria-hidden="true" />{documento.nome}</div>
+              {documento.temArquivo ? (
+                previa?.url ? <iframe title={`PDF de ${documento.nome}`} src={previa.url} />
+                : <div className="analise-documento-arquivo"><p role={previa?.erro ? 'alert' : 'status'}>{previa?.erro || 'Carregando PDF…'}</p></div>
+              ) : <div className="analise-documento-arquivo"><FileText size={48} aria-hidden="true" /><p>O arquivo ainda não está disponível.</p>
+                {documento.url && <a href={documento.url} target="_blank" rel="noopener noreferrer">Abrir arquivo</a>}
+              </div>}
+              {previa?.url && <div className="analise-documento-arquivo-acoes">
+                <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => setModalExpandido(true)}>
+                  <Maximize2 size={14} aria-hidden="true" /> Expandir em tela cheia
+                </button>
+                <a href={previa.url} target="_blank" rel="noopener noreferrer">Abrir em nova aba <ExternalLink size={14} aria-hidden="true" /></a>
+                <button type="button" className="btn btn-sm btn-outline-secondary" disabled={baixando} onClick={baixar}>Baixar PDF</button>
+              </div>}
+            </section>
+            <div className="analise-documento-lateral">
+              <section className="analise-documento-cartao">
+                <div className="analise-documento-cartao-topo"><h3>Dados da solicitação</h3><StatusBadge status={documento.status} /></div>
+                <dl>{[
+                  ['Aluno', aluno?.nome], ['Matrícula', aluno?.matricula], ['Empresa', documento.empresa],
+                  ['Tipo', documento.nome], ['Data de envio', documento.data],
+                ].filter(([, valor]) => valor).map(([rotulo, valor]) => <div key={rotulo}><dt>{rotulo}</dt><dd>{valor}</dd></div>)}</dl>
       {homologacaoFinal && <p className="perfil-aluno-alcada">Homologação final da Direção</p>}
       {homologacaoFinal && parecerAprovado && !aprovado && <p className="perfil-aluno-ajuda">Parecer do professor aprovado. Aguardando homologação da Direção.</p>}
       {documento.descricao && <p className="perfil-aluno-documento-descricao">{documento.descricao}</p>}
-      {partes.length > 0 && <div className="perfil-aluno-assinaturas" aria-label="Status das assinaturas digitais">
-        <span>Assinaturas digitais</span>
+              </section>
+      {(partes.length > 0 || podeAssinarDigitalmente) && <section className="analise-documento-cartao perfil-aluno-assinaturas" aria-label="Status das assinaturas digitais">
+        <div className="analise-documento-cartao-topo">
+          <h3>Assinaturas Digitais</h3>
+          <span className={`badge ${partes.length > 0 && partes.every((parte) => assinaturasDinamicas[parte] === 'assinado' || assinaturasDinamicas[parte]?.assinado) ? 'bg-success' : 'bg-warning text-dark'}`}>
+            {partes.length > 0 && partes.every((parte) => assinaturasDinamicas[parte] === 'assinado' || assinaturasDinamicas[parte]?.assinado) ? 'Concluídas' : 'Pendentes'}
+          </span>
+        </div>
         <ul>{partes.map((parte) => {
           const dadosParte = assinaturasDinamicas?.[parte];
           const assinada = dadosParte === 'assinado' || dadosParte?.assinado;
           const dataAssinatura = dadosParte?.assinado_em ? new Date(dadosParte.assinado_em).toLocaleDateString('pt-BR') : null;
           const Icone = assinada ? CheckCircle2 : Clock3;
-          return <li key={parte} className={assinada ? 'assinatura-concluida' : 'assinatura-pendente'}>
-            <Icone size={13} aria-hidden="true" />
-            {assinaturaPartes[parte] || parte}: {assinada ? `Assinado${dataAssinatura ? ` (${dataAssinatura})` : ''}` : 'Pendente'}
+          const rotulo = parte === 'aluno' ? 'Estudante'
+            : ['ifnmg', 'direcao'].includes(parte) ? 'Direção / IFNMG'
+            : parte === 'empresa' ? 'Empresa Concedente' : assinaturaPartes[parte] || parte;
+          const suaAssinatura = parte === parteUsuario || (parteUsuario === 'ifnmg' && parte === 'direcao');
+          return <li key={parte}>
+            <div><strong>{rotulo}{suaAssinatura ? ' (Você)' : ''}</strong>
+              {dataAssinatura && <div className="text-muted assinatura-data">{dataAssinatura}</div>}
+            </div>
+            <span className={`badge ${assinada ? 'bg-success' : 'bg-warning text-dark'} d-inline-flex align-items-center gap-1`}>
+              <Icone size={12} aria-hidden="true" />{assinada ? 'Assinado' : 'Pendente'}
+            </span>
           </li>;
         })}</ul>
-      </div>}
-      {sucessoAssinatura && <p className="text-success small mb-1" role="status">{sucessoAssinatura}</p>}
-      {documento.justificativa && <p className="perfil-aluno-justificativa"><strong>Motivo da devolução:</strong> {documento.justificativa}</p>}
-      {erro && <p className="perfil-aluno-erro" role="alert">{erro}</p>}
-      <div className="perfil-aluno-acoes">
         {podeAssinarDigitalmente && (
           <button
             type="button"
-            className="perfil-aluno-botao perfil-aluno-botao-primario d-inline-flex align-items-center gap-1"
-            disabled={assinando}
+            className="btn w-100 d-inline-flex align-items-center justify-content-center gap-2 fw-semibold mt-3 assinatura-docusign"
+            disabled={assinando || salvando}
             onClick={executarAssinaturaDocuSign}
-            style={{ backgroundColor: '#1e3a8a', borderColor: '#1e3a8a', color: '#fff' }}
             aria-label={`Assinar com DocuSign ${documento.nome}`}
           >
             <ExternalLink size={14} aria-hidden="true" />
@@ -216,34 +252,19 @@ export default function DocumentoAluno({ documento, perfil = 'professor', aoAtua
           </button>
         )}
         {!temArquivoAnexado && !aprovado && tiposAssinaveis.includes(String(documento.tipo || '')) && (
-          <p className="perfil-aluno-ajuda mb-0 text-muted" style={{ fontSize: '12px' }}>
+          <p className="perfil-aluno-ajuda mb-0 text-muted">
             {['diretor', 'professor'].includes(perfil)
               ? 'Nenhum arquivo enviado ainda.'
               : 'Anexe o arquivo PDF do documento para habilitar a assinatura digital.'}
           </p>
         )}
-        {integrado && documento.temArquivo && (
-          <>
-            <button type="button" className="perfil-aluno-botao perfil-aluno-botao-visualizar d-inline-flex align-items-center gap-1"
-              onClick={() => setModalExpandido(true)} aria-label={`Expandir visualização de ${documento.nome}`}>
-              <Maximize2 size={13} aria-hidden="true" /> Visualizar / Expandir
-            </button>
-            <button type="button" className="perfil-aluno-botao perfil-aluno-botao-visualizar"
-              onClick={alternarPrevia} aria-expanded={previaAberta} aria-label={`Prévia de ${documento.nome}`}>
-              {previaAberta ? 'Ocultar prévia' : 'Prévia rápida'}
-            </button>
-          </>
-        )}
-        {integrado && documento.temArquivo ? (
-          <button type="button" className="perfil-aluno-botao perfil-aluno-botao-visualizar" disabled={baixando}
-            onClick={baixar}>{baixando ? 'Baixando…' : 'Baixar PDF'}</button>
-        ) : documento.url ? (
-          <a className="perfil-aluno-botao perfil-aluno-botao-visualizar" href={documento.url} target="_blank" rel="noopener noreferrer"
-            aria-label={`Visualizar ${documento.nome}`}>Visualizar</a>
-        ) : (
-          <button type="button" className="perfil-aluno-botao perfil-aluno-botao-visualizar" onClick={() => setVisualizando(!visualizando)}
-            aria-expanded={visualizando} aria-controls={`documento-previa-${documento.id}`} aria-label={`Visualizar ${documento.nome}`}>Visualizar</button>
-        )}
+      </section>}
+      <section className="analise-documento-cartao">
+      <h3>{podeAvaliar ? 'Avaliação do documento' : 'Ações do documento'}</h3>
+      {sucessoAssinatura && <p className="text-success small mb-1" role="status">{sucessoAssinatura}</p>}
+      {documento.justificativa && <p className="perfil-aluno-justificativa"><strong>Motivo da devolução:</strong> {documento.justificativa}</p>}
+      {erro && <p className="perfil-aluno-erro" role="alert">{erro}</p>}
+      <div className="perfil-aluno-acoes">
         {podeAvaliar && <>
           <button type="button" className="perfil-aluno-botao perfil-aluno-botao-primario" disabled={salvando || aprovado || pendencias.length > 0 || (!diretor && parecerAprovado) || (exigePdfOrientador && !temArquivoOrientador) || (exigePdfDirecao && !temArquivoDirecao)}
             onClick={() => atualizar({ tipo: 'aprovar' })} aria-label={`Aprovar ${documento.nome}`}>{!diretor && homologacaoFinal ? 'Aprovar parecer' : 'Aprovar'}</button>
@@ -264,26 +285,6 @@ export default function DocumentoAluno({ documento, perfil = 'professor', aoAtua
         </label>
         <button className="btn btn-outline-success mt-2" type="submit" disabled={!arquivoRevisado || salvando}>Enviar PDF</button>
       </form>}
-      {previaAberta && documento.temArquivo && <div className="perfil-aluno-previa">
-        <div className="d-flex justify-content-between align-items-center mb-2">
-          <span className="small text-muted fw-semibold">Prévia rápida do documento:</span>
-          <button
-            type="button"
-            className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1"
-            onClick={() => setModalExpandido(true)}
-          >
-            <Maximize2 size={13} aria-hidden="true" /> Expandir em tela cheia
-          </button>
-        </div>
-        {previa?.url ? <iframe title={`PDF de ${documento.nome}`} src={previa.url} className="w-100 border-0"
-          style={{ height: '60vh', minHeight: 320 }} />
-          : previa?.erro ? <p role="alert">{previa.erro}</p> : <p role="status">Carregando PDF…</p>}
-      </div>}
-      {visualizando && !documento.url && <div id={`documento-previa-${documento.id}`} className="perfil-aluno-previa">
-        <strong>{documento.nome}</strong>
-        <p>{documento.descricao || 'Sem descrição cadastrada.'}</p>
-        <p>O arquivo deste documento ainda não está disponível para visualização.</p>
-      </div>}
       {podeAvaliar && decisao && <form key={decisao} id={`documento-devolucao-${documento.id}`} className="perfil-aluno-devolucao" onSubmit={(evento) => {
         evento.preventDefault();
         const dados = new FormData(evento.currentTarget);
@@ -307,8 +308,15 @@ export default function DocumentoAluno({ documento, perfil = 'professor', aoAtua
         </div>
       </form>}
 
+              </section>
+            </div>
+          </div>
+        </Modal.Body>
+        <Modal.Footer><Button tipo="botao-acao-contorno" onClick={() => setPreviaAberta(false)} disabled={salvando || assinando}>Fechar</Button></Modal.Footer>
+      </Modal>}
+
       {modalExpandido && (
-        <Modal show={modalExpandido} onHide={() => setModalExpandido(false)} size="xl" centered>
+        <Modal show={modalExpandido} onHide={() => setModalExpandido(false)} fullscreen centered>
           <Modal.Header closeButton>
             <div className="d-flex align-items-center justify-content-between w-100 pe-3">
               <Modal.Title as="h5" className="mb-0 d-flex align-items-center gap-2">

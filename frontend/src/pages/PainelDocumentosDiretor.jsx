@@ -75,9 +75,7 @@ export default function PainelDocumentosDiretor() {
                 <caption className="visually-hidden">Documentos de estágio enviados pelos alunos do campus</caption>
                 <thead><tr>{['ID', 'Aluno', 'Tipo de documento', 'Empresa', 'Data de envio', 'Status', 'Ações'].map((coluna) => <th scope="col" key={coluna}>{coluna}</th>)}</tr></thead>
                 <tbody>{filtrados.slice(inicio, inicio + ITENS_POR_PAGINA).map((documento) => <tr key={documento.id}>
-                  <td>{documento.id}</td><td className="fw-semibold">{documento.aluno}</td><td><button type="button" className="btn btn-link p-0 text-start" onClick={() => setSelecionado(documento.id)}>
-                    {documento.nome}
-                  </button></td>
+                  <td>{documento.id}</td><td className="fw-semibold">{documento.aluno}</td><td>{documento.nome}</td>
                   <td>{documento.empresa || '—'}</td><td className="text-nowrap">{documento.data}</td>
                   <td><StatusBadge status={documento.status} variante={documento.status === 'Expirado' ? 'vermelho' : undefined} /></td>
                   <td><div className="painel-documentos-acoes">

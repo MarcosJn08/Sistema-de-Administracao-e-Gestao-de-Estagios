@@ -53,7 +53,7 @@ function CorrecaoDadosEmpresa({ empresa, bloqueado }) {
   return <form onSubmit={salvar} className="mt-4">
     <h3 className="h6">Corrigir dados cadastrais</h3>
     <div className="row g-3">{campos.map(([campo, rotulo]) => <label className="col-12 col-md-6" key={campo}>{rotulo}
-      <input className="form-control mt-1" disabled={salvando || bloqueado} value={valores[campo]}
+      <input maxLength={({ ramo_atividade: 120, telefone: 15, endereco: 255, numero: 30, bairro: 100, cidade: 100, estado: 2, cep: 9, nome_fantasia: 120, representante_legal: 120, cpf_representante: 14 })[campo]} className="form-control mt-1" disabled={salvando || bloqueado} value={valores[campo]}
         onChange={(evento) => setValores((atuais) => ({ ...atuais, [campo]: evento.target.value }))} />
     </label>)}</div>
     {erro && <Alert variant="danger" className="mt-3">{erro}</Alert>}

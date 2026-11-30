@@ -214,11 +214,11 @@ export default function ModalAnaliseDocumento({ documento, aoFechar, aoAvaliar, 
                     const assinado = Boolean(ass?.assinado);
                     const Icone = assinado ? CheckCircle2 : Clock3;
                     return (
-                      <div key={chave} className="p-2 border rounded bg-light d-flex align-items-center justify-content-between small">
+                      <div key={chave} className="p-2 border rounded bg-light d-flex align-items-center justify-content-between analise-documento-assinatura">
                         <div>
                           <strong>{rotulo}</strong>
                           {assinado && ass.assinado_em && (
-                            <div className="text-muted" style={{ fontSize: '11px' }}>
+                            <div className="text-muted analise-documento-assinatura-data">
                               {new Date(ass.assinado_em).toLocaleDateString('pt-BR')}
                             </div>
                           )}

@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { Row, Col, Table, Badge } from 'react-bootstrap';
-import { Check, X, Calendar, Clock, AlertCircle, Save, CheckCircle } from 'lucide-react';
+import { Table, Badge } from 'react-bootstrap';
+import { Calendar, AlertCircle, Save, CheckCircle } from 'lucide-react';
 import Button from '../Button/Button.jsx';
 import api from '../../services/api.js';
+import './AbaSupervisaoCampo.css';
 
 export default function AbaSupervisaoCampo() {
   const [turmas, setTurmas] = useState([]);
@@ -185,22 +186,18 @@ export default function AbaSupervisaoCampo() {
                       </td>
                       <td>{aluno.empresa}</td>
                       <td className="text-center">
-                        <div className="btn-group btn-group-sm" role="group">
-                          <button
-                            type="button"
-                            className={`btn ${presencaItem.presente ? 'btn-success' : 'btn-outline-secondary'}`}
-                            onClick={() => alternarPresenca(aluno.aluno_id, true)}
-                          >
-                            <Check size={14} /> Presente
-                          </button>
-                          <button
-                            type="button"
-                            className={`btn ${!presencaItem.presente ? 'btn-danger' : 'btn-outline-secondary'}`}
-                            onClick={() => alternarPresenca(aluno.aluno_id, false)}
-                          >
-                            <X size={14} /> Falta
-                          </button>
-                        </div>
+                        <button
+                          type="button"
+                          role="switch"
+                          className="presenca-campo-switch"
+                          aria-checked={Boolean(presencaItem.presente)}
+                          aria-label={`Presença de ${aluno.nome}`}
+                          title={presencaItem.presente ? 'Presente' : 'Falta'}
+                          disabled={salvando}
+                          onClick={() => alternarPresenca(aluno.aluno_id, !presencaItem.presente)}
+                        >
+                          <span className="presenca-campo-switch-trilho" aria-hidden="true" />
+                        </button>
                       </td>
                       <td>
                         <div className="d-flex align-items-center gap-1">
@@ -226,7 +223,7 @@ export default function AbaSupervisaoCampo() {
                         <input
                           type="text"
                           className="form-control form-control-sm"
-                          placeholder="Obs. (setor, atividade...)"
+                          placeholder="Obs. (setor, atividade...)" maxLength={1000}
                           value={presencaItem.observacoes || ''}
                           onChange={(e) => mudarObs(aluno.aluno_id, e.target.value)}
                         />

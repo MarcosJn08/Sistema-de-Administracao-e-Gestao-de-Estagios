@@ -81,11 +81,11 @@ function ModalCadastroAluno({ aberto, cursos, turmas, erroAcademico, aoCadastrar
               {feedback('nome')}
             </label>
             <label>Matrícula
-              <input {...campoProps('matricula')} required inputMode="numeric" pattern="[0-9]+" maxLength={20} />
+              <input {...campoProps('matricula')} required maxLength={32} />
               {feedback('matricula')}
             </label>
             <label>CPF
-              <input {...campoProps('cpf')} required inputMode="numeric" maxLength={14} placeholder="000.000.000-00" />
+              <input {...campoProps('cpf')} required inputMode="numeric" pattern="[0-9]{11}|[0-9]{3}\.[0-9]{3}\.[0-9]{3}-[0-9]{2}" maxLength={14} placeholder="000.000.000-00" />
               {feedback('cpf')}
             </label>
             <label>Data de nascimento
@@ -119,7 +119,7 @@ function ModalCadastroAluno({ aberto, cursos, turmas, erroAcademico, aoCadastrar
               {feedback('semestre')}
             </label>
             <label>Período/ano
-              <input {...campoProps('periodoAno')} required inputMode="numeric" maxLength={6} placeholder="Ex.: 2026/2" />
+              <input {...campoProps('periodoAno')} required inputMode="numeric" maxLength={6} pattern="[0-9]{4}/[12]" placeholder="Ex.: 2026/2" />
               {feedback('periodoAno')}
             </label>
             <label>Turno

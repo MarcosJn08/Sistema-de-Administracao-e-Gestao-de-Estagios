@@ -235,7 +235,7 @@ function MeusEstagiarios() {
                     setBusca(e.target.value);
                     setPaginaAtual(1);
                   }}
-                  id="input-busca-estagiario"
+                  id="input-busca-estagiario" maxLength={100}
                 />
               </div>
 

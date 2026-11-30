@@ -23,7 +23,6 @@ class DocumentoSeeder extends Seeder
             return;
         }
 
-        // Garante que o diretório documentos existe no storage local
         if (! Storage::disk('local')->exists('documentos')) {
             Storage::disk('local')->makeDirectory('documentos');
         }
@@ -35,7 +34,6 @@ class DocumentoSeeder extends Seeder
             $empresaNome = $estagio->empresa?->razao_social ?? 'Empresa Concedente';
             $orientadorNome = $estagio->orientador?->usuario?->nome ?? 'Professor Orientador';
 
-            // 1. Termo de Compromisso de Estágio (TCE)
             $pdfTce = $this->gerarPdf(
                 'TERMO DE COMPROMISSO DE ESTÁGIO (TCE)',
                 "Pelo presente instrumento, o INSTITUTO FEDERAL DO NORTE DE MINAS GERAIS (IFNMG), a empresa concedente <strong>{$empresaNome}</strong> e o(a) estudante <strong>{$nomeAluno}</strong> celebram o presente Termo de Compromisso de Estágio, nos termos da Lei nº 11.788/2008.",
@@ -62,13 +60,12 @@ class DocumentoSeeder extends Seeder
                     'arquivo_mime' => 'application/pdf',
                     'arquivo_tamanho' => strlen($pdfTce),
                     'enviado_por' => $usuarioAluno?->id,
-                    'observacoes' => 'Documento TCE gerado automaticamente pronto para assinaturas digitais.',
+                    'observacoes' => null,
                     'docusign_envelope_id' => null,
                     'docusign_status' => null,
                 ]
             );
 
-            // 2. Plano de Atividades
             $pdfPlano = $this->gerarPdf(
                 'PLANO DE ATIVIDADES DE ESTÁGIO',
                 "Plano de Atividades e Desenvolvimento Profissional do(a) estagiário(a) <strong>{$nomeAluno}</strong> na empresa <strong>{$empresaNome}</strong>, sob orientação docente de <strong>{$orientadorNome}</strong>.",
@@ -94,13 +91,12 @@ class DocumentoSeeder extends Seeder
                     'arquivo_mime' => 'application/pdf',
                     'arquivo_tamanho' => strlen($pdfPlano),
                     'enviado_por' => $usuarioAluno?->id,
-                    'observacoes' => 'Plano de atividades para validação e assinatura do orientador.',
+                    'observacoes' => null,
                     'docusign_envelope_id' => null,
                     'docusign_status' => null,
                 ]
             );
 
-            // 3. Ficha de Matrícula
             $pdfFicha = $this->gerarPdf(
                 'FICHA DE MATRÍCULA DE ESTÁGIO',
                 "Comprovante de formalização de matrícula no componente curricular de Estágio Supervisionado para o discente <strong>{$nomeAluno}</strong>.",
@@ -126,15 +122,13 @@ class DocumentoSeeder extends Seeder
                     'arquivo_mime' => 'application/pdf',
                     'arquivo_tamanho' => strlen($pdfFicha),
                     'enviado_por' => $usuarioAluno?->id,
-                    'observacoes' => 'Ficha de matrícula pronta para validação.',
+                    'observacoes' => null,
                     'docusign_envelope_id' => null,
                     'docusign_status' => null,
                 ]
             );
         }
 
-        // Para o primeiro estágio, se não tiver assinatura ainda, simula a do Aluno já registrada
-        // para permitir testar a tela com assinaturas parciais
         $primeiroTce = Documento::where('tipo', TipoDocumento::TCE)->first();
         if ($primeiroTce && $primeiroTce->assinaturas()->count() === 0) {
             $primeiroTce->load('estagio.aluno.usuario');

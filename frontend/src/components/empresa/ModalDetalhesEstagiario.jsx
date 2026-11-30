@@ -49,7 +49,7 @@ function ModalDetalhesEstagiario({
     }
     buscarStatusAssinaturas(doc.id)
       .then(setInfoAssinaturasDoc)
-      .catch(() => { });
+      .catch(() => {});
   };
 
   useEffect(() => {
@@ -367,7 +367,7 @@ function ModalDetalhesEstagiario({
                         Observações do Supervisor
                       </label>
                       <textarea
-                        id="obs-input"
+                        id="obs-input" maxLength={2000}
                         rows="3"
                         className="form-control-pequeno"
                         value={novasObservacoes}

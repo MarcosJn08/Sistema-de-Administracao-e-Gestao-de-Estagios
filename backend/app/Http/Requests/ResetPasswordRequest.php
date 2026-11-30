@@ -30,6 +30,7 @@ class ResetPasswordRequest extends FormRequest
                 'required',
                 'string',
                 'min:8',
+                'max:1024',
                 'confirmed',
                 'not_regex:/\x00/',
                 function (string $attribute, mixed $value, Closure $fail): void {
@@ -38,7 +39,7 @@ class ResetPasswordRequest extends FormRequest
                     }
                 },
             ],
-            'password_confirmation' => ['required', 'string'],
+            'password_confirmation' => ['required', 'string', 'max:1024'],
         ];
     }
 

@@ -24,7 +24,7 @@ const camposComplementares = {
   bairro: { titulo: 'Bairro', placeholder: 'Ex.: Centro', maxLength: 100, autoComplete: 'section-concedente address-level3' },
   complemento: { titulo: 'Complemento (opcional)', placeholder: 'Ex.: Sala 2', maxLength: 120, autoComplete: 'section-concedente address-line2', required: false },
   cargoRepresentante: { titulo: 'Cargo do representante legal', placeholder: 'Ex.: Diretora administrativa', maxLength: 100, autoComplete: 'section-representante organization-title' },
-  fax: { titulo: 'Fax (opcional)', placeholder: '(00) 0000-0000', tipo: 'tel', required: false },
+  fax: { maxLength: 15, titulo: 'Fax (opcional)', placeholder: '(00) 0000-0000', tipo: 'tel', required: false },
   habilitacao: { titulo: 'Habilitação profissional', placeholder: 'Ex.: Engenharia civil', maxLength: 120 },
   conselho: { titulo: 'Conselho de classe', placeholder: 'Ex.: CREA-MG', maxLength: 100 },
   registro: { titulo: 'Número do registro', placeholder: 'Ex.: 123456/MG', maxLength: 100 },
@@ -100,7 +100,7 @@ function Dados() {
               maxLength={100} {...propriedadesCampo('nomeEmpresa')} onChange={alterar('nomeEmpresa')} />
           </Campo>}
           <Campo nome="cnpj" erro={erroVisivel('cnpj')}>
-            <Input id="cnpj" titulo={pessoaFisica ? 'CPF' : 'CNPJ'}
+            <Input id="cnpj" maxLength={pessoaFisica ? 14 : 18} titulo={pessoaFisica ? 'CPF' : 'CNPJ'}
               placeholder={pessoaFisica ? '000.000.000-00' : '00.000.000/0000-00'} inputMode={pessoaFisica ? 'numeric' : 'text'}
               autoComplete="off" spellCheck={false} {...propriedadesCampo('cnpj')}
               onChange={alterar('cnpj', pessoaFisica ? mascararCpf : mascararCnpj)} />
@@ -112,7 +112,7 @@ function Dados() {
                 {...propriedadesCampo('representante')} onChange={alterar('representante')} />
             </Campo>
             <Campo nome="cpfRepresentante" erro={erroVisivel('cpfRepresentante')}>
-              <Input id="cpfRepresentante" titulo="CPF do representante legal" placeholder="000.000.000-00"
+              <Input id="cpfRepresentante" maxLength={14} titulo="CPF do representante legal" placeholder="000.000.000-00"
                 inputMode="numeric" autoComplete="off"
                 {...propriedadesCampo('cpfRepresentante')} onChange={alterar('cpfRepresentante', mascararCpf)} />
             </Campo>
@@ -155,7 +155,7 @@ function Dados() {
             <p className="campo-cadastro-ajuda">Use letra maiúscula, letra minúscula e número.</p>
           </Campo>
           <Campo nome="cep" erro={erroVisivel('cep')}>
-            <Input id="cep" titulo="CEP" tipo="text" placeholder="00000-000" inputMode="numeric"
+            <Input id="cep" maxLength={9} titulo="CEP" tipo="text" placeholder="00000-000" inputMode="numeric"
               autoComplete="section-concedente postal-code" {...propriedadesCampo('cep')} onChange={alterar('cep', mascararCep)} />
           </Campo>
           <Campo nome="cidade" erro={erroVisivel('cidade')}>
@@ -169,7 +169,7 @@ function Dados() {
             </Select>
           </Campo>
           <Campo nome="telefone" erro={erroVisivel('telefone')}>
-            <Input id="telefone" titulo="Telefone com DDD" tipo="tel" placeholder="(00) 00000-0000"
+            <Input id="telefone" maxLength={15} titulo="Telefone com DDD" tipo="tel" placeholder="(00) 00000-0000"
               autoComplete="section-concedente tel-national" {...propriedadesCampo('telefone')} onChange={alterar('telefone', mascararTelefone)} />
           </Campo>
           <Campo nome="dataInicio" erro={erroVisivel('dataInicio')}>

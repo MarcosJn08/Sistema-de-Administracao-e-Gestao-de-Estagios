@@ -70,7 +70,7 @@ export default function ModalRecuperacaoSenha({ token, emailInicial, aoFechar, a
             {redefinindo && <>
               <Form.Group className="mb-3" controlId="recuperacao-nova-senha">
                 <Form.Label>Nova senha</Form.Label>
-                 <ControleSenha autoComplete="new-password" required minLength={8}
+                 <ControleSenha autoComplete="new-password" maxLength={72} required minLength={8}
                   value={senha} onChange={(evento) => setSenha(evento.target.value)}
                   disabled={enviando} isInvalid={Boolean(errosCampos.password)} />
                 <Form.Text>Pelo menos 8 caracteres.</Form.Text>
@@ -78,7 +78,7 @@ export default function ModalRecuperacaoSenha({ token, emailInicial, aoFechar, a
               </Form.Group>
               <Form.Group className="mb-3" controlId="recuperacao-confirmacao-senha">
                 <Form.Label>Confirme a nova senha</Form.Label>
-                 <ControleSenha autoComplete="new-password" required
+                 <ControleSenha autoComplete="new-password" maxLength={72} required
                   value={confirmacao} onChange={(evento) => setConfirmacao(evento.target.value)}
                   disabled={enviando} isInvalid={Boolean(errosCampos.password_confirmation)} />
                 <Form.Control.Feedback type="invalid">{errosCampos.password_confirmation?.[0]}</Form.Control.Feedback>

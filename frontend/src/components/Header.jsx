@@ -89,7 +89,6 @@ function Header({
   ];
 
   const dashboardAlunoLinks = [
-    ['Início', '/sage'],
     ['Dashboard', '/sage/aluno'],
     ['Vagas', '/sage/vagas'],
     ['Candidaturas', '/sage/aluno/candidaturas'],

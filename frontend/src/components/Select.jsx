@@ -203,7 +203,7 @@ function Select({
           }}
         >
           <input
-            ref={inputRef}
+            ref={inputRef} maxLength={255}
             type="text"
             id={id ? `${id}-search` : undefined}
             className="select-pesquisavel-input"

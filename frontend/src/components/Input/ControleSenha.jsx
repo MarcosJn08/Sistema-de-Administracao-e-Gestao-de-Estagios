@@ -9,7 +9,7 @@ export default function ControleSenha({ disabled, ...props }) {
 
   return (
     <div className="controle-senha">
-      <Form.Control {...props} disabled={disabled} type={visivel ? 'text' : 'password'} />
+      <Form.Control maxLength={1024} {...props} disabled={disabled} type={visivel ? 'text' : 'password'} />
       <button type="button" disabled={disabled} className="controle-senha-alternar"
         aria-label={visivel ? 'Ocultar senha' : 'Mostrar senha'}
         onClick={() => setVisivel((valor) => !valor)}>

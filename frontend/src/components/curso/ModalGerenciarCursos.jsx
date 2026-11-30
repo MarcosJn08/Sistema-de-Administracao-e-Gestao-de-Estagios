@@ -164,7 +164,7 @@ export default function ModalGerenciarCursos({ aberto, aoFechar, aoAtualizar }) 
               <label className="modal-cursos-campo-largo">
                 Nome do Curso *
                 <input
-                  name="nome"
+                  name="nome" maxLength={255}
                   required
                   placeholder="Ex: Análise e Desenvolvimento de Sistemas"
                   value={form.nome}
@@ -175,7 +175,7 @@ export default function ModalGerenciarCursos({ aberto, aoFechar, aoAtualizar }) 
               <label>
                 Código / Sigla
                 <input
-                  name="codigo"
+                  name="codigo" maxLength={20}
                   placeholder="Ex: ADS"
                   value={form.codigo}
                   onChange={handleChange}
