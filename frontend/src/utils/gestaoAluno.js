@@ -70,7 +70,10 @@ export async function iniciarAssinaturaDocuSign(documentoId, returnUrl = window.
     });
     return data.data || data;
   } catch (error) {
-    throw new Error(error.response?.data?.message || error.message || 'Erro ao iniciar sessão no DocuSign.');
+    const backendMsg = error.response?.data?.errors
+      ? Object.values(error.response.data.errors).flat().join(' ')
+      : error.response?.data?.message;
+    throw new Error(backendMsg || error.message || 'Erro ao iniciar sessão no DocuSign.');
   }
 }
 

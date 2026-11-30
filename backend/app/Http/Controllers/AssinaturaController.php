@@ -91,7 +91,15 @@ class AssinaturaController extends Controller
         }
 
         $returnUrl = $request->input('return_url') ?: url("/sage/aluno");
-        $signingUrl = $this->docuSignService->gerarUrlAssinatura($documento, $request->user(), $returnUrl);
+
+        try {
+            $signingUrl = $this->docuSignService->gerarUrlAssinatura($documento, $request->user(), $returnUrl);
+        } catch (\Throwable $e) {
+            // Se o envelope anterior no banco era antigo ou foi criado com destinatários/ordem diferente, recria
+            $this->criarEnvelopeParaDocumento($request, $documento);
+            $documento->refresh();
+            $signingUrl = $this->docuSignService->gerarUrlAssinatura($documento, $request->user(), $returnUrl);
+        }
 
         return $this->successResponse([
             'signing_url' => $signingUrl,
@@ -104,17 +112,19 @@ class AssinaturaController extends Controller
      */
     private function criarEnvelopeParaDocumento(Request $request, Documento $documento): array
     {
-        $documento->load('estagio.aluno.usuario', 'estagio.supervisor.usuario', 'estagio.empresa.usuario', 'aluno.usuario');
+        $documento->load('estagio.aluno.usuario', 'estagio.supervisor.usuario', 'estagio.empresa.usuario', 'estagio.orientador.usuario', 'aluno.usuario');
 
         $partes = $this->assinaturaService->partesRequeridas($documento);
         $signers = [];
 
         foreach ($partes as $parte) {
             $user = match ($parte) {
-                'aluno'  => $documento->estagio?->aluno?->usuario ?? $documento->aluno?->usuario,
-                'empresa'=> $documento->estagio?->supervisor?->usuario ?? $documento->estagio?->empresa?->usuario,
-                'ifnmg'  => User::where('role', 'diretor')->first() ?? $request->user(),
-                default  => null,
+                'aluno'   => $documento->estagio?->aluno?->usuario ?? $documento->aluno?->usuario,
+                'empresa' => $documento->estagio?->supervisor?->usuario ?? $documento->estagio?->empresa?->usuario,
+                'ifnmg'   => ($request->user() && ($request->user()->temPerfil('PROFESSOR') || $request->user()->temPerfil('DIRETOR')))
+                    ? $request->user()
+                    : ($documento->estagio?->orientador?->usuario ?? User::where('role', 'diretor')->first() ?? $request->user()),
+                default   => null,
             };
 
             if ($user) {
@@ -155,6 +165,21 @@ class AssinaturaController extends Controller
                 $request->userAgent()
             );
 
+            // Baixa a versão atualizada do PDF assinada pelo DocuSign e atualiza no storage local
+            if ($documento->docusign_envelope_id) {
+                try {
+                    $pdfBytes = $this->docuSignService->baixarDocumentoAssinado($documento->docusign_envelope_id);
+                    if ($pdfBytes) {
+                        $path = $documento->arquivo_path ?? $documento->arquivo_direcao_path ?? $documento->arquivo_orientador_path;
+                        if ($path) {
+                            \Illuminate\Support\Facades\Storage::disk('local')->put($path, $pdfBytes);
+                        }
+                    }
+                } catch (\Throwable $e) {
+                    \Illuminate\Support\Facades\Log::error('Falha ao baixar PDF assinado do DocuSign no callback', ['error' => $e->getMessage()]);
+                }
+            }
+
             $documento->refresh();
             if ($documento->assinaturas()->count() >= count($this->assinaturaService->partesRequeridas($documento))) {
                 $documento->update([
@@ -184,6 +209,20 @@ class AssinaturaController extends Controller
             $documento = Documento::where('docusign_envelope_id', $envelopeId)->first();
             if ($documento) {
                 $documento->update(['docusign_status' => $status]);
+
+                if (in_array($status, ['completed', 'signed', 'delivered'])) {
+                    try {
+                        $pdfBytes = $this->docuSignService->baixarDocumentoAssinado($envelopeId);
+                        if ($pdfBytes) {
+                            $path = $documento->arquivo_path ?? $documento->arquivo_direcao_path ?? $documento->arquivo_orientador_path;
+                            if ($path) {
+                                \Illuminate\Support\Facades\Storage::disk('local')->put($path, $pdfBytes);
+                            }
+                        }
+                    } catch (\Throwable $e) {
+                        \Illuminate\Support\Facades\Log::error('Falha ao atualizar PDF via webhook DocuSign', ['error' => $e->getMessage()]);
+                    }
+                }
             }
         }
 

@@ -70,7 +70,7 @@ export default function DocumentosEstagio({ estagioId, outrosDocumentos = [], ao
     if (acao !== 'baixar') {
       setPrevia(objeto);
       setPreviaItem(item);
-      if (item.documento?.id && ['TCE', 'FICHA_MATRICULA', 'tce', 'ficha-matricula'].includes(String(item.tipo || item.documento.tipo || ''))) {
+      if (item.documento?.id && ['TCE', 'FICHA_MATRICULA', 'tce', 'ficha-matricula', 'PLANO_ATIVIDADES', 'plano-atividades', 'plano_atividades'].includes(String(item.tipo || item.documento.tipo || ''))) {
         buscarStatusAssinaturas(item.documento.id)
           .then(setInfoAssinaturasPrevia)
           .catch(() => setInfoAssinaturasPrevia(null));

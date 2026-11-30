@@ -88,8 +88,9 @@ export default function DocumentoAluno({ documento, perfil = 'professor', aoAtua
   const jaAssinou = assinaturasDinamicas[parteUsuario]?.assinado || assinaturasDinamicas[parteUsuario] === 'assinado'
     || (parteUsuario === 'ifnmg' && (assinaturasDinamicas.direcao === 'assinado' || assinaturasDinamicas.direcao?.assinado));
   const temArquivoAnexado = Boolean(documento.temArquivo || documento.tem_arquivo || documento.arquivo_path || documento.url);
+  const tiposAssinaveis = ['TCE', 'tce', 'FICHA_MATRICULA', 'ficha-matricula', 'PLANO_ATIVIDADES', 'plano-atividades', 'plano_atividades'];
   const podeAssinarDigitalmente = !jaAssinou && !aprovado && temArquivoAnexado && ['aluno', 'diretor', 'professor', 'empresa'].includes(perfil)
-    && ['TCE', 'tce', 'FICHA_MATRICULA', 'ficha-matricula'].includes(String(documento.tipo || ''));
+    && tiposAssinaveis.includes(String(documento.tipo || ''));
 
   const executarAssinaturaDocuSign = async () => {
     if (assinando) return;
@@ -209,9 +210,9 @@ export default function DocumentoAluno({ documento, perfil = 'professor', aoAtua
             {assinando ? 'Conectando DocuSign…' : 'Assinar com DocuSign'}
           </button>
         )}
-        {!temArquivoAnexado && !aprovado && ['TCE', 'tce', 'FICHA_MATRICULA', 'ficha-matricula'].includes(String(documento.tipo || '')) && (
+        {!temArquivoAnexado && !aprovado && tiposAssinaveis.includes(String(documento.tipo || '')) && (
           <p className="perfil-aluno-ajuda mb-0 text-muted" style={{ fontSize: '12px' }}>
-            {diretor
+            {['diretor', 'professor'].includes(perfil)
               ? 'Nenhum arquivo enviado ainda.'
               : 'Anexe o arquivo PDF do documento para habilitar a assinatura digital.'}
           </p>

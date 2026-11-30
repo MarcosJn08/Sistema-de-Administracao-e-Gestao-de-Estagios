@@ -126,14 +126,19 @@ class DocuSignService
                         'name' => $signer['nome'],
                         'recipientId' => (string) ($index + 1),
                         'clientUserId' => (string) $signer['user_id'], // Permite Embedded Recipient Signing
-                        'routingOrder' => (string) ($index + 1),
+                        'routingOrder' => '1', // Assinatura paralela: qualquer parte pode assinar a qualquer momento
                         'tabs' => [
                             'signHereTabs' => [
                                 [
+                                    'documentId' => '1',
+                                    'pageNumber' => '1',
+                                    'xPosition' => (string) (60 + ($index * 170)),
+                                    'yPosition' => '730',
                                     'anchorString' => "/sig{$signer['tipo_parte']}/",
                                     'anchorUnits' => 'pixels',
                                     'anchorYOffset' => '10',
                                     'anchorXOffset' => '20',
+                                    'anchorIgnoreIfNotPresent' => 'true',
                                 ],
                             ],
                         ],
@@ -228,5 +233,31 @@ class DocuSignService
         }
 
         return $response->json();
+    }
+
+    /**
+     * Baixa o arquivo PDF com as assinaturas estampadas pela DocuSign.
+     */
+    public function baixarDocumentoAssinado(string $envelopeId, string $documentId = '1'): ?string
+    {
+        if (empty($this->accountId)) {
+            return null;
+        }
+
+        $token = $this->getAccessToken();
+        $response = Http::withToken($token)
+            ->get("{$this->basePath}/v2.1/accounts/{$this->accountId}/envelopes/{$envelopeId}/documents/{$documentId}");
+
+        if ($response->successful()) {
+            return $response->body();
+        }
+
+        Log::error('Erro ao baixar documento assinado do DocuSign', [
+            'envelope_id' => $envelopeId,
+            'status' => $response->status(),
+            'body' => $response->body(),
+        ]);
+
+        return null;
     }
 }
