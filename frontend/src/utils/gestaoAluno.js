@@ -33,8 +33,45 @@ export function podeHomologarHoras(aluno) {
 }
 
 export function pendenciasAssinaturas(documento) {
-  const partes = documento.tipo === 'tce' ? ['empresa', 'aluno'] : ['aluno'];
-  return partes.filter((parte) => documento.assinaturas?.[parte] !== 'assinado');
+  if (Array.isArray(documento.pendenciasAssinaturas)) {
+    return documento.pendenciasAssinaturas;
+  }
+  const tipoNorm = String(documento.tipo || '').toLowerCase();
+  const partes = (tipoNorm === 'tce') ? ['empresa', 'aluno', 'ifnmg'] : ['aluno', 'ifnmg'];
+  return partes.filter((parte) => {
+    const assinaturas = documento.assinaturas || {};
+    const status = assinaturas[parte]?.status || assinaturas[parte];
+    return status !== 'assinado';
+  });
+}
+
+export async function buscarStatusAssinaturas(documentoId) {
+  try {
+    const { data } = await api.get(`/documentos/${documentoId}/assinaturas`);
+    return data.data || data;
+  } catch (error) {
+    throw new Error(error.response?.data?.message || error.message || 'Erro ao consultar assinaturas.');
+  }
+}
+
+export async function assinarDocumentoDigitalmente(documentoId) {
+  try {
+    const { data } = await api.post(`/documentos/${documentoId}/assinar`);
+    return data.data || data;
+  } catch (error) {
+    throw new Error(error.response?.data?.message || error.message || 'Erro ao assinar documento.');
+  }
+}
+
+export async function iniciarAssinaturaDocuSign(documentoId, returnUrl = window.location.href) {
+  try {
+    const { data } = await api.post(`/documentos/${documentoId}/docusign/sessao`, {
+      return_url: returnUrl,
+    });
+    return data.data || data;
+  } catch (error) {
+    throw new Error(error.response?.data?.message || error.message || 'Erro ao iniciar sessão no DocuSign.');
+  }
 }
 
 export function podeAvaliarDocumentoAluno(documento, perfil) {

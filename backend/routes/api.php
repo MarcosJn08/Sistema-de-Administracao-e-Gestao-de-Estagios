@@ -61,6 +61,9 @@ Route::middleware('throttle:api')->group(function (): void {
     Route::get('/vagas', [VagaAlunoController::class, 'index']);
     Route::get('/vagas/cursos', [VagaAlunoController::class, 'cursos']);
     Route::get('/vagas/{vaga}', [VagaAlunoController::class, 'show'])->whereNumber('vaga');
+    Route::get('/documentos/{documento}/verificar-hash', [\App\Http\Controllers\AssinaturaController::class, 'verificarHash'])->whereNumber('documento');
+    Route::get('/documentos/{documento}/docusign/callback', [\App\Http\Controllers\AssinaturaController::class, 'callback'])->whereNumber('documento');
+    Route::post('/docusign/webhook', [\App\Http\Controllers\AssinaturaController::class, 'webhook']);
 });
 
 Route::middleware(['auth:sanctum', 'account.active', 'ativo', 'throttle:api'])->group(function (): void {
@@ -162,6 +165,11 @@ Route::middleware(['auth:sanctum', 'ativo', 'throttle:api'])->group(function () 
     Route::patch('/estagios/{estagio}/documentos/{documento}/analise', [DocumentoController::class, 'review']);
     Route::get('/estagios/{estagio}/documentos/{documento}/historico', [DocumentoController::class, 'history']);
     Route::get('/estagios/{estagio}/documentos/{documento}/download', [DocumentoController::class, 'download']);
+
+    Route::post('/documentos/{documento}/assinar', [\App\Http\Controllers\AssinaturaController::class, 'assinar'])->whereNumber('documento');
+    Route::get('/documentos/{documento}/assinaturas', [\App\Http\Controllers\AssinaturaController::class, 'assinaturas'])->whereNumber('documento');
+    Route::post('/documentos/{documento}/docusign/enviar', [\App\Http\Controllers\AssinaturaController::class, 'enviarDocuSign'])->whereNumber('documento');
+    Route::post('/documentos/{documento}/docusign/sessao', [\App\Http\Controllers\AssinaturaController::class, 'obterSessaoDocuSign'])->whereNumber('documento');
     Route::get('/estagios/{estagio}/frequencias', [FrequenciaController::class, 'index']);
     Route::post('/estagios/{estagio}/frequencias', [FrequenciaController::class, 'store']);
     Route::put('/estagios/{estagio}/frequencias/{frequencia}', [FrequenciaController::class, 'update']);

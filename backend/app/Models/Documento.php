@@ -12,12 +12,24 @@ class Documento extends Model
 
     protected $table = 'documentos';
 
-    protected $fillable = ['estagio_id', 'aluno_id', 'tipo', 'status', 'observacoes'];
+    protected $fillable = [
+        'estagio_id',
+        'aluno_id',
+        'tipo',
+        'status',
+        'observacoes',
+        'docusign_envelope_id',
+        'docusign_status',
+        'docusign_enviado_em',
+        'docusign_concluido_em',
+    ];
 
     protected $casts = [
         'secretaria' => 'array',
         'tipo' => TipoDocumento::class,
         'status' => StatusDocumento::class,
+        'docusign_enviado_em' => 'datetime',
+        'docusign_concluido_em' => 'datetime',
     ];
 
     public function estagio()
@@ -28,5 +40,10 @@ class Documento extends Model
     public function aluno()
     {
         return $this->belongsTo(Aluno::class);
+    }
+
+    public function assinaturas()
+    {
+        return $this->hasMany(AssinaturaDocumento::class);
     }
 }

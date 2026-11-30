@@ -41,6 +41,11 @@ class EmpresaConcedente extends Model
         return $this->belongsTo(User::class);
     }
 
+    public function usuario(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
+
     public function convenio(): HasOne
     {
         return $this->hasOne(Convenio::class, 'empresa_id');

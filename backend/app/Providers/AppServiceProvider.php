@@ -27,6 +27,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Curso::class, CursoPolicy::class);
         Gate::policy(FrequenciaDiariaCampo::class, FrequenciaCampoPolicy::class);
         Gate::policy(FrequenciaMensal::class, FrequenciaMensalPolicy::class);
+        Gate::policy(\App\Models\Documento::class, \App\Policies\AssinaturaPolicy::class);
 
         RateLimiter::for('login', fn (Request $request) => [Limit::perMinute(20)->by($request->ip()), Limit::perMinute(5)->by(strtolower((string) $request->input('email')).'|'.$request->ip())]);
         RateLimiter::for('api', fn (Request $request) => Limit::perMinute(120)->by($request->user()?->id ?: $request->ip()));

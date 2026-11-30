@@ -19,6 +19,11 @@ class SupervisorEmpresa extends Model
         return $this->belongsTo(EmpresaConcedente::class, 'empresa_concedente_id');
     }
 
+    public function usuario()
+    {
+        return $this->belongsTo(User::class, 'usuario_id');
+    }
+
     public function estagios()
     {
         return $this->hasMany(Estagio::class);

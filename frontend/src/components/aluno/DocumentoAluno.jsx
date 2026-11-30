@@ -1,8 +1,15 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle2, Clock3 } from 'lucide-react';
+import { CheckCircle2, Clock3, ExternalLink } from 'lucide-react';
 import StatusBadge from '../StatusBadge.jsx';
 import api from '../../services/api.js';
-import { assinaturaPartes, exigeHomologacaoFinal, pendenciasAssinaturas, podeAvaliarDocumentoAluno } from '../../utils/gestaoAluno.js';
+import {
+  assinaturaPartes,
+  buscarStatusAssinaturas,
+  exigeHomologacaoFinal,
+  iniciarAssinaturaDocuSign,
+  pendenciasAssinaturas,
+  podeAvaliarDocumentoAluno,
+} from '../../utils/gestaoAluno.js';
 
 export default function DocumentoAluno({ documento, perfil = 'professor', aoAtualizar, abrirPrevia = false }) {
   const [devolvendo, setDevolvendo] = useState(false);
@@ -15,7 +22,24 @@ export default function DocumentoAluno({ documento, perfil = 'professor', aoAtua
   const [temArquivoOrientador, setTemArquivoOrientador] = useState(Boolean(documento.temArquivoOrientador));
   const [previaAberta, setPreviaAberta] = useState(abrirPrevia);
   const [previa, setPrevia] = useState(null);
+  const [infoAssinaturas, setInfoAssinaturas] = useState(null);
+  const [assinando, setAssinando] = useState(false);
+  const [sucessoAssinatura, setSucessoAssinatura] = useState('');
   const urlArquivo = documento.download || `/estagios/${documento.estagioId}/documentos/${documento.id}/download`;
+
+  // Carrega status detalhado de assinaturas via API se disponível
+  useEffect(() => {
+    if (!documento.id) return;
+    let ativo = true;
+    buscarStatusAssinaturas(documento.id)
+      .then((dados) => {
+        if (ativo && dados) setInfoAssinaturas(dados);
+      })
+      .catch(() => {
+        // Fallback silencioso se o documento não possuir rota de assinaturas vinculada ainda
+      });
+    return () => { ativo = false; };
+  }, [documento.id]);
 
   useEffect(() => {
     if (!previaAberta || !documento.temArquivo) return;
@@ -48,13 +72,40 @@ export default function DocumentoAluno({ documento, perfil = 'professor', aoAtua
     && (integrado ? documento.podeAvaliar : podeAvaliarDocumentoAluno(documento, perfil));
   const exigePdfOrientador = perfil === 'professor' && integrado
     && ['TCE', 'PLANO_ATIVIDADES'].includes(documento.tipo);
-  const pendencias = diretor && homologacaoFinal ? pendenciasAssinaturas(documento) : [];
+  
+  const assinaturasDinamicas = infoAssinaturas?.assinaturas || documento.assinaturas || {};
+  const pendencias = infoAssinaturas?.pendencias ?? (diretor && homologacaoFinal ? pendenciasAssinaturas({ ...documento, assinaturas: assinaturasDinamicas }) : []);
   const aprovado = homologacaoFinal
-    ? documento.aprovadoPelaDirecao || (['Aprovado', 'Deferido'].includes(documento.status) && documento.assinaturas?.direcao === 'assinado')
+    ? documento.aprovadoPelaDirecao || (['Aprovado', 'Deferido'].includes(documento.status) && (assinaturasDinamicas?.direcao === 'assinado' || assinaturasDinamicas?.ifnmg?.assinado))
     : ['Aprovado', 'Deferido'].includes(documento.status);
   const parecerAprovado = documento.parecerProfessor === 'Aprovado' && documento.status === 'Em análise';
-  const partes = documento.tipo === 'tce' ? ['empresa', 'aluno', 'direcao']
-    : documento.tipo === 'ficha-matricula' ? ['aluno', 'direcao'] : Object.keys(documento.assinaturas || {});
+  
+  const partesDinamicas = infoAssinaturas?.partes_requeridas;
+  const partes = partesDinamicas || (documento.tipo === 'tce' ? ['empresa', 'aluno', 'direcao']
+    : documento.tipo === 'ficha-matricula' ? ['aluno', 'direcao'] : Object.keys(assinaturasDinamicas));
+
+  const parteUsuario = ['diretor', 'professor'].includes(perfil) ? 'ifnmg' : perfil === 'empresa' ? 'empresa' : 'aluno';
+  const jaAssinou = assinaturasDinamicas[parteUsuario]?.assinado || assinaturasDinamicas[parteUsuario] === 'assinado'
+    || (parteUsuario === 'ifnmg' && (assinaturasDinamicas.direcao === 'assinado' || assinaturasDinamicas.direcao?.assinado));
+  const temArquivoAnexado = Boolean(documento.temArquivo || documento.tem_arquivo || documento.arquivo_path || documento.url);
+  const podeAssinarDigitalmente = !jaAssinou && !aprovado && temArquivoAnexado && ['aluno', 'diretor', 'professor', 'empresa'].includes(perfil)
+    && ['TCE', 'tce', 'FICHA_MATRICULA', 'ficha-matricula'].includes(String(documento.tipo || ''));
+
+  const executarAssinaturaDocuSign = async () => {
+    if (assinando) return;
+    setAssinando(true);
+    setErro('');
+    setSucessoAssinatura('');
+    try {
+      const sessao = await iniciarAssinaturaDocuSign(documento.id, window.location.href);
+      if (sessao?.signing_url) {
+        window.location.href = sessao.signing_url;
+      }
+    } catch (err) {
+      setErro(err.message || 'Erro ao conectar com DocuSign.');
+      setAssinando(false);
+    }
+  };
 
   const atualizar = async (acao) => {
     if (salvando) return;
@@ -131,17 +182,40 @@ export default function DocumentoAluno({ documento, perfil = 'professor', aoAtua
       {partes.length > 0 && <div className="perfil-aluno-assinaturas" aria-label="Status das assinaturas digitais">
         <span>Assinaturas digitais</span>
         <ul>{partes.map((parte) => {
-          const status = documento.assinaturas?.[parte];
-          const assinada = status === 'assinado';
+          const dadosParte = assinaturasDinamicas?.[parte];
+          const assinada = dadosParte === 'assinado' || dadosParte?.assinado;
+          const dataAssinatura = dadosParte?.assinado_em ? new Date(dadosParte.assinado_em).toLocaleDateString('pt-BR') : null;
           const Icone = assinada ? CheckCircle2 : Clock3;
           return <li key={parte} className={assinada ? 'assinatura-concluida' : 'assinatura-pendente'}>
-            <Icone size={13} aria-hidden="true" />{assinaturaPartes[parte] || parte}: {assinada ? 'Assinado' : status === 'pendente' ? 'Pendente' : 'Não informado'}
+            <Icone size={13} aria-hidden="true" />
+            {assinaturaPartes[parte] || parte}: {assinada ? `Assinado${dataAssinatura ? ` (${dataAssinatura})` : ''}` : 'Pendente'}
           </li>;
         })}</ul>
       </div>}
+      {sucessoAssinatura && <p className="text-success small mb-1" role="status">{sucessoAssinatura}</p>}
       {documento.justificativa && <p className="perfil-aluno-justificativa"><strong>Motivo da devolução:</strong> {documento.justificativa}</p>}
       {erro && <p className="perfil-aluno-erro" role="alert">{erro}</p>}
       <div className="perfil-aluno-acoes">
+        {podeAssinarDigitalmente && (
+          <button
+            type="button"
+            className="perfil-aluno-botao perfil-aluno-botao-primario d-inline-flex align-items-center gap-1"
+            disabled={assinando}
+            onClick={executarAssinaturaDocuSign}
+            style={{ backgroundColor: '#1e3a8a', borderColor: '#1e3a8a', color: '#fff' }}
+            aria-label={`Assinar com DocuSign ${documento.nome}`}
+          >
+            <ExternalLink size={14} aria-hidden="true" />
+            {assinando ? 'Conectando DocuSign…' : 'Assinar com DocuSign'}
+          </button>
+        )}
+        {!temArquivoAnexado && !aprovado && ['TCE', 'tce', 'FICHA_MATRICULA', 'ficha-matricula'].includes(String(documento.tipo || '')) && (
+          <p className="perfil-aluno-ajuda mb-0 text-muted" style={{ fontSize: '12px' }}>
+            {diretor
+              ? 'Nenhum arquivo enviado ainda.'
+              : 'Anexe o arquivo PDF do documento para habilitar a assinatura digital.'}
+          </p>
+        )}
         {integrado && documento.temArquivo && <button type="button" className="perfil-aluno-botao perfil-aluno-botao-visualizar"
           onClick={alternarPrevia} aria-expanded={previaAberta} aria-label={`Visualizar PDF de ${documento.nome}`}>
           {previaAberta ? 'Ocultar PDF' : 'Visualizar PDF'}
