@@ -10,6 +10,8 @@
     "license": "MIT",
     "require": {
         "php": "^8.3",
+        "ext-xmlwriter": "*",
+        "bacon/bacon-qr-code": "~3.0",
         "darkaonline/l5-swagger": "^11.4",
         "dompdf/dompdf": "^3.1",
         "laravel/framework": "^13.17",

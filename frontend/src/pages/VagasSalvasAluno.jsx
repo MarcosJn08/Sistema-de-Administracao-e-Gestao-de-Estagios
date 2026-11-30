@@ -40,7 +40,7 @@ export default function VagasSalvasAluno() {
             <div className="vagas-salvas-busca">
               <label className="visually-hidden" htmlFor="buscar-vagas-salvas">Buscar vagas salvas por título ou empresa</label>
               <Search size={18} aria-hidden="true" />
-              <input id="buscar-vagas-salvas" maxLength={100} type="search" className="form-control" placeholder="Buscar por título ou empresa…" value={busca} onChange={(evento) => setBusca(evento.target.value)} />
+              <input id="buscar-vagas-salvas" type="search" className="form-control" maxLength={100} placeholder="Buscar por título ou empresa…" value={busca} onChange={(evento) => setBusca(evento.target.value)} />
             </div>
             <p className="vagas-salvas-resumo" role="status">{filtradas.length} de {salvas.length} vagas salvas · Mais recentes primeiro</p>
           </>}

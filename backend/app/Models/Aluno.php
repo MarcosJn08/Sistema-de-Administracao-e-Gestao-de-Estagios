@@ -61,7 +61,7 @@ class Aluno extends Model
     {
         $horas = array_key_exists('horas_projetos_homologadas', $this->attributes)
             ? $this->attributes['horas_projetos_homologadas']
-            : $this->aproveitamentosProjetosHomologados()->sum('horas_homologadas');
+            : $this->aproveitamentosProjetosHomologados()->sum('aproveitamentos_projetos.horas_homologadas');
 
         return round((float) $horas, 2);
     }
@@ -77,7 +77,7 @@ class Aluno extends Model
     public function scopeComHorasCurriculares(Builder $query): Builder
     {
         return $query->with(['estagios' => fn ($estagios) => $this->aplicarSomas($estagios->getQuery())])
-            ->withSum('aproveitamentosProjetosHomologados as horas_projetos_homologadas', 'horas_homologadas');
+            ->withSum('aproveitamentosProjetosHomologados as horas_projetos_homologadas', 'aproveitamentos_projetos.horas_homologadas');
     }
 
     private function estagiosComSomas(): Builder

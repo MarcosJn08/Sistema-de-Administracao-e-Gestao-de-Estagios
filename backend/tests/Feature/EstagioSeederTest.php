@@ -9,6 +9,7 @@ use App\Services\ContratoEstagioService;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\EstagioSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 class EstagioSeederTest extends TestCase
@@ -29,6 +30,9 @@ class EstagioSeederTest extends TestCase
     {
         $this->seed(DatabaseSeeder::class);
         $this->assertDatabaseCount('usuarios', 17);
+        foreach (User::all() as $usuario) {
+            $this->assertTrue(Hash::check('password123', $usuario->password));
+        }
         $this->assertDatabaseCount('alunos', 10);
         $this->assertDatabaseCount('professores_orientadores', 5);
         $this->assertDatabaseCount('empresas_concedentes', 1);
@@ -37,15 +41,17 @@ class EstagioSeederTest extends TestCase
         $estagio = Estagio::firstOrFail();
         $estagio->update(['cargo' => 'Cargo alterado pelo usuário']);
         $users = User::count();
+        $documentos = \App\Models\Documento::orderBy('id')->pluck('id')->all();
         $this->seed(EstagioSeeder::class);
         $this->assertDatabaseCount('estagios', 5);
         $this->assertSame($users, User::count());
+        $this->assertSame($documentos, \App\Models\Documento::orderBy('id')->pluck('id')->all());
         $this->assertSame('Cargo alterado pelo usuário', $estagio->fresh()->cargo);
         foreach (Estagio::all() as $contrato) {
             app(ContratoEstagioService::class)->validar($contrato);
             $this->assertNotNull($contrato->apolice);
             $this->assertNotNull($contrato->plano);
-            $this->assertSame(0, $contrato->documentos()->count());
+            $this->assertSame(3, $contrato->documentos()->count());
             $this->assertNotNull($contrato->supervisor->usuario_id);
         }
     }

@@ -44,21 +44,18 @@ class GoogleAuthService
         $user = User::whereRaw('LOWER(email) = ?', [$email])->first();
 
         if ($user) {
-            if ($user->status === 'inativo' || (isset($user->is_active) && ! $user->is_active)) {
+            if ($user->status !== 'ativo' || $user->perfil === null) {
                 throw ValidationException::withMessages([
                     'email' => ['Usuário inativo. Procure o setor de estágio.'],
                 ]);
             }
         } else {
             $user = User::create([
-                'name' => $googleUser->getName() ?? explode('@', $email)[0],
                 'nome' => $googleUser->getName() ?? explode('@', $email)[0],
                 'email' => $email,
-                'role' => $role,
                 'perfil' => strtoupper($role),
                 'password' => bcrypt(Str::random(32)),
                 'status' => 'ativo',
-                'is_active' => true,
             ]);
         }
 

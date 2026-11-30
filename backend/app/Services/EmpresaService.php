@@ -23,11 +23,11 @@ class EmpresaService
         return $this->arquivos->emTransacao(function (array &$paths) use ($dados): EmpresaConcedente {
             $fisica = $dados['tipo'] === 'fisica';
             $usuario = User::create([
-                'name' => $dados['nome_fantasia'] ?? $dados['razao_social'],
+                'nome' => $dados['nome_fantasia'] ?? $dados['razao_social'],
                 'email' => $dados['email'],
                 'password' => $dados['password'],
-                'role' => 'empresa',
-                'is_active' => true,
+                'perfil' => 'EMPRESA',
+                'status' => 'ativo',
                 'cnpj' => $fisica ? null : $dados['cnpj_cpf'],
             ]);
 

@@ -169,7 +169,7 @@ export default function DashboardProfessor() {
               <Col xs={12} lg={6}>
                 <div className="dashboard-professor-busca">
                   <Search size={16} aria-hidden="true" />
-                  <Input id="buscar-aluno-professor" tipo="search" aria-label="Buscar por nome ou matrícula" placeholder="Buscar por nome ou matrícula..."
+                  <Input id="buscar-aluno-professor" tipo="search" aria-label="Buscar por nome ou matrícula" placeholder="Buscar por nome ou matrícula..." maxLength={100}
                     className="mb-0" value={busca} onChange={(evento) => { setBusca(evento.target.value); setPagina(1); }} onSubmit={(evento) => evento.preventDefault()} />
                 </div>
               </Col>

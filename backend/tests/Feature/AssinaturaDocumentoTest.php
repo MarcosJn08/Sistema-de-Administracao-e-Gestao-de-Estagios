@@ -8,6 +8,7 @@ use App\Enums\StatusEstagio;
 use App\Enums\TipoDocumento;
 use App\Enums\UserRole;
 use App\Models\Aluno;
+use App\Models\Convenio;
 use App\Models\Curso;
 use App\Models\Documento;
 use App\Models\EmpresaConcedente;
@@ -45,7 +46,7 @@ class AssinaturaDocumentoTest extends TestCase
 
         $curso = Curso::create(['nome' => 'Informática', 'carga_horaria_estagio' => 200, 'ativo' => true]);
 
-        $alunoUser = $this->criarUsuario(UserRole::ALUNO->value, 'aluno@teste.com');
+        $alunoUser = $this->criarUsuario(UserRole::ALUNO->value, 'aluno@aluno.ifnmg.edu.br');
         $aluno = Aluno::create([
             'usuario_id' => $alunoUser->id,
             'matricula' => '2026001',
@@ -55,7 +56,7 @@ class AssinaturaDocumentoTest extends TestCase
 
         $empresaUser = $this->criarUsuario(UserRole::EMPRESA->value, 'empresa@teste.com');
         $empresa = EmpresaConcedente::create([
-            'usuario_id' => $empresaUser->id,
+            'user_id' => $empresaUser->id,
             'razao_social' => 'Tech Corp',
             'cnpj' => '12345678000199',
             'endereco_completo' => 'Rua Tech, 100',
@@ -73,7 +74,11 @@ class AssinaturaDocumentoTest extends TestCase
             'ativo' => true,
         ]);
 
-        $diretorUser = $this->criarUsuario(UserRole::DIRETOR->value, 'diretor@teste.com');
+        $diretorUser = $this->criarUsuario(UserRole::DIRETOR->value, 'diretor@ifnmg.edu.br');
+        Convenio::factory()->vigente()->create([
+            'empresa_id' => $empresa->id,
+            'homologado_por' => $diretorUser->id,
+        ]);
 
         $estagio = Estagio::create([
             'aluno_id' => $aluno->id,

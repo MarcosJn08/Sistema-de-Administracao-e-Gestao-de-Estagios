@@ -9,6 +9,10 @@ class ProfessorOrientadorSeeder extends Seeder
 {
     public function run(): void
     {
-        ProfessorOrientador::factory()->count(5)->create();
+        ProfessorOrientador::factory()->count(5)
+            ->afterCreating(fn (ProfessorOrientador $orientador) => $orientador->usuario->update([
+                'password' => UsuarioSeeder::SENHA_DEMO,
+            ]))
+            ->create();
     }
 }

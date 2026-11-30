@@ -47,17 +47,9 @@ function PerfilCandidato({ vagaId, candidatoId }) {
     }
   };
 
-  const linksNavegacaoEmpresa = [
-    ['Dashboard', '/sage/empresa'],
-    ['Estagiários', '/sage/empresa/estagiarios'],
-  ];
-
   return (
     <div className="perfil-candidato-wrapper">
-      <Header
-        paginaAtiva="Dashboard"
-        customLinks={linksNavegacaoEmpresa}
-      />
+      <Header paginaAtiva="Dashboard" />
 
       <main className="flex-grow-1">
         <div className="perfil-candidato-container">

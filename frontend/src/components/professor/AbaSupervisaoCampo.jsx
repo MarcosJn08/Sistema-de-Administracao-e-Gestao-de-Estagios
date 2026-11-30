@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { Table, Badge } from 'react-bootstrap';
+import { Table } from 'react-bootstrap';
 import { Calendar, AlertCircle, Save, CheckCircle } from 'lucide-react';
 import Button from '../Button/Button.jsx';
+import StatusBadge from '../StatusBadge.jsx';
 import api from '../../services/api.js';
 import './AbaSupervisaoCampo.css';
 
@@ -106,7 +107,7 @@ export default function AbaSupervisaoCampo() {
   };
 
   return (
-    <div className="cartao-sage p-4 mb-4">
+    <div className="cartao-sage supervisao-campo p-4 mb-4">
       <div className="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-3">
         <div>
           <h2 className="cartao-sage-titulo mb-1">Supervisão de Estágio em Campo</h2>
@@ -215,15 +216,16 @@ export default function AbaSupervisaoCampo() {
                         </div>
                       </td>
                       <td>
-                        <Badge bg="info" className="text-dark">
+                        <StatusBadge variante={Number(aluno.horas_cumpridas) >= Number(aluno.horas_exigidas) ? 'verde' : 'azul'}>
                           {aluno.horas_cumpridas}h / {aluno.horas_exigidas}h
-                        </Badge>
+                        </StatusBadge>
                       </td>
                       <td>
                         <input
                           type="text"
                           className="form-control form-control-sm"
-                          placeholder="Obs. (setor, atividade...)" maxLength={1000}
+                          maxLength={1000}
+                          placeholder="Obs. (setor, atividade...)"
                           value={presencaItem.observacoes || ''}
                           onChange={(e) => mudarObs(aluno.aluno_id, e.target.value)}
                         />

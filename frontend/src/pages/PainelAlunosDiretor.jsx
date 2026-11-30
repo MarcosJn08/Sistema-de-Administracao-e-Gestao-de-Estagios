@@ -42,6 +42,7 @@ function exibirEstagioDoAluno(aluno, vinculos = [], estagioSelecionadoId = null)
     estagioVinculado: {
       id: estagio.id,
       status: estagio.status,
+      certidaoDisponivel: estagio.certidao_disponivel,
       empresa: estagio.empresa,
       professorOrientador: orientador?.nome ?? 'Sem orientador',
       supervisorEstagio: estagio.supervisor,
@@ -273,7 +274,7 @@ function PainelAlunosDiretor() {
             </h2>
             <Row className="g-3 align-items-end">
               <Col xs={12} lg={5}>
-                <Input id="busca-alunos" titulo="Buscar estudante" tipo="search" placeholder="Nome, matrícula ou CPF"
+                <Input id="busca-alunos" titulo="Buscar estudante" tipo="search" placeholder="Nome, matrícula ou CPF" maxLength={100}
                   value={busca} onChange={(evento) => { setBusca(evento.target.value); setPaginaAtual(1); }}
                   onSubmit={(evento) => evento.preventDefault()} className="mb-0" />
               </Col>

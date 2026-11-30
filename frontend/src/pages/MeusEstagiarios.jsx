@@ -148,11 +148,6 @@ function MeusEstagiarios() {
   const c = respostaAtual ? estado.contrato : null;
   const percentual = c?.meta_horas_tce ? Math.min(100, Number(c.horas_cumpridas) / Number(c.meta_horas_tce) * 100) : 0;
 
-  const linksNavegacaoEmpresa = [
-    ['Dashboard', '/sage/empresa'],
-    ['Estagiários', '/sage/empresa/estagiarios'],
-  ];
-
   const renderBadgeTabela = (status) => {
     switch (status) {
       case 'Ativo':
@@ -168,10 +163,7 @@ function MeusEstagiarios() {
 
   return (
     <div className="meus-estagiarios-wrapper">
-      <Header
-        paginaAtiva="Estagiários"
-        customLinks={linksNavegacaoEmpresa}
-      />
+      <Header paginaAtiva="Estagiários" />
 
       <main className="flex-grow-1">
         <div className="meus-estagiarios-container">
@@ -229,13 +221,14 @@ function MeusEstagiarios() {
                 <Search size={18} className="icone-busca-estagiario" />
                 <input
                   type="text"
+                  maxLength={100}
                   placeholder="Buscar por nome do estagiário..."
                   value={busca}
                   onChange={(e) => {
                     setBusca(e.target.value);
                     setPaginaAtual(1);
                   }}
-                  id="input-busca-estagiario" maxLength={100}
+                  id="input-busca-estagiario"
                 />
               </div>
 

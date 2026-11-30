@@ -84,7 +84,6 @@ function Header({
   const empresaLinks = [
     ['Dashboard', '/sage/empresa'],
     ['Meu convênio', '/sage/empresa/convenio'],
-    ['Candidatos', '/sage/empresa/candidatos'],
     ['Estagiários', '/sage/empresa/estagiarios'],
   ];
 
@@ -126,7 +125,7 @@ function Header({
       expand="lg"
       expanded={expanded}
       onToggle={setExpanded}
-      className="dark-green header"
+      className={`dark-green header${isEmpresa ? ' header-empresa' : ''}`}
       data-bs-theme="dark"
       aria-label="Navegação principal"
     >
@@ -151,7 +150,7 @@ function Header({
             <Offcanvas.Title id="menu-title">Menu SAGE</Offcanvas.Title>
           </Offcanvas.Header>
           <Offcanvas.Body>
-            <Nav className="menu-central">
+            <Nav className={isEmpresa ? 'menu-central menu-central-empresa' : 'menu-central'}>
               {links.map(([label, href]) => (
                 <Nav.Link
                   key={`${label}-${href}`}

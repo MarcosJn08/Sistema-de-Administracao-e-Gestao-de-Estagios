@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Enums\UserRole;
+use App\Models\User;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -24,7 +26,10 @@ class LegacyUsersMigrationTest extends TestCase
 
         $this->migrarBancoCompleto();
 
-        $this->assertTrue(Schema::hasColumns('usuarios', ['nome', 'perfil', 'status', 'role', 'is_active']));
+        $this->assertTrue(Schema::hasColumns('usuarios', ['nome', 'perfil', 'status']));
+        foreach (['name', 'role', 'is_active'] as $legado) {
+            $this->assertFalse(Schema::hasColumn('usuarios', $legado));
+        }
         $this->assertFalse(Schema::hasTable('users'));
         $this->assertDatabaseCount('usuarios', 0);
     }
@@ -89,16 +94,83 @@ class LegacyUsersMigrationTest extends TestCase
         foreach ($contas as $conta) {
             $this->assertDatabaseHas('usuarios', [
                 'id' => $conta['id'],
-                'name' => $conta['name'],
                 'nome' => $conta['name'],
                 'email' => $conta['email'],
                 'password' => $conta['password'],
                 'perfil' => $comRole ? strtoupper($conta['role']) : 'ALUNO',
                 'status' => $comIsActive && ! $conta['is_active'] ? 'inativo' : 'ativo',
-                'role' => $comRole ? $conta['role'] : null,
-                'is_active' => $comIsActive ? $conta['is_active'] : true,
             ]);
         }
+    }
+
+    public function test_upgrade_preserva_credenciais_e_vinculos_e_nao_reativa_contas(): void
+    {
+        $this->migrarBancoCompleto();
+        $professor = User::factory()->professor()->create();
+        $desativado = User::factory()->create();
+        $inativo = User::factory()->create(['status' => 'inativo']);
+        $semPerfil = User::factory()->create(['role' => null]);
+        $token = $professor->createToken('emitido-antes-da-migracao');
+        $senha = $professor->getAuthPassword();
+        $migracao = $this->migracaoConsolidacao();
+        $migracao->down();
+        $this->assertDatabaseHas('usuarios', ['id' => $professor->id, 'name' => $professor->nome, 'role' => 'professor', 'is_active' => true]);
+        DB::table('usuarios')->where('id', $professor->id)->update(['nome' => null, 'perfil' => null, 'name' => 'Nome legado']);
+        DB::table('usuarios')->where('id', $desativado->id)->update(['is_active' => false, 'name' => 'Nome legado divergente']);
+        DB::table('usuarios')->where('id', $inativo->id)->update(['is_active' => true]);
+        $migracao->up();
+
+        $professor->refresh();
+        $this->assertSame($senha, $professor->getAuthPassword());
+        $this->assertSame('Nome legado', $professor->nome);
+        $this->assertSame(UserRole::PROFESSOR, $professor->perfil);
+        $this->assertSame('inativo', $desativado->fresh()->status);
+        $this->assertSame($desativado->nome, $desativado->fresh()->nome);
+        $this->assertFalse($desativado->fresh()->canAuthenticate());
+        $this->assertSame('inativo', $inativo->fresh()->status);
+        $this->assertSame('inativo', $semPerfil->fresh()->status);
+        $this->assertNull($semPerfil->fresh()->perfil);
+        $this->withToken($token->plainTextToken)->getJson('/api/auth/me')->assertOk()
+            ->assertJsonPath('data.name', 'Nome legado')->assertJsonPath('data.role', 'professor');
+    }
+
+    public function test_migracao_recusa_perfis_divergentes_sem_remover_colunas(): void
+    {
+        $this->migrarBancoCompleto();
+        $usuario = User::factory()->create();
+        $migracao = $this->migracaoConsolidacao();
+        $migracao->down();
+        DB::table('usuarios')->where('id', $usuario->id)->update(['role' => 'diretor']);
+
+        try {
+            $migracao->up();
+            $this->fail('A migração deveria interromper diante de perfis divergentes.');
+        } catch (\RuntimeException $erro) {
+            $this->assertStringContainsString('perfis inválidos ou divergentes', $erro->getMessage());
+            $this->assertStringContainsString((string) $usuario->id, $erro->getMessage());
+        }
+        $this->assertTrue(Schema::hasColumns('usuarios', ['name', 'role', 'is_active']));
+        $this->assertDatabaseHas('usuarios', ['id' => $usuario->id, 'perfil' => 'ALUNO', 'role' => 'diretor']);
+    }
+
+    public function test_aliases_de_compatibilidade_nao_gravam_colunas_duplicadas(): void
+    {
+        $this->migrarBancoCompleto();
+        $usuario = User::factory()->create(['name' => 'Antes']);
+        $usuario->update(['name' => 'Depois', 'role' => 'professor', 'is_active' => false]);
+        $usuario->refresh();
+
+        $this->assertDatabaseHas('usuarios', ['id' => $usuario->id, 'nome' => 'Depois', 'perfil' => 'PROFESSOR', 'status' => 'inativo']);
+        $this->assertSame('Depois', $usuario->name);
+        $this->assertSame('professor', $usuario->role);
+        $this->assertFalse($usuario->is_active);
+        $usuario->update(['nome' => 'Canônico', 'perfil' => UserRole::ALUNO, 'status' => 'ativo']);
+        $this->assertSame(['Canônico', 'aluno', true], [$usuario->name, $usuario->role, $usuario->is_active]);
+    }
+
+    private function migracaoConsolidacao(): object
+    {
+        return require database_path('migrations/2026_11_30_010000_consolidate_usuario_identity_columns.php');
     }
 
     private function migrarBancoCompleto(): void

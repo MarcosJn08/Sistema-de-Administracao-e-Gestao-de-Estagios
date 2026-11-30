@@ -50,6 +50,36 @@ trait VagaEmpresaDocs
     )]
     abstract public function cursos(): JsonResponse;
 
+    #[OA\Get(
+        path: '/api/empresa/vagas/supervisores',
+        operationId: 'vagasEmpresaListarSupervisores',
+        summary: 'Listar supervisores da própria empresa para vincular a uma vaga',
+        security: [['bearerAuth' => []]],
+        tags: ['Vagas da empresa'],
+        responses: [
+            new OA\Response(response: 200, description: 'Supervisores da empresa, ordenados por nome.', content: new OA\JsonContent(
+                properties: [
+                    new OA\Property(property: 'success', type: 'boolean', example: true),
+                    new OA\Property(property: 'message', type: 'string'),
+                    new OA\Property(property: 'data', type: 'array', items: new OA\Items(type: 'object', properties: [
+                        new OA\Property(property: 'id', type: 'integer'),
+                        new OA\Property(property: 'nome', type: 'string'),
+                        new OA\Property(property: 'cargo', type: 'string', nullable: true),
+                        new OA\Property(property: 'formacao', type: 'string', nullable: true),
+                        new OA\Property(property: 'telefone', type: 'string', nullable: true),
+                        new OA\Property(property: 'email', type: 'string', format: 'email', nullable: true),
+                    ])),
+                    new OA\Property(property: 'errors', type: 'array', items: new OA\Items(type: 'string'), example: []),
+                ],
+            )),
+            new OA\Response(response: 401, ref: '#/components/responses/Unauthorized'),
+            new OA\Response(response: 403, ref: '#/components/responses/Forbidden'),
+            new OA\Response(response: 404, ref: '#/components/responses/NotFound'),
+            new OA\Response(response: 429, ref: '#/components/responses/TooManyRequests'),
+        ],
+    )]
+    abstract public function supervisores(Request $request): JsonResponse;
+
     #[OA\Post(
         path: '/api/empresa/vagas',
         operationId: 'vagasEmpresaCriar',

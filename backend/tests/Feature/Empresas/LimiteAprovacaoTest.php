@@ -70,9 +70,8 @@ class LimiteAprovacaoTest extends CasoEmpresa
         $curso = $this->curso();
         $vagaCheia = $this->vaga($empresa, $curso, dados: ['quantidade' => 1]);
         $outra = $this->vaga($empresa, $curso, dados: ['quantidade' => 1]);
-        $aluno = $this->aluno($curso);
-        $this->candidatura($vagaCheia, $aluno, StatusCandidatura::APROVADO);
-        $candidatura = $this->candidatura($outra, $aluno);
+        $this->candidatura($vagaCheia, $this->aluno($curso), StatusCandidatura::APROVADO);
+        $candidatura = $this->candidatura($outra, $this->aluno($curso));
         $this->autenticar($empresa->user);
 
         $this->patchJson("/api/empresa/candidaturas/{$candidatura->id}/status", ['status' => 'aprovado'])->assertOk();

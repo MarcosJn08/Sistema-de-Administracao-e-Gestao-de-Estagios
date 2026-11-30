@@ -94,7 +94,7 @@ class AproveitamentoProjetoService
 
     private function progresso(Aluno $aluno): array
     {
-        $aluno->loadSum('aproveitamentosProjetosHomologados as horas_projetos_homologadas', 'horas_homologadas');
+        $aluno->loadSum('aproveitamentosProjetosHomologados as horas_projetos_homologadas', 'aproveitamentos_projetos.horas_homologadas');
 
         return [
             'horas_curriculares' => $aluno->carga_horaria_cumprida,
