@@ -157,7 +157,7 @@ function PainelOrientadoresDiretor() {
             </h2>
             <Row className="g-3 align-items-end">
               <Col xs={12} lg={5}>
-                <Input id="busca-orientadores" titulo="Buscar professor" tipo="search" placeholder="Nome, SIAPE ou e-mail"
+                <Input id="busca-orientadores" titulo="Buscar professor" tipo="search" placeholder="Nome, SIAPE ou e-mail" maxLength={100}
                   value={busca} onChange={(evento) => { setBusca(evento.target.value); setPaginaAtual(1); }}
                   onSubmit={(evento) => evento.preventDefault()} className="mb-0" />
               </Col>

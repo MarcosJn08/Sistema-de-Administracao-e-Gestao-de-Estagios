@@ -59,7 +59,7 @@ export default function PainelDocumentosDiretor() {
             <Row className="g-3 mb-4 align-items-end">
               <Col xs={12} lg={6}>
                 <div className="painel-documentos-busca"><Search size={16} aria-hidden="true" />
-                  <Input id="buscar-documentos" tipo="search" aria-label="Buscar por aluno, documento ou matrícula" placeholder="Buscar por aluno ou documento..." className="mb-0"
+                  <Input id="buscar-documentos" tipo="search" aria-label="Buscar por aluno, documento ou matrícula" placeholder="Buscar por aluno ou documento..." maxLength={100} className="mb-0"
                     value={busca} onChange={(evento) => { setBusca(evento.target.value); setPagina(1); }} onSubmit={(evento) => evento.preventDefault()} />
                 </div>
               </Col>

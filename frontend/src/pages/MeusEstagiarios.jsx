@@ -221,6 +221,7 @@ function MeusEstagiarios() {
                 <Search size={18} className="icone-busca-estagiario" />
                 <input
                   type="text"
+                  maxLength={100}
                   placeholder="Buscar por nome do estagiário..."
                   value={busca}
                   onChange={(e) => {

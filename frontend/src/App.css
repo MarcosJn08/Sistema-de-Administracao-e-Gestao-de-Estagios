@@ -838,6 +838,11 @@ button.sage-text-link,
   font-weight: 500;
 }
 
+.supervisao-campo .btn-danger:hover {
+  background-color: var(--bs-danger, #dc3545);
+  border-color: var(--bs-danger, #dc3545);
+}
+
 @media (min-width: 992px) {
   html:has(.header-empresa) {
     scrollbar-gutter: stable;

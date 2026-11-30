@@ -228,6 +228,7 @@ function ModalNovaVaga({ aberto, aoFechar, aoSalvar, vaga, cursos, supervisores,
                   <input
                     type="text"
                     className="form-input-custom input-sem-borda"
+                    maxLength={13}
                     placeholder="1.200,00"
                     value={bolsaAuxilio}
                     inputMode="decimal"
@@ -347,6 +348,7 @@ function ModalNovaVaga({ aberto, aoFechar, aoSalvar, vaga, cursos, supervisores,
                 <input
                   type="text"
                   className="tag-input-inline"
+                  maxLength={160}
                   placeholder="Adicionar competência..."
                   value={novaCompetencia}
                   onChange={(e) => setNovaCompetencia(e.target.value)}

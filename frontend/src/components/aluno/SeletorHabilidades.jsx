@@ -40,7 +40,7 @@ export default function SeletorHabilidades({ habilidades = [], selecionadas = []
           <label className="visually-hidden" htmlFor={`${id}-busca`}>Buscar habilidades</label>
           <div className="seletor-habilidades-busca">
             <Search size={18} aria-hidden="true" />
-            <input id={`${id}-busca`} type="search" className="form-control" placeholder="Buscar habilidades..."
+            <input id={`${id}-busca`} type="search" className="form-control" placeholder="Buscar habilidades..." maxLength={160}
               value={busca} onChange={(evento) => setBusca(evento.target.value)} autoFocus />
           </div>
           {filtradas.length ? <HabilidadesBadges habilidades={filtradas} selecionadas={selecionadas} aoAlternar={aoAlternar} />

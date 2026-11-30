@@ -334,6 +334,7 @@ function ModalDetalhesEstagiario({
                       <textarea
                         id="obs-input"
                         rows="3"
+                        maxLength={10000}
                         className="form-control-pequeno"
                         value={novasObservacoes}
                         onChange={(e) => setNovasObservacoes(e.target.value)}
