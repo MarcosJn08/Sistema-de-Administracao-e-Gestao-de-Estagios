@@ -5,6 +5,8 @@ import BotaoAcao from '../BotaoAcao.jsx';
 function CardDocumentos({
   titulo = 'Pendências para análise',
   documentos = [],
+  carregando = false,
+  erro = false,
   textoVerTodos = 'Ver todas as pendências',
   aoVerTodos,
   aoClicarAcao,
@@ -53,7 +55,7 @@ function CardDocumentos({
             </tr>
           ))}
 
-          {documentos.length === 0 && <tr>
+          {!carregando && !erro && documentos.length === 0 && <tr>
             <td colSpan="6" className="text-center py-4 text-muted">Nenhuma pendência encontrada.</td>
           </tr>}
         </tbody>
