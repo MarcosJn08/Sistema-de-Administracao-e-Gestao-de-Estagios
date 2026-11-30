@@ -3,6 +3,7 @@
 namespace App\Policies;
 
 use App\Enums\StatusEstagio;
+use App\Enums\StatusCandidatura;
 use App\Models\Aluno;
 use App\Models\Candidatura;
 use App\Models\Estagio;
@@ -42,7 +43,7 @@ class CandidaturaPolicy
         if (! $dadosCompletos || ! $fichaEnviada) {
             throw ValidationException::withMessages(['vaga' => 'Complete seus dados e encaminhe a ficha de matrícula para análise antes de se candidatar.']);
         }
-        if ($vaga->candidaturas()->where('aluno_id', $aluno->id)->exists()) {
+        if ($vaga->candidaturas()->where('aluno_id', $aluno->id)->where('status', '!=', StatusCandidatura::RETIRADA)->exists()) {
             return Response::denyWithStatus(409);
         }
 

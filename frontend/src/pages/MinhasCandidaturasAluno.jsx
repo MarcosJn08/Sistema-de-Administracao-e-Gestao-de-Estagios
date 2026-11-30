@@ -22,15 +22,14 @@ export default function MinhasCandidaturasAluno() {
   const [pagina, setPagina] = useState(1);
   const { vagaId } = useParams();
   const navigate = useNavigate();
-  const lista = useCandidaturasAluno({ busca, status, excluir_aprovadas: 1, page: pagina, per_page: ITENS_POR_PAGINA }, { espera: 200 });
+  const lista = useCandidaturasAluno({ busca, status, priorizar_aprovacao: 1, page: pagina, per_page: ITENS_POR_PAGINA }, { espera: 200 });
   const idValido = /^\d+$/.test(vagaId ?? '');
-  const detalhe = useCandidaturasAluno({ vaga_id: vagaId, per_page: 1 }, { ativa: idValido });
+  const detalhe = useCandidaturasAluno({ vaga_id: vagaId, priorizar_aprovacao: 1, per_page: 1 }, { ativa: idValido });
   const selecionada = detalhe.candidaturas[0];
   const visiveis = lista.candidaturas;
   const [retirando, setRetirando] = useState(null);
   const [aviso, setAviso] = useState('');
   async function retirar(candidatura) {
-    if (!window.confirm(`Retirar sua candidatura para ${candidatura.vaga}?`)) return;
     setRetirando(candidatura.id);
     try {
       await api.delete(`/aluno/candidaturas/${candidatura.id}`);
@@ -71,7 +70,7 @@ export default function MinhasCandidaturasAluno() {
                   <label htmlFor="status-candidaturas" className="visually-hidden">Status da candidatura</label>
                   <select id="status-candidaturas" className="form-select" value={status} onChange={(evento) => { setStatus(evento.target.value); setPagina(1); }}>
                     <option value="">Todos os status</option>
-                    {Object.entries(statusCandidato).filter(([valor]) => valor !== 'aprovado').map(([valor, item]) => <option key={valor} value={valor}>{apresentarStatusCandidatura(item).texto}</option>)}
+                    {Object.entries(statusCandidato).map(([valor, item]) => <option key={valor} value={valor}>{apresentarStatusCandidatura(item).texto}</option>)}
                   </select>
                 </div>
               </div>

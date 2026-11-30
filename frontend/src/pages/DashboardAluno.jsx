@@ -27,7 +27,7 @@ function DashboardAluno() {
   const { user } = useAuth();
   const [vagaSelecionada, setVagaSelecionada] = useState(null);
   const perfil = usePerfilAluno();
-  const candidaturas = useCandidaturasAluno({ per_page: 3 });
+  const candidaturas = useCandidaturasAluno({ priorizar_aprovacao: 1, per_page: 3 });
 
   const [contratos, setContratos] = useState([]);
   const [resumo, setResumo] = useState(null);

@@ -34,6 +34,8 @@ export default function ListaCandidaturasAluno({ candidaturas, aoRetirar, retira
             <div className="candidaturas-aluno-item-acoes">
               {aoRetirar && candidatura.status === 'Em Análise' && <Botao tipo="botao-acao-contorno" disabled={retirando != null}
                 onClick={() => aoRetirar(candidatura)}>Retirar candidatura</Botao>}
+              {candidatura.status === 'Retirada' && candidatura.publicada && <Botao tipo="botao-acao-contorno"
+                onClick={() => navigate(`/sage/vagas/${candidatura.vagaId}/candidatura`)}>Inscrever-se novamente</Botao>}
               <StatusBadge status={status.texto} variante={status.variante} />
               <Botao tipo="botao-sage-verde" className="gap-2 text-nowrap"
                 aria-label={`Ver detalhes da candidatura para ${candidatura.vaga} na ${candidatura.empresa}`}

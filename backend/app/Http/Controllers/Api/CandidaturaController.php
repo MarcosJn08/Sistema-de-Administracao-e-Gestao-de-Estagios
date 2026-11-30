@@ -38,13 +38,21 @@ class CandidaturaController extends Controller
         $filtros = $request->validate([
             'vaga_id' => ['sometimes', 'integer', 'min:1'],
             'status' => ['sometimes', Rule::enum(StatusCandidatura::class)],
+            'priorizar_aprovacao' => ['sometimes', 'boolean'],
             'excluir_aprovadas' => ['sometimes', 'boolean'],
             'busca' => ['sometimes', 'nullable', 'string', 'max:100'],
             'page' => ['sometimes', 'integer', 'min:1'],
             'per_page' => ['sometimes', 'integer', 'between:1,50'],
         ]);
-        $candidaturas = $this->service->consulta($request->user(), $filtros)->paginate($filtros['per_page'] ?? 8);
         $aluno = $request->user()->aluno()->with('turma.curso')->first();
+        $consulta = $this->service->consulta($request->user(), $filtros);
+        if ($aluno && $request->boolean('priorizar_aprovacao')) {
+            $aprovadas = Candidatura::comAprovacaoVigente($aluno->id)->pluck('id');
+            if ($aprovadas->isNotEmpty()) {
+                $consulta->whereKey($aprovadas->all());
+            }
+        }
+        $candidaturas = $consulta->paginate($filtros['per_page'] ?? 8);
 
         return $this->successResponse([
             'items' => CandidaturaResource::collection($candidaturas->getCollection()),

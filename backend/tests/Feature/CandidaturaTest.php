@@ -112,12 +112,33 @@ class CandidaturaTest extends TestCase
         $this->autenticar($primeira->empresa->user);
         $this->patchJson('/api/empresa/candidaturas/'.$ids[$primeira->id].'/status', ['status' => 'aprovado'])->assertOk();
         $this->assertDatabaseHas('candidaturas', ['id' => $ids[$segunda->id], 'status' => 'retirada']);
+        $this->autenticar($aluno->usuario);
+        $this->getJson('/api/aluno/candidaturas?priorizar_aprovacao=1')->assertOk()
+            ->assertJsonPath('data.total', 1)->assertJsonPath('data.items.0.id', $ids[$primeira->id]);
+        $this->getJson('/api/aluno/candidaturas?priorizar_aprovacao=1&status=retirada')->assertOk()
+            ->assertJsonPath('data.total', 0);
+        $this->autenticar($primeira->empresa->user);
         $this->getJson("/api/vagas/{$primeira->id}")->assertOk()->assertJsonPath('data.vagas_disponiveis', 1);
         $this->patchJson("/api/empresa/candidaturas/$idOutro/status", ['status' => 'aprovado'])->assertOk();
         $this->getJson("/api/vagas/{$primeira->id}")->assertNotFound();
         $this->getJson('/api/vagas')->assertOk()->assertJsonPath('data.total', 2);
         $this->autenticar($segunda->empresa->user);
         $this->patchJson('/api/empresa/candidaturas/'.$ids[$segunda->id].'/status', ['status' => 'aprovado'])->assertUnprocessable();
+    }
+
+    public function test_aluno_pode_reenviar_candidatura_retirada(): void
+    {
+        Storage::fake('local');
+        $vaga = $this->vaga();
+        $this->autenticar($this->aluno($vaga->curso)->usuario);
+        $url = "/api/vagas/{$vaga->id}/candidatar";
+        $id = $this->post($url, $this->inscricao())->assertCreated()->json('data.id');
+        $this->deleteJson("/api/aluno/candidaturas/$id")->assertOk();
+        $this->postJson($url, ['carta_apresentacao' => 'Nova inscrição'])->assertCreated()
+            ->assertJsonPath('data.id', $id)->assertJsonPath('data.status', 'em_analise')
+            ->assertJsonPath('data.carta_apresentacao', 'Nova inscrição')->assertJsonPath('data.curriculo', null);
+        $this->assertDatabaseCount('candidaturas', 1);
+        $this->post($url, $this->inscricao())->assertConflict();
     }
 
     public function test_candidatura_exige_perfil_completo_e_ficha_encaminhada(): void
