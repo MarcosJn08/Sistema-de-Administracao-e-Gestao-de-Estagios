@@ -6,7 +6,7 @@ import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import Input from "../components/Input/Input.jsx";
 import Button from "../components/Button/Button.jsx";
 import GoogleButton from "../components/GoogleButton.jsx";
-import ImgLogin from "../assets/LoginHD.png";
+import ImgLogin from "../assets/Campus.JPG";
 import ModalRecuperacaoSenha from "../components/auth/ModalRecuperacaoSenha.jsx";
 import useAuth, { getPostLoginPath, isDocumentResubmissionPath } from "../hooks/useAuth.js";
 import api from "../services/api.js";
@@ -136,7 +136,7 @@ function Login() {
   return (
     <div className="login-container">
       <div className="login-image">
-        <Image src={ImgLogin} alt="SAGE — Tela de Login" width="1062" height="1482" />
+        <Image src={ImgLogin} alt="Foto do campus" width="1196" height="897" />
       </div>
 
       <div className="login-content">
