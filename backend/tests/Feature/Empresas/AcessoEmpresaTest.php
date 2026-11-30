@@ -27,18 +27,18 @@ class AcessoEmpresaTest extends CasoEmpresa
             'devolver convênio' => ['POST', '/api/convenios/{convenio}/devolver', [403, 403, 403, 200, 403, 403]],
             'rejeitar convênio' => ['POST', '/api/convenios/{convenio}/rejeitar', [403, 403, 403, 200, 403, 403]],
             'renovar convênio' => ['POST', '/api/convenios/{convenio}/renovar', [403, 403, 403, 200, 403, 403]],
-            'listar vagas da empresa' => ['GET', '/api/empresa/vagas', [200, 200, 200, 403, 403, 403]],
-            'listar cursos da empresa' => ['GET', '/api/empresa/vagas/cursos', [200, 200, 200, 403, 403, 403]],
+            'listar vagas da empresa' => ['GET', '/api/empresa/vagas', [200, 200, 403, 403, 403, 403]],
+            'listar cursos da empresa' => ['GET', '/api/empresa/vagas/cursos', [200, 200, 403, 403, 403, 403]],
             'criar vaga' => ['POST', '/api/empresa/vagas', [201, 201, 403, 403, 403, 403]],
-            'ler vaga da empresa' => ['GET', '/api/empresa/vagas/{vaga}', [200, 404, 404, 403, 403, 403]],
-            'editar vaga' => ['PUT', '/api/empresa/vagas/{vaga}', [200, 404, 404, 403, 403, 403]],
-            'pausar vaga' => ['PATCH', '/api/empresa/vagas/{vaga}/status', [200, 404, 404, 403, 403, 403]],
+            'ler vaga da empresa' => ['GET', '/api/empresa/vagas/{vaga}', [200, 404, 403, 403, 403, 403]],
+            'editar vaga' => ['PUT', '/api/empresa/vagas/{vaga}', [200, 404, 403, 403, 403, 403]],
+            'pausar vaga' => ['PATCH', '/api/empresa/vagas/{vaga}/status', [200, 404, 403, 403, 403, 403]],
             'enviar candidatura' => ['POST', '/api/vagas/{vaga}/candidatar', [403, 403, 403, 403, 403, 201]],
             'listar candidaturas do aluno' => ['GET', '/api/aluno/candidaturas', [403, 403, 403, 403, 403, 200]],
-            'listar candidatos de uma vaga' => ['GET', '/api/empresa/vagas/{vaga}/candidatos', [200, 404, 404, 403, 403, 403]],
-            'abrir perfil de candidato' => ['GET', '/api/empresa/candidatos/{candidatura}', [200, 404, 404, 403, 403, 403]],
-            'baixar currículo' => ['GET', '/api/empresa/candidatos/{candidatura}/curriculo', [200, 404, 404, 403, 403, 403]],
-            'alterar status de candidatura' => ['PATCH', '/api/empresa/candidaturas/{candidatura}/status', [200, 404, 404, 403, 403, 403]],
+            'listar candidatos de uma vaga' => ['GET', '/api/empresa/vagas/{vaga}/candidatos', [200, 404, 403, 403, 403, 403]],
+            'abrir perfil de candidato' => ['GET', '/api/empresa/candidatos/{candidatura}', [200, 404, 403, 403, 403, 403]],
+            'baixar currículo' => ['GET', '/api/empresa/candidatos/{candidatura}/curriculo', [200, 404, 403, 403, 403, 403]],
+            'alterar status de candidatura' => ['PATCH', '/api/empresa/candidaturas/{candidatura}/status', [200, 404, 403, 403, 403, 403]],
         ];
         $perfis = ['titular', 'outra', 'sem cadastro', 'diretor', 'professor', 'aluno', 'anônimo', 'inativo'];
         foreach ($rotas as $operacao => [$metodo, $url, $status]) {
@@ -81,6 +81,14 @@ class AcessoEmpresaTest extends CasoEmpresa
         };
         $tokenId = $usuario ? $this->autenticar($usuario) : null;
 
+        if ($operacao === 'homologar convênio' && $perfil === 'diretor') {
+            foreach (['solicitacao_direcao', 'salubridade_direcao'] as $tipo) {
+                $this->postJson("/api/convenios/{$convenio->id}/documentos", [
+                    'tipo' => $tipo, 'arquivo' => $this->pdf("$tipo.pdf", $tipo),
+                ])->assertOk();
+            }
+        }
+
         $url = strtr($rota, [
             '{convenio}' => (string) $convenio->id,
             '{documento}' => (string) $documento?->id,
@@ -89,7 +97,7 @@ class AcessoEmpresaTest extends CasoEmpresa
         ]);
         $dados = match ($operacao) {
             'editar cadastro próprio' => ['telefone' => '(33) 99000-1234'],
-            'reenviar proposta própria' => ['declaracao' => true],
+            'reenviar proposta própria' => ['declaracao' => true, 'solicitacao_assinada' => $this->pdf()],
             'atualizar processo do convênio' => ['numero_processo' => 'TESTE/1'],
             'devolver convênio' => ['itens_pendencia' => ['Endereço'], 'parecer' => 'Ajuste necessário.'],
             'rejeitar convênio' => ['parecer' => 'Documentação incompatível.'],

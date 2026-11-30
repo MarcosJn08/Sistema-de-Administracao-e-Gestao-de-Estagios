@@ -15,6 +15,8 @@ class PerfilAlunoService
     public function checklist(Aluno $aluno): array
     {
         $dados = $aluno->dados_perfil ?? [];
+        $dados['serie_modulo_periodo'] = $dados['serie_modulo_periodo'] ?? $aluno->turma?->semestre;
+        $dados['turno'] = $dados['turno'] ?? $aluno->turma?->turno?->value;
         $etapas = [];
         foreach (self::CAMPOS as $id => $campos) {
             $pendentes = array_values(array_filter($campos, fn ($campo) => trim((string) ($dados[$campo] ?? '')) === ''));

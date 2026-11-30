@@ -11,7 +11,7 @@ import CardPequeno from '../components/CardPequeno.jsx';
 import CardEstagio from '../components/Estagio/cardEstagios/CardEstagio.jsx';
 import './EstagiosAluno.css';
 
-const estados = { RASCUNHO: 'Rascunho', EM_ANALISE: 'Em análise', EM_ANDAMENTO: 'Em andamento', CONCLUIDO: 'Concluído', ENCERRADO: 'Encerrado', CANCELADO_DESVIO_FUNCAO: 'Cancelado por desvio de função' };
+const estados = { RASCUNHO: 'Em preparação', EM_ANALISE: 'Em análise', EM_ANDAMENTO: 'Em andamento', CONCLUIDO: 'Concluído', ENCERRADO: 'Encerrado', CANCELADO_DESVIO_FUNCAO: 'Cancelado por desvio de função' };
 const data = (valor) => valor ? new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC' }).format(new Date(`${valor}T00:00:00Z`)) : 'Não informado';
 
 const adaptar = c => ({
@@ -35,16 +35,23 @@ function MeusEstagiosAluno() {
     const controller = new AbortController();
     async function carregar() {
       try {
-        const registros = [];
-        let pagina = 1;
-        let ultima = 1;
-        do {
-          const { data: resposta } = await api.get('/estagios', { params: { page: pagina, per_page: 100 }, signal: controller.signal });
-          registros.push(...resposta.data);
-          ultima = resposta.meta.last_page;
-          pagina += 1;
-        } while (pagina <= ultima);
-        if (!controller.signal.aborted) { setEstagios(registros.map(adaptar)); setErro(''); }
+        const carregarPaginas = async (endpoint, parametros, extrair, ultimaPagina) => {
+          const registros = [];
+          let pagina = 1;
+          let ultima;
+          do {
+            const { data: resposta } = await api.get(endpoint, { params: { ...parametros, page: pagina }, signal: controller.signal });
+            registros.push(...extrair(resposta));
+            ultima = ultimaPagina(resposta);
+            pagina += 1;
+          } while (pagina <= ultima);
+          return registros;
+        };
+        const vinculos = await carregarPaginas('/estagios', { per_page: 100 }, resposta => resposta.data, resposta => resposta.meta.last_page);
+        if (!controller.signal.aborted) {
+          setEstagios(vinculos.map(adaptar));
+          setErro('');
+        }
       } catch (e) {
         if (!controller.signal.aborted) setErro(e.message);
       } finally {

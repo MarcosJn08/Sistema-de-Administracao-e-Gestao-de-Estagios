@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Col, Container, Row, Spinner } from 'react-bootstrap';
 import { useNavigate } from 'react-router-dom';
 import Header from '../components/Header.jsx';
@@ -13,37 +13,60 @@ import ModalAnaliseDocumento from '../components/documento/ModalAnaliseDocumento
 import ModalCadastroAluno from '../components/aluno/ModalCadastroAluno.jsx';
 import ModalProfessor from '../components/orientador/ModalProfessor.jsx';
 import ModalGerenciarCursos from '../components/curso/ModalGerenciarCursos.jsx';
+import ModalGerenciarTurmas from '../components/curso/ModalGerenciarTurmas.jsx';
 import ToastAlerta from '../components/ToastAlerta.jsx';
 import Button from '../components/Button/Button.jsx';
-import { cursosPadrao, departamentosPadrao, statusOrientadorPadrao } from '../constants/gestaoAcademica.js';
+import { departamentosPadrao, statusOrientadorPadrao } from '../constants/gestaoAcademica.js';
 import useConsultaApi from '../hooks/useConsultaApi.js';
 import useDocumentosDiretor from '../hooks/useDocumentosDiretor.js';
 import api from '../services/api.js';
 import '../App.css';
+
+const statusPendentes = ['Pendente', 'Em análise', 'Correção solicitada'];
+const ehFichaAvulsa = (documento) => documento.tipo === 'FICHA_MATRICULA'
+  && documento.estagioId == null && documento.aluno_id != null;
 
 function DashboardDiretor() {
   const navigate = useNavigate();
   const { dados: dashboardData, carregando, erro, recarregar } = useConsultaApi('/dashboard/diretor');
   const { documentos, avaliar, recarregar: recarregarDocumentos, erro: erroDocumentos, carregando: carregandoDocumentos } = useDocumentosDiretor();
   const [documentoSelecionado, setDocumentoSelecionado] = useState(null);
+  const [cursos, setCursos] = useState([]);
+  const [turmas, setTurmas] = useState([]);
+  const [erroAcademico, setErroAcademico] = useState('');
+  const [versaoAcademica, setVersaoAcademica] = useState(0);
   const [cadastroAlunoAberto, setCadastroAlunoAberto] = useState(false);
   const [cadastroProfessorAberto, setCadastroProfessorAberto] = useState(false);
   const [gerenciarCursosAberto, setGerenciarCursosAberto] = useState(false);
+  const [gerenciarTurmasAberto, setGerenciarTurmasAberto] = useState(false);
   const [mensagem, setMensagem] = useState('');
 
-  const ehFichaDoPerfil = (documento) => documento.tipo === 'FICHA_MATRICULA'
-    && documento.estagioId == null && documento.aluno_id != null;
+  useEffect(() => {
+    let ativo = true;
+    Promise.all([
+      api.get('/cursos', { params: { status: 'ativo', per_page: 100 } }),
+      api.get('/turmas', { params: { per_page: 100 } }),
+    ]).then(([resCursos, resTurmas]) => {
+      if (!ativo) return;
+      setCursos(resCursos.data.data ?? []);
+      setTurmas((resTurmas.data.data?.data ?? []).filter((turma) => turma.status === 'ativa'));
+      setErroAcademico('');
+    }).catch(() => { if (ativo) setErroAcademico('Não foi possível carregar os cursos e turmas. Recarregue a página.'); });
+    return () => { ativo = false; };
+  }, [versaoAcademica]);
+
   const fichaMaisRecentePorAluno = new Map();
-  for (const documento of documentos.filter(ehFichaDoPerfil)) {
+  for (const documento of documentos.filter(ehFichaAvulsa)) {
+    const id = Number(documento.id);
     const ultimaFichaId = fichaMaisRecentePorAluno.get(documento.aluno_id);
-    if (ultimaFichaId == null || documento.id > ultimaFichaId) {
-      fichaMaisRecentePorAluno.set(documento.aluno_id, documento.id);
+    if (ultimaFichaId == null || id > ultimaFichaId) {
+      fichaMaisRecentePorAluno.set(documento.aluno_id, id);
     }
   }
 
   const pendencias = documentos
-    .filter((documento) => !ehFichaDoPerfil(documento) || documento.id === fichaMaisRecentePorAluno.get(documento.aluno_id))
-    .filter((documento) => documento.status !== 'Deferido')
+    .filter((documento) => !ehFichaAvulsa(documento) || Number(documento.id) === fichaMaisRecentePorAluno.get(documento.aluno_id))
+    .filter((documento) => statusPendentes.includes(documento.status))
     .slice(0, 5)
     .map((documento) => ({
       id: documento.id,
@@ -57,8 +80,8 @@ function DashboardDiretor() {
 
   const documentoAberto = documentos.find((documento) => documento.id === documentoSelecionado);
 
-  const salvarAvaliacao = async (documento, aprovar, observacoes) => {
-    const status = await avaliar(documento, aprovar, observacoes);
+  const salvarAvaliacao = async (documento, decisao) => {
+    const status = await avaliar(documento, decisao);
     setMensagem(`${documento.nome} de ${documento.aluno}: ${status.toLowerCase()}.`);
     recarregar();
   };
@@ -76,8 +99,13 @@ function DashboardDiretor() {
       perfil: 'ALUNO',
       matricula: novoAluno.matricula,
       cpf: novoAluno.cpf,
-      curso: novoAluno.curso,
+      curso_id: Number(novoAluno.curso_id),
+      turma_id: Number(novoAluno.turma_id),
       telefone: novoAluno.telefone,
+      dataNascimento: novoAluno.dataNascimento,
+      semestre: novoAluno.semestre,
+      periodoAno: novoAluno.periodoAno,
+      turno: novoAluno.turno,
     });
 
     setMensagem('Aluno cadastrado com sucesso.');
@@ -148,6 +176,12 @@ function DashboardDiretor() {
       rotulo: 'Gerenciar cursos',
       icone: 'bi bi-book',
       aoClicar: () => setGerenciarCursosAberto(true),
+    },
+    {
+      id: 'turmas',
+      rotulo: 'Gerenciar turmas',
+      icone: 'bi bi-people',
+      aoClicar: () => setGerenciarTurmasAberto(true),
     },
   ];
 
@@ -243,7 +277,9 @@ function DashboardDiretor() {
       <ModalCadastroAluno
         key={cadastroAlunoAberto ? 'cadastro-aluno-aberto' : 'cadastro-aluno-fechado'}
         aberto={cadastroAlunoAberto}
-        cursos={cursosPadrao}
+        cursos={cursos}
+        turmas={turmas}
+        erroAcademico={erroAcademico}
         aoCadastrar={cadastrarAluno}
         aoFechar={() => setCadastroAlunoAberto(false)}
       />
@@ -261,9 +297,12 @@ function DashboardDiretor() {
         aoFechar={() => setGerenciarCursosAberto(false)}
         aoAtualizar={() => {
           setMensagem('Cursos atualizados com sucesso.');
+          setVersaoAcademica((atual) => atual + 1);
           recarregar();
         }}
       />
+      <ModalGerenciarTurmas aberto={gerenciarTurmasAberto} aoFechar={() => setGerenciarTurmasAberto(false)}
+        aoAtualizar={() => { setMensagem('Turmas atualizadas com sucesso.'); setVersaoAcademica((atual) => atual + 1); recarregar(); }} />
       <ToastAlerta mensagem={mensagem} aoFechar={() => setMensagem('')} />
       <Footer />
     </div>

@@ -21,6 +21,8 @@ class EmpresaResource extends JsonResource
             'email' => $this->user?->email,
             'telefone' => $this->telefone,
             'endereco' => $this->endereco_completo,
+            'numero' => $this->numero,
+            'bairro' => $this->bairro,
             'cidade' => $this->cidade,
             'estado' => $this->estado,
             'cep' => $this->cep,

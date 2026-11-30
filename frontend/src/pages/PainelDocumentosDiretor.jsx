@@ -7,6 +7,7 @@ import CardPequeno from '../components/CardPequeno.jsx';
 import Input from '../components/Input/Input.jsx';
 import Select from '../components/Select.jsx';
 import Button from "../components/Button/Button.jsx";
+import BotaoAcao from '../components/BotaoAcao.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import Paginacao from '../components/Paginacao.jsx';
 import ModalAnaliseDocumento from '../components/documento/ModalAnaliseDocumento.jsx';
@@ -80,9 +81,12 @@ export default function PainelDocumentosDiretor() {
                   <td>{documento.empresa || '—'}</td><td className="text-nowrap">{documento.data}</td>
                   <td><StatusBadge status={documento.status} variante={documento.status === 'Expirado' ? 'vermelho' : undefined} /></td>
                   <td><div className="painel-documentos-acoes">
-                    <Button tipo="botao-acao-contorno" onClick={() => setSelecionado(documento.id)}>
-                      <Eye size={16} aria-hidden="true" /> {documento.podeAvaliar ? 'Analisar' : 'Ver detalhes'}
-                    </Button>
+                    <BotaoAcao
+                      texto={documento.podeAvaliar ? 'Analisar' : 'Ver detalhes'}
+                      variante={documento.podeAvaliar ? undefined : 'contorno'}
+                      icone={documento.podeAvaliar ? undefined : Eye}
+                      onClick={() => setSelecionado(documento.id)}
+                    />
                   </div></td>
                 </tr>)}
                   {!carregando && !erro && filtrados.length === 0 && <tr><td colSpan={7} className="text-center py-5"><FileSearch size={32} className="text-secondary mb-3" aria-hidden="true" />

@@ -7,13 +7,16 @@ const titulos = {
   'cancelar-desvio-funcao': 'Reprovar por desvio de função',
 };
 const confirmacoes = {
+  horas: 'Confirmar análise',
   'cancelar-desvio-funcao': 'Confirmar reprovação',
   encerrar: 'Confirmar encerramento',
   homologar: 'Confirmar e baixar prévia',
 };
 
-export default function FormAcaoDiretor({ acao, aluno, estagio, salvando, aoSalvar, aoCancelar }) {
+export default function FormAcaoDiretor({ acao, aluno, estagio, projeto, salvando, aoSalvar, aoCancelar, cursos = [], turmas = [] }) {
   const [erro, setErro] = useState('');
+  const [cursoId, setCursoId] = useState(() => String(aluno.cursoId ?? cursos.find((curso) => curso.nome === aluno.curso)?.id ?? ''));
+  const [decisaoProjeto, setDecisaoProjeto] = useState('HOMOLOGADO');
   const tituloRef = useRef(null);
   const cancelando = acao === 'cancelar-desvio-funcao';
   const encerrando = acao === 'encerrar';
@@ -38,10 +41,34 @@ export default function FormAcaoDiretor({ acao, aluno, estagio, salvando, aoSalv
         ].map(([campo, rotulo, tipo, obrigatorio]) => (
           <label key={campo}>{rotulo}<input name={campo} type={tipo} defaultValue={aluno[campo] || ''} required={obrigatorio} /></label>
         ))}
+        <label>Curso
+          <select name="curso_id" value={cursoId} required onChange={(evento) => setCursoId(evento.target.value)}>
+            <option value="">Selecione o curso</option>
+            {cursos.map((curso) => <option key={curso.id} value={curso.id}>{curso.nome}</option>)}
+          </select>
+        </label>
+        <label>Turma
+          <select name="turma_id" key={cursoId} defaultValue={String(aluno.cursoId) === cursoId ? aluno.turmaId ?? '' : ''} required disabled={!cursoId}>
+            <option value="">Selecione a turma</option>
+            {turmas.filter((turma) => String(turma.curso_id) === cursoId).map((turma) => <option key={turma.id} value={turma.id}>{turma.nome} · {turma.ano}/{turma.semestre}</option>)}
+          </select>
+        </label>
       </div>}
       {acao === 'horas' && <>
-        <p>Ensino Médio Integrado: até 40h de pesquisa/extensão. Informe o total validado; ele substitui o total atual de {aluno.progresso.horasProjeto}h.</p>
-        <label>Total de horas de projetos<input name="horas" type="number" min="0" max="40" step="any" defaultValue={aluno.progresso.horasProjeto} required /></label>
+        <p><strong>{projeto.titulo}</strong> · Estágio #{projeto.estagio_id} · {projeto.horas_solicitadas}h solicitadas</p>
+        <label>Resultado
+          <select name="status" value={decisaoProjeto} onChange={(evento) => setDecisaoProjeto(evento.target.value)} disabled={salvando}>
+            <option value="HOMOLOGADO">Homologar</option>
+            <option value="INDEFERIDO">Indeferir</option>
+          </select>
+        </label>
+        {decisaoProjeto === 'HOMOLOGADO' && <label>Horas a homologar
+          <input name="horas_homologadas" type="number" min="0.01" max={projeto.horas_solicitadas} step="0.01"
+            defaultValue={projeto.horas_solicitadas} required disabled={salvando} />
+        </label>}
+        <label>Parecer com justificativa
+          <textarea name="parecer" rows={3} required maxLength={2000} disabled={salvando} />
+        </label>
       </>}
       {(cancelando || encerrando) && <p>
         Confirme o estágio <strong>#{estagio.id} — {estagio.empresa}</strong> de {aluno.nome}.
@@ -52,8 +79,8 @@ export default function FormAcaoDiretor({ acao, aluno, estagio, salvando, aoSalv
           disabled={salvando} aria-describedby="parecer-pedagogico-ajuda" />
         <span id="parecer-pedagogico-ajuda">Descreva o desvio ou a incompatibilidade com o PPC em pelo menos {MINIMO_PARECER} caracteres.</span>
       </label>}
-      {['horas', 'encerrar'].includes(acao) && <label>{acao === 'horas' ? 'Projeto e justificativa' : 'Justificativa do encerramento'}
-        <textarea name="motivo" rows={3} required maxLength={encerrando ? 2000 : 1000} disabled={salvando} />
+      {encerrando && <label>Justificativa do encerramento
+        <textarea name="motivo" rows={3} required maxLength={2000} disabled={salvando} />
       </label>}
       {acao === 'homologar' && <p>{aluno.nome} cumpriu {aluno.progresso.horasConcluidas}h de {aluno.progresso.metaHoras}h obrigatórias. A homologação será registrada nesta sessão e será baixada uma prévia da certidão. A emissão oficial depende da assinatura institucional.</p>}
       <div className="perfil-aluno-acoes">

@@ -5,7 +5,8 @@ import api from '../../services/api.js';
 import { assinaturaPartes, exigeHomologacaoFinal, pendenciasAssinaturas, podeAvaliarDocumentoAluno } from '../../utils/gestaoAluno.js';
 
 export default function DocumentoAluno({ documento, perfil = 'professor', aoAtualizar, abrirPrevia = false }) {
-  const [devolvendo, setDevolvendo] = useState(false);
+  const [decisao, setDecisao] = useState(null);
+  const devolvendo = decisao === 'devolver';
   const [visualizando, setVisualizando] = useState(false);
   const [erro, setErro] = useState('');
   const [salvando, setSalvando] = useState(false);
@@ -13,6 +14,7 @@ export default function DocumentoAluno({ documento, perfil = 'professor', aoAtua
   const [arquivoRevisado, setArquivoRevisado] = useState(null);
   const [versaoArquivo, setVersaoArquivo] = useState(0);
   const [temArquivoOrientador, setTemArquivoOrientador] = useState(Boolean(documento.temArquivoOrientador));
+  const [temArquivoDirecao, setTemArquivoDirecao] = useState(Boolean(documento.temArquivoDirecao));
   const [previaAberta, setPreviaAberta] = useState(abrirPrevia);
   const [previa, setPrevia] = useState(null);
   const urlArquivo = documento.download || `/estagios/${documento.estagioId}/documentos/${documento.id}/download`;
@@ -47,7 +49,8 @@ export default function DocumentoAluno({ documento, perfil = 'professor', aoAtua
   const podeAvaliar = typeof aoAtualizar === 'function'
     && (integrado ? documento.podeAvaliar : podeAvaliarDocumentoAluno(documento, perfil));
   const exigePdfOrientador = perfil === 'professor' && integrado
-    && ['TCE', 'PLANO_ATIVIDADES'].includes(documento.tipo);
+    && ['TCE', 'PLANO_ATIVIDADES', 'RELATORIO_ESTAGIO'].includes(documento.tipo);
+  const exigePdfDirecao = diretor && integrado && ['TCE', 'PLANO_ATIVIDADES'].includes(documento.tipo);
   const pendencias = diretor && homologacaoFinal ? pendenciasAssinaturas(documento) : [];
   const aprovado = homologacaoFinal
     ? documento.aprovadoPelaDirecao || (['Aprovado', 'Deferido'].includes(documento.status) && documento.assinaturas?.direcao === 'assinado')
@@ -62,9 +65,9 @@ export default function DocumentoAluno({ documento, perfil = 'professor', aoAtua
     try {
       await aoAtualizar({ ...acao, documentoId: documento.id });
       setErro('');
-      setDevolvendo(false);
+      setDecisao(null);
     } catch (error) {
-      setErro(error.message);
+      setErro(Object.values(error.errors || {}).flat().join(' ') || error.message);
     } finally {
       setSalvando(false);
     }
@@ -99,7 +102,8 @@ export default function DocumentoAluno({ documento, perfil = 'professor', aoAtua
       dados.append('arquivo', arquivoRevisado);
       const destino = diretor ? 'arquivo-direcao' : 'arquivo-orientador';
       await api.post(`/estagios/${documento.estagioId}/documentos/${documento.id}/${destino}`, dados);
-      if (!diretor) setTemArquivoOrientador(true);
+      if (diretor) setTemArquivoDirecao(true);
+      else setTemArquivoOrientador(true);
       setPrevia(null);
       setPreviaAberta(true);
       setVersaoArquivo((atual) => atual + 1);
@@ -157,16 +161,19 @@ export default function DocumentoAluno({ documento, perfil = 'professor', aoAtua
             aria-expanded={visualizando} aria-controls={`documento-previa-${documento.id}`} aria-label={`Visualizar ${documento.nome}`}>Visualizar</button>
         )}
         {podeAvaliar && <>
-          <button type="button" className="perfil-aluno-botao perfil-aluno-botao-primario" disabled={salvando || aprovado || pendencias.length > 0 || (!diretor && parecerAprovado) || (exigePdfOrientador && !temArquivoOrientador)}
+          <button type="button" className="perfil-aluno-botao perfil-aluno-botao-primario" disabled={salvando || aprovado || pendencias.length > 0 || (!diretor && parecerAprovado) || (exigePdfOrientador && !temArquivoOrientador) || (exigePdfDirecao && !temArquivoDirecao)}
             onClick={() => atualizar({ tipo: 'aprovar' })} aria-label={`Aprovar ${documento.nome}`}>{!diretor && homologacaoFinal ? 'Aprovar parecer' : 'Aprovar'}</button>
-          <button type="button" className="perfil-aluno-botao perfil-aluno-botao-perigo" disabled={salvando} onClick={() => setDevolvendo(!devolvendo)}
-            aria-expanded={devolvendo} aria-controls={`documento-devolucao-${documento.id}`} aria-label={`Devolver ${documento.nome}`}>Devolver</button>
+          <button type="button" className="perfil-aluno-botao perfil-aluno-botao-perigo" disabled={salvando} onClick={() => setDecisao(devolvendo ? null : 'devolver')}
+             aria-expanded={devolvendo} aria-controls={`documento-devolucao-${documento.id}`} aria-label={`Devolver ${documento.nome}`}>Devolver</button>
+          {diretor && integrado && <button type="button" className="perfil-aluno-botao perfil-aluno-botao-perigo" disabled={salvando}
+            aria-expanded={decisao === 'rejeitar'} onClick={() => setDecisao(decisao === 'rejeitar' ? null : 'rejeitar')}>Rejeitar definitivamente</button>}
         </>}
       </div>
       {podeAvaliar && exigePdfOrientador && !temArquivoOrientador && <p className="perfil-aluno-ajuda">Anexe um PDF revisado para habilitar a aprovação.</p>}
+      {podeAvaliar && exigePdfDirecao && !temArquivoDirecao && <p className="perfil-aluno-ajuda">Anexe um PDF revisado para habilitar a aprovação.</p>}
       {diretor && !aprovado && pendencias.length > 0 && <p className="perfil-aluno-ajuda">A aprovação aguarda assinatura: {pendencias.map((parte) => assinaturaPartes[parte]).join(', ')}.</p>}
-      {documento.estagioId && documento.podeAvaliar && (diretor || (perfil === 'professor'
-        && ['TCE', 'PLANO_ATIVIDADES'].includes(documento.tipo))) && <form className="mt-3" onSubmit={atualizarPdf}>
+      {documento.estagioId && documento.podeAvaliar && ((diretor && !['RELATORIO_ESTAGIO', 'AVALIACAO_EMPRESA', 'CONTROLE_FREQUENCIA'].includes(documento.tipo)) || (perfil === 'professor'
+        && ['TCE', 'PLANO_ATIVIDADES', 'RELATORIO_ESTAGIO'].includes(documento.tipo))) && <form className="mt-3" onSubmit={atualizarPdf}>
         <label className="d-block">{diretor ? 'Atualizar PDF' : 'Anexar PDF revisado'} (até 10 MB)
           <input className="form-control" type="file" accept="application/pdf,.pdf" required disabled={salvando}
             onChange={(evento) => setArquivoRevisado(evento.target.files?.[0] || null)} />
@@ -183,14 +190,26 @@ export default function DocumentoAluno({ documento, perfil = 'professor', aoAtua
         <p>{documento.descricao || 'Sem descrição cadastrada.'}</p>
         <p>O arquivo deste documento ainda não está disponível para visualização.</p>
       </div>}
-      {podeAvaliar && devolvendo && <form id={`documento-devolucao-${documento.id}`} className="perfil-aluno-devolucao" onSubmit={(evento) => {
+      {podeAvaliar && decisao && <form key={decisao} id={`documento-devolucao-${documento.id}`} className="perfil-aluno-devolucao" onSubmit={(evento) => {
         evento.preventDefault();
-        atualizar({ tipo: 'devolver', motivo: new FormData(evento.currentTarget).get('motivo') });
+        const dados = new FormData(evento.currentTarget);
+        atualizar({ tipo: decisao, motivo: dados.get('motivo'), destinatario: dados.get('destinatario'), prazo: dados.get('prazo') || undefined });
       }}>
-        <label>Justificativa obrigatória<textarea name="motivo" rows={3} required maxLength={1000} placeholder="Descreva os ajustes necessários neste documento." /></label>
+        {devolvendo && diretor && documento.estagioId && ['TCE', 'PLANO_ATIVIDADES', 'RELATORIO_ESTAGIO', 'AVALIACAO_EMPRESA', 'CONTROLE_FREQUENCIA'].includes(documento.tipo) && <label>Devolver para
+          <select name="destinatario" className="form-select" defaultValue={['AVALIACAO_EMPRESA', 'CONTROLE_FREQUENCIA'].includes(documento.tipo) ? 'empresa' : 'aluno'}>
+            {['TCE', 'PLANO_ATIVIDADES', 'AVALIACAO_EMPRESA', 'CONTROLE_FREQUENCIA'].includes(documento.tipo) && <option value="empresa">Empresa</option>}
+            <option value="aluno">Aluno</option>
+            {['TCE', 'PLANO_ATIVIDADES', 'RELATORIO_ESTAGIO'].includes(documento.tipo) && <option value="orientador">Professor orientador</option>}
+          </select>
+        </label>}
+        {!devolvendo && <p>O envio será encerrado e o documento não poderá ser reenviado.</p>}
+        <label>{devolvendo ? 'Instruções para correção' : 'Motivo da rejeição'} (mínimo de 10 caracteres)
+          <textarea name="motivo" rows={3} required minLength={10} maxLength={2000} />
+        </label>
+        {devolvendo && integrado && <label>Prazo para reenvio (opcional)<input name="prazo" type="date" className="form-control" /></label>}
         <div className="perfil-aluno-acoes">
-          <button type="submit" className="perfil-aluno-botao perfil-aluno-botao-perigo" disabled={salvando}>Confirmar devolução</button>
-          <button type="button" className="perfil-aluno-botao" onClick={() => setDevolvendo(false)}>Cancelar</button>
+          <button type="submit" className="perfil-aluno-botao perfil-aluno-botao-perigo" disabled={salvando}>{devolvendo ? 'Confirmar devolução' : 'Confirmar rejeição'}</button>
+          <button type="button" className="perfil-aluno-botao" onClick={() => setDecisao(null)}>Cancelar</button>
         </div>
       </form>}
     </li>

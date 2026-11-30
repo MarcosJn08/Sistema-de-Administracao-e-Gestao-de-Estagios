@@ -88,6 +88,11 @@ function EnvioDocumentos({ dados }) {
       else formulario.append(campo, valor);
     }
     formulario.append('password', dados.senha);
+    formulario.append('supervisor_nome', dados.nomeSupervisor.trim());
+    formulario.append('supervisor_cargo', dados.cargoSupervisor.trim());
+    formulario.append('supervisor_formacao', dados.formacaoSupervisor.trim());
+    formulario.append('supervisor_telefone', dados.telefoneSupervisor.replace(/\D/g, ''));
+    formulario.append('supervisor_email', dados.emailSupervisor.trim());
     formulario.append('declaracao', '1');
     for (const [campo] of documentos) formulario.append(campo, arquivos[campo]);
     setEnviando(true);
@@ -176,7 +181,7 @@ function EnvioDocumentos({ dados }) {
           </section>
           <div className="area-botao-documento">
             <Button type="button" tipo="botao-acao-contorno" disabled={enviando || gerando} onClick={() => navigate(ETAPA_DADOS)}>Voltar</Button>
-            <Button type="submit" tipo="botao-com-fundo" disabled={enviando || gerando}>
+            <Button type="submit" tipo="botao-com-fundo" disabled={enviando || gerando || !declaracao || documentos.some(([tipo]) => !arquivos[tipo])}>
               <CheckCircle2 size={17} aria-hidden="true" /> {enviando ? 'Enviando…' : 'Enviar para análise'}
             </Button>
           </div>

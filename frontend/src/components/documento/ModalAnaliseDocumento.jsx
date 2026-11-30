@@ -8,6 +8,15 @@ import { rotuloSituacaoDocumento } from '../../hooks/useDocumentosDiretor.js';
 import api from '../../services/api.js';
 import './ModalAnaliseDocumento.css';
 
+const destinatariosPorTipo = {
+  TCE: ['aluno', 'empresa', 'orientador'],
+  PLANO_ATIVIDADES: ['aluno', 'empresa', 'orientador'],
+  RELATORIO_ESTAGIO: ['aluno', 'orientador'],
+  AVALIACAO_EMPRESA: ['empresa', 'aluno'],
+  CONTROLE_FREQUENCIA: ['empresa', 'aluno'],
+};
+const rotulosDestinatarios = { aluno: 'Aluno', empresa: 'Empresa', orientador: 'Professor orientador' };
+
 function HistoricoDocumento({ caminho }) {
   const [historico, setHistorico] = useState(null);
 
@@ -42,16 +51,20 @@ function HistoricoDocumento({ caminho }) {
 export default function ModalAnaliseDocumento({ documento, aoFechar, aoAvaliar, aoRecarregar }) {
   const [observacoes, setObservacoes] = useState('');
   const [erro, setErro] = useState('');
-  const [devolvendo, setDevolvendo] = useState(false);
+  const [decisao, setDecisao] = useState('aprovar');
   const [ocupado, setOcupado] = useState(false);
   const [versaoArquivo, setVersaoArquivo] = useState(0);
   const [previa, setPrevia] = useState(null);
   const ficha = documento.estagioId == null && documento.tipo === 'FICHA_MATRICULA';
-  const pdfDirecao = ficha && (documento.tem_arquivo_direcao || versaoArquivo > 0);
+  const pdfDirecao = ficha && (documento.temArquivoDirecao || versaoArquivo > 0);
   const urlArquivo = pdfDirecao ? `${documento.download}?direcao=1` : documento.download;
   const temArquivo = documento.temArquivo || pdfDirecao;
   const nomeArquivo = ficha ? `ficha-matricula-${documento.id}.pdf` : `documento-${documento.id}.pdf`;
   const pdf = previa && previa.caminho === urlArquivo && previa.versao === versaoArquivo ? previa : null;
+  const devolvendo = decisao === 'devolver';
+  const rejeitando = decisao === 'rejeitar';
+  const exigeJustificativa = devolvendo || rejeitando;
+  const destinatarios = devolvendo && documento.estagioId != null ? destinatariosPorTipo[documento.tipo] : undefined;
 
   useEffect(() => {
     if (!temArquivo) return;
@@ -96,8 +109,14 @@ export default function ModalAnaliseDocumento({ documento, aoFechar, aoAvaliar, 
 
   function avaliar(evento) {
     evento.preventDefault();
+    const campos = new FormData(evento.currentTarget);
     return executar(async () => {
-      await aoAvaliar(documento, !devolvendo, observacoes);
+      await aoAvaliar(documento, {
+        tipo: decisao,
+        motivo: observacoes,
+        destinatario: campos.get('destinatario') ?? undefined,
+        prazo: campos.get('prazo') || undefined,
+      });
       aoFechar();
     });
   }
@@ -112,8 +131,8 @@ export default function ModalAnaliseDocumento({ documento, aoFechar, aoAvaliar, 
     });
   }
 
-  function alternarDevolucao() {
-    setDevolvendo((atual) => !atual);
+  function escolherDecisao(tipo) {
+    setDecisao(tipo);
     setErro('');
   }
 
@@ -157,18 +176,35 @@ export default function ModalAnaliseDocumento({ documento, aoFechar, aoAvaliar, 
               <h3 id="avaliacao-documento-titulo">Avaliação do documento</h3>
               {erro && <Alert variant="danger" role="alert">{erro}</Alert>}
               <Form onSubmit={avaliar}>
+                {rejeitando && <p className="small">O envio será encerrado e o documento não poderá ser reenviado.</p>}
                 <Form.Group controlId="observacoes-documento">
-                  <Form.Label>{devolvendo ? 'Justificativa obrigatória' : 'Observações (opcional)'}</Form.Label>
-                  <Form.Control as="textarea" rows={4} maxLength={2000} required={devolvendo} disabled={ocupado}
+                  <Form.Label>{exigeJustificativa ? 'Justificativa obrigatória (mínimo de 10 caracteres)' : 'Observações (opcional)'}</Form.Label>
+                  <Form.Control as="textarea" rows={4} maxLength={2000} minLength={exigeJustificativa ? 10 : undefined}
+                    required={exigeJustificativa} disabled={ocupado}
                     value={observacoes} onChange={(evento) => { setObservacoes(evento.target.value); setErro(''); }} />
                 </Form.Group>
+                {destinatarios && <Form.Group controlId="destinatario-devolucao" className="mt-2">
+                  <Form.Label>Devolver para</Form.Label>
+                  <Form.Select name="destinatario" disabled={ocupado}>
+                    {destinatarios.map((destinatario) => (
+                      <option key={destinatario} value={destinatario}>{rotulosDestinatarios[destinatario]}</option>
+                    ))}
+                  </Form.Select>
+                </Form.Group>}
+                {devolvendo && <Form.Group controlId="prazo-devolucao" className="mt-2">
+                  <Form.Label>Prazo para reenvio (opcional)</Form.Label>
+                  <Form.Control name="prazo" type="date" disabled={ocupado} />
+                </Form.Group>}
                 <div className="analise-documento-decisoes">
                   <button type="submit" className="analise-documento-aprovar" disabled={ocupado}>
-                    {devolvendo ? 'Confirmar devolução' : 'Aprovar'}
+                    {devolvendo ? 'Confirmar devolução' : rejeitando ? 'Confirmar rejeição' : 'Aprovar'}
                   </button>
-                  <button type="button" className="analise-documento-corrigir" onClick={alternarDevolucao} disabled={ocupado}>
-                    {devolvendo ? 'Cancelar devolução' : 'Devolver com ajustes'}
-                  </button>
+                  {exigeJustificativa ? (
+                    <button type="button" className="analise-documento-corrigir" onClick={() => escolherDecisao('aprovar')} disabled={ocupado}>Cancelar</button>
+                  ) : <>
+                    <button type="button" className="analise-documento-corrigir" onClick={() => escolherDecisao('devolver')} disabled={ocupado}>Devolver com ajustes</button>
+                    <button type="button" className="analise-documento-corrigir" onClick={() => escolherDecisao('rejeitar')} disabled={ocupado}>Rejeitar definitivamente</button>
+                  </>}
                 </div>
               </Form>
               {documento.estagioId != null && <Form className="mt-3" onSubmit={atualizarPdf}>

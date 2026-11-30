@@ -1,5 +1,5 @@
 import { ArrowLeft } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert, Col, Container, Row } from 'react-bootstrap';
 import { useNavigate, useParams } from 'react-router-dom';
 import Header from '../components/Header.jsx';
@@ -7,15 +7,16 @@ import Footer from '../components/Footer.jsx';
 import Button from '../components/Button/Button.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import CardDadosEstagio from '../components/Estagio/CardDadosEstagio.jsx';
+import SecaoOrientacaoEstagio from '../components/Estagio/SecaoOrientacaoEstagio.jsx';
 import CardProgresso from '../components/aluno/CardProgresso.jsx';
 import DocumentosEstagio from '../components/documento/DocumentosEstagio.jsx';
-import SecaoFrequenciasMensais from '../components/frequencia/SecaoFrequenciasMensais.jsx';
+import SecaoFrequenciaDiaria from '../components/frequencia/SecaoFrequenciaDiaria.jsx';
 import useAuth from '../hooks/useAuth.js';
 import api from '../services/api.js';
 import './EstagiosAluno.css';
 
 const estados = {
-  RASCUNHO: 'Rascunho', EM_ANALISE: 'Em análise', EM_ANDAMENTO: 'Em andamento',
+  RASCUNHO: 'Em preparação', EM_ANALISE: 'Em análise', EM_ANDAMENTO: 'Em andamento',
   CONCLUIDO: 'Concluído', ENCERRADO: 'Encerrado', CANCELADO_DESVIO_FUNCAO: 'Cancelado por desvio de função',
 };
 const estadosDocumento = {
@@ -39,6 +40,8 @@ export default function TelaEstagio() {
   const ehOrientadorOuDiretor = ['professor', 'diretor'].includes(role);
   const ehAluno = role === 'aluno' || !role;
   const [estado, setEstado] = useState({ carregando: true });
+  const [revisao, setRevisao] = useState(0);
+  const recarregarEstagio = useCallback(() => setRevisao((atual) => atual + 1), []);
   const [erroDownload, setErroDownload] = useState('');
 
   useEffect(() => {
@@ -55,7 +58,7 @@ export default function TelaEstagio() {
     carregar();
     window.addEventListener('focus', carregar);
     return () => { controller.abort(); window.removeEventListener('focus', carregar); };
-  }, [estagioId]);
+  }, [estagioId, revisao]);
 
   async function baixarDocumento(documento) {
     setErroDownload('');
@@ -107,16 +110,18 @@ export default function TelaEstagio() {
           {(!respostaAtual || estado.carregando) && <p role="status">Carregando contrato…</p>}
           {respostaAtual && estado.erro && <Alert variant="danger">{estado.erro}</Alert>}
           {estagio && <>
+            {ehAluno && estagio.candidatura_id && !estagio.orientador && !['CONCLUIDO', 'ENCERRADO', 'CANCELADO_DESVIO_FUNCAO'].includes(estagio.status) &&
+              <SecaoOrientacaoEstagio estagio={estagio} aoAceite={recarregarEstagio} />}
             <CardDadosEstagio
               empresa={estagio.empresa.razao_social}
               cnpj={estagio.empresa.cnpj}
               cargo={estagio.cargo}
-              professorOrientador={estagio.orientador.nome}
-              supervisorEstagio={estagio.supervisor.nome}
+              professorOrientador={estagio.orientador?.nome}
+              supervisorEstagio={estagio.supervisor?.nome}
               dataInicio={formatarData(estagio.data_inicio)}
               dataFim={formatarData(estagio.data_termino)}
               cargaHorariaSemanal={estagio.carga_horaria_semanal == null ? null : `${Number(estagio.carga_horaria_semanal)}h/semana`}
-              modalidade={estagio.modalidade === 'ORIENTADO' ? 'Orientado' : 'Supervisionado em campo'}
+              modalidade={estagio.modalidade ? (estagio.modalidade === 'ORIENTADO' ? 'Orientado' : 'Supervisionado em campo') : null}
               seguro={estagio.apolice ? `${estagio.apolice.nome_seguradora} — Apólice ${estagio.apolice.numero_apolice}` : null}
             />
 
@@ -143,21 +148,18 @@ export default function TelaEstagio() {
             </section>
               </Col>
             </Row>
-            <div className="detalhes-estagio-documentos mt-4">
-              <DocumentosEstagio key={estagio.id} estagioId={estagio.id} aoBaixarOutro={baixarDocumento}
-                outrosDocumentos={documentos.filter((doc) => !['TCE', 'PLANO_ATIVIDADES', 'AVALIACAO_ALUNO', 'AVALIACAO_EMPRESA'].includes(doc.tipo))} />
-            </div>
+            {estagio.candidatura_id && !estagio.orientador ? <Alert variant="info" className="mt-4">A documentação será liberada após o aceite de um professor orientador.</Alert> : <div className="detalhes-estagio-documentos mt-4">
+              <DocumentosEstagio key={estagio.id} estagioId={estagio.id} aoBaixarOutro={baixarDocumento} aoAtualizar={recarregarEstagio}
+                podeConcluir={ehAluno && estagio.status === 'EM_ANDAMENTO' && Number(estagio.horas_cumpridas) >= Number(estagio.meta_horas_tce)}
+                outrosDocumentos={documentos.filter((doc) => !['TCE', 'PLANO_ATIVIDADES', 'AVALIACAO_ALUNO', 'AVALIACAO_EMPRESA', 'RELATORIO_ESTAGIO', 'CONTROLE_FREQUENCIA'].includes(doc.tipo))} />
+            </div>}
             {estagio.encerrado_em && <Alert variant="secondary">
               Encerrado em {new Date(estagio.encerrado_em).toLocaleString('pt-BR')}: {estagio.motivo_encerramento}
             </Alert>}
 
-            <div className="mt-4">
-              <SecaoFrequenciasMensais
-                estagioId={estagio.id}
-                podeAprovar={ehOrientadorOuDiretor}
-                podeEnviar={ehAluno || ehOrientadorOuDiretor}
-              />
-            </div>
+            {estagio.status === 'EM_ANDAMENTO' && <div className="mt-4">
+              <SecaoFrequenciaDiaria estagioId={estagio.id} aoAtualizar={recarregarEstagio} />
+            </div>}
           </>}
         </Container>
       </main>

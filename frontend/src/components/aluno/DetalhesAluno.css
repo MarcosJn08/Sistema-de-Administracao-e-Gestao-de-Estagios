@@ -175,6 +175,27 @@
   font-weight: 600;
 }
 
+.perfil-aluno-documentos-grupos {
+  display: grid;
+  gap: 20px;
+}
+
+.perfil-aluno-documentos-grupo {
+  min-width: 0;
+}
+
+.perfil-aluno-documentos-grupo + .perfil-aluno-documentos-grupo {
+  border-top: 1px solid #e5e9e8;
+  padding-top: 18px;
+}
+
+.perfil-aluno-documentos-grupo-titulo {
+  margin: 0 0 10px;
+  color: #155c40;
+  font-size: 15px;
+  font-weight: 700;
+}
+
 .perfil-aluno-documentos-lista {
   display: grid;
   gap: 10px;

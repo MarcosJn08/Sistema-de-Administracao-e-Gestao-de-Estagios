@@ -80,8 +80,7 @@ export default function ModalVinculoOrientador({
           {dadosCarregados && !professorIndisponivel && vinculos.length === 0 && (
             aluno ? (
               <Alert variant="info" role="status" className="mb-0">
-                Este discente não possui estágio cadastrado (em rascunho, análise ou andamento) para vincular a um orientador.
-                É necessário cadastrar ou registrar um estágio antes de atribuir o professor orientador.
+                Este discente não possui estágio em análise ou em andamento para vincular a um orientador.
               </Alert>
             ) : (
               <p role="status">Nenhum estágio sem orientador disponível para vínculo no momento.</p>

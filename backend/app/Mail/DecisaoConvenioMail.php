@@ -26,8 +26,12 @@ class DecisaoConvenioMail extends Mailable
 
     public function content(): Content
     {
+        $caminho = $this->registro->acao === 'rejeicao'
+            ? '/sage/empresa/convenio-rejeitado'
+            : '/sage/empresa/convenio';
+
         return new Content(view: 'emails.convenios.decisao', with: [
-            'url' => rtrim(config('app.frontend_url'), '/').'/sage/empresa',
+            'url' => rtrim(config('app.frontend_url'), '/').$caminho,
         ]);
     }
 }

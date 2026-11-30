@@ -36,7 +36,7 @@ function CardDadosEstagio({
         <ItemDado icone={IdCard} titulo="CNPJ">{cnpj}</ItemDado>
         <ItemDado icone={UserRound} titulo="Professor orientador">{professorOrientador}</ItemDado>
         <ItemDado icone={UserRound} titulo="Supervisor da empresa">{supervisorEstagio}</ItemDado>
-        <ItemDado icone={CalendarDays} titulo="Período do estágio">{dataInicio} a {dataFim}</ItemDado>
+        <ItemDado icone={CalendarDays} titulo="Período do estágio">{dataInicio === 'Não informado' && dataFim === 'Não informado' ? null : `${dataInicio} a ${dataFim}`}</ItemDado>
         <ItemDado icone={Clock3} titulo="Carga horária semanal">{cargaHorariaSemanal}</ItemDado>
         <ItemDado icone={MapPinned} titulo="Modalidade">{modalidade}</ItemDado>
         <ItemDado icone={ShieldCheck} titulo="Seguro contra acidentes">{seguro}</ItemDado>

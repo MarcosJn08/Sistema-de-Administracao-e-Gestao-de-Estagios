@@ -6,7 +6,7 @@ import Footer from '../components/Footer.jsx';
 import CardMetricaEmpresa from '../components/empresa/CardMetricaEmpresa.jsx';
 import TabelaVagasEmpresa from '../components/empresa/TabelaVagasEmpresa.jsx';
 import ModalNovaVaga from '../components/empresa/ModalNovaVaga.jsx';
-import ConvenioEmpresa from '../components/empresa/ConvenioEmpresa.jsx';
+import Button from '../components/Button/Button.jsx';
 import api from '../services/api.js';
 import useConsultaApi from '../hooks/useConsultaApi.js';
 import { comFiltros, mensagemApi } from '../services/vagas.js';
@@ -20,6 +20,8 @@ function DashboardEmpresa() {
   const consulta = useConsultaApi(comFiltros('/empresa/vagas', filtros), { espera: 200 });
   const consultaMetricas = useConsultaApi('/dashboard/empresa');
   const cursos = useConsultaApi(formulario ? '/empresa/vagas/cursos' : null);
+  const supervisores = useConsultaApi(formulario ? '/empresa/vagas/supervisores' : null);
+  const convenios = useConsultaApi(formulario ? '/convenios?per_page=1' : null);
   const dados = consulta.dados;
   const metricas = consultaMetricas.dados || dados?.metricas;
 
@@ -54,6 +56,7 @@ function DashboardEmpresa() {
 
   const linksNavegacaoEmpresa = [
     ['Dashboard', '/sage/empresa'],
+    ['Meu convênio', '/sage/empresa/convenio'],
     ['Estagiários', '/sage/empresa/estagiarios'],
   ];
 
@@ -93,7 +96,11 @@ function DashboardEmpresa() {
           {dados && !dados.cadastro_vinculado && <Alert variant="warning">Esta conta ainda não está vinculada a uma empresa concedente. Procure o Núcleo de Estágio.</Alert>}
           {dados?.cadastro_vinculado && !dados.pode_publicar && <Alert variant="warning">É preciso um convênio vigente para publicar vagas. Você ainda pode salvar rascunhos.</Alert>}
 
-          <ConvenioEmpresa />
+          <div className="mb-4">
+            <Button tipo="botao-acao-contorno" href="/sage/empresa/convenio" className="gap-2">
+              <Handshake size={16} aria-hidden="true" /> Conferir situação do convênio
+            </Button>
+          </div>
 
           <Row className="g-4 mb-4">
             <Col xs={12} sm={6} lg={3}>
@@ -146,6 +153,8 @@ function DashboardEmpresa() {
         aberto
         vaga={formulario.vaga}
         cursos={cursos}
+        supervisores={supervisores}
+        convenio={convenios.dados?.items?.[0]}
         aoFechar={() => setFormulario(null)}
         aoSalvar={lidarComSalvar}
       />}

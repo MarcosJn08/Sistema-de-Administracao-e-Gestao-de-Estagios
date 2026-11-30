@@ -33,6 +33,11 @@ class Candidatura extends Model
         return $this->belongsTo(Aluno::class);
     }
 
+    public function estagio()
+    {
+        return $this->hasOne(Estagio::class);
+    }
+
     public function anexos(): HasMany
     {
         return $this->hasMany(AnexoCandidatura::class)->orderBy('id');

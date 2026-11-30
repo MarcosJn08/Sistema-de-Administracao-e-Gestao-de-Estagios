@@ -83,6 +83,7 @@ function Header({
   ];
   const empresaLinks = [
     ['Dashboard', '/sage/empresa'],
+    ['Meu convênio', '/sage/empresa/convenio'],
     ['Candidatos', '/sage/empresa/candidatos'],
     ['Estagiários', '/sage/empresa/estagiarios'],
   ];

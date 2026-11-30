@@ -86,7 +86,7 @@ function DashboardAluno() {
     };
   }, [user?.id]);
 
-  const estados = { RASCUNHO: 'Rascunho', EM_ANALISE: 'Em análise', EM_ANDAMENTO: 'Em andamento', CONCLUIDO: 'Concluído', ENCERRADO: 'Encerrado', CANCELADO_DESVIO_FUNCAO: 'Cancelado por desvio de função' };
+  const estados = { RASCUNHO: 'Em preparação', EM_ANALISE: 'Em análise', EM_ANDAMENTO: 'Em andamento', CONCLUIDO: 'Concluído', ENCERRADO: 'Encerrado', CANCELADO_DESVIO_FUNCAO: 'Cancelado por desvio de função' };
   const formatarData = valor => valor ? new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC' }).format(new Date(`${valor}T00:00:00Z`)) : 'Não informado';
   const atual = contratos.find(c => c.status === 'EM_ANDAMENTO');
   const estagios = contratos.map(c => ({
@@ -148,8 +148,8 @@ function DashboardAluno() {
                 <CardProgresso
                   horasConcluidas={Number(resumo.progresso.horas_cumpridas)}
                   metaHoras={Number(resumo.progresso.meta_horas)}
-                  horasEstagio={Number(resumo.progresso.horas_cumpridas)}
-                  horasProjeto={null}
+                  horasEstagio={Number(resumo.progresso.horas_cumpridas) - Number(resumo.progresso.horas_projetos_homologadas ?? 0)}
+                  horasProjeto={Number(resumo.progresso.horas_projetos_homologadas ?? 0)}
                 />
               </> : <div className="cartao-sage">Carga horária exigida pelo curso ainda não informada.</div>}
             </Col>

@@ -63,6 +63,12 @@ class StoreUserRequest extends FormRequest
             'telefone'          => ['nullable', 'string', 'max:30'],
             'maximoOrientandos' => ['nullable', 'integer', 'min:1', 'max:100'],
             'curso'             => ['nullable', 'string', 'max:150'],
+            'curso_id'          => ['required_if:perfil,ALUNO', 'nullable', 'integer', Rule::exists('cursos', 'id')->where('status', 'ativo')],
+            'turma_id'          => ['required_if:perfil,ALUNO', 'nullable', 'integer', Rule::exists('turmas', 'id')->where('status', 'ativa'), function (string $attribute, mixed $value, \Closure $fail): void {
+                if ($value && $this->input('curso_id') && ! \App\Models\Turma::whereKey($value)->where('curso_id', $this->input('curso_id'))->exists()) {
+                    $fail('A turma selecionada não pertence ao curso informado.');
+                }
+            }],
             'dataNascimento'    => ['nullable', 'date', 'before:today'],
             'semestre'          => ['nullable', 'integer', 'min:1', 'max:20'],
             'periodoAno'        => ['nullable', 'string', 'max:30'],

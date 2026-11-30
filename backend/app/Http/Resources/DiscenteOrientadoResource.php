@@ -31,6 +31,7 @@ class DiscenteOrientadoResource extends JsonResource
             'semestre' => $turma?->semestre,
             'carga_horaria_exigida' => $curso ? $aluno->cargaHorariaExigida() : null,
             'horas_curriculares' => $aluno->carga_horaria_cumprida,
+            'horas_projetos_homologadas' => $aluno->horasProjetosHomologadas(),
             'estagios' => $this->resource->map(fn (Estagio $estagio) => [
                 'id' => $estagio->id,
                 'status' => $estagio->status->value,
@@ -39,9 +40,8 @@ class DiscenteOrientadoResource extends JsonResource
                 'supervisor' => $estagio->supervisor->nome,
                 'data_inicio' => $estagio->data_inicio->toDateString(),
                 'data_termino' => $estagio->data_termino->toDateString(),
-                'horas_cumpridas' => (float) $estagio->horas_cumpridas
-                    + (float) $estagio->horas_campo
-                    + (float) $estagio->horas_mensais,
+                'horas_cumpridas' => $estagio->horasCumpridas(),
+                'horas_registradas' => $estagio->horasRegistradas(),
                 'documentos' => $estagio->documentos->map(fn (Documento $documento) => [
                     'id' => $documento->id,
                     'tipo' => $documento->tipo->value,
@@ -51,8 +51,9 @@ class DiscenteOrientadoResource extends JsonResource
                     'tem_arquivo' => (bool) $documento->arquivo_path,
                     'tem_arquivo_orientador' => (bool) $documento->arquivo_orientador_path,
                     'pode_avaliar' => (! $estagio->estaFinalizado() || str_starts_with($documento->tipo->value, 'AVALIACAO_'))
-                        && $documento->status === (in_array($documento->tipo->value, ['TCE', 'PLANO_ATIVIDADES'], true)
+                        && ($documento->status === (in_array($documento->tipo->value, ['TCE', 'PLANO_ATIVIDADES', 'RELATORIO_ESTAGIO'], true)
                             ? StatusDocumento::AGUARDANDO_ORIENTADOR : StatusDocumento::EM_ANALISE)
+                            || ($documento->status === StatusDocumento::NECESSITA_AJUSTES && $documento->etapa === 'orientador'))
                         && (bool) $documento->arquivo_path,
                 ])->all(),
             ])->values()->all(),
