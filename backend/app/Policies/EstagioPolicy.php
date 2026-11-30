@@ -59,6 +59,16 @@ class EstagioPolicy
         return $usuario->temPerfil(UserRole::DIRETOR);
     }
 
+    public function emitirCertidao(User $usuario, Estagio $estagio): bool
+    {
+        return $usuario->temPerfil(UserRole::DIRETOR, UserRole::ALUNO) && $this->view($usuario, $estagio);
+    }
+
+    public function obterTce(User $usuario, Estagio $estagio): bool
+    {
+        return $this->view($usuario, $estagio);
+    }
+
     public function vincularOrientador(User $usuario, Estagio $estagio): bool
     {
         return $usuario->temPerfil(UserRole::DIRETOR);

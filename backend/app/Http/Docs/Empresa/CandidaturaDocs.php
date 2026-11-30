@@ -72,6 +72,24 @@ trait CandidaturaDocs
     )]
     abstract public function index(Request $request): JsonResponse;
 
+    #[OA\Delete(
+        path: '/api/aluno/candidaturas/{candidatura}',
+        operationId: 'candidaturasRetirar',
+        summary: 'Retirar uma candidatura própria',
+        description: 'Retira uma candidatura em análise. Repetir a solicitação para uma candidatura já retirada não modifica o registro.',
+        security: [['bearerAuth' => []]],
+        tags: ['Candidaturas'],
+        parameters: [new OA\Parameter(ref: '#/components/parameters/CandidaturaId')],
+        responses: [
+            new OA\Response(response: 200, description: 'Candidatura retirada.'),
+            new OA\Response(ref: '#/components/responses/Unauthorized', response: 401),
+            new OA\Response(ref: '#/components/responses/Forbidden', response: 403),
+            new OA\Response(ref: '#/components/responses/NotFound', response: 404),
+            new OA\Response(ref: '#/components/responses/Conflict', response: 409),
+        ]
+    )]
+    abstract public function retirar(Candidatura $candidatura): JsonResponse;
+
     #[OA\Get(
         path: '/api/aluno/candidaturas/{candidatura}/curriculo',
         summary: 'Baixar currículo da própria candidatura',

@@ -59,6 +59,9 @@
     <p class="nota">* Concluiu com aproveitamento todas as disciplinas/módulos que integram a estrutura curricular do curso, excluindo-se estágios e defesas de TCC, entre outras atividades que não pressuponham a presença regular do aluno nas dependências da instituição.</p>
 @else
     <p>Minuta de trabalho do SAGE. A assinatura exige o modelo institucional com as cláusulas oficiais.</p>
+    @isset($validacao)
+        @include('pdf.estagio.carimbo', ['validacao' => $validacao])
+    @endisset
     @include('pdf.estagio.campos', ['secoes' => [
         'Dados do estagiário' => ['Estagiário', 'Curso', 'Turma', 'RG', 'CPF', 'Nascimento', 'Endereço residencial', 'Número residencial', 'Complemento (se aplicável)', 'Bairro', 'Cidade', 'UF', 'CEP', 'Telefone', 'Responsável legal do aluno (se aplicável)', 'RG e órgão emissor do responsável (se aplicável)'],
         'Dados da entidade concedente' => ['Empresa concedente', 'Nome fantasia da concedente', 'CNPJ da concedente', 'Endereço da concedente', 'Número da concedente', 'Complemento da concedente', 'Bairro da concedente', 'Cidade da concedente', 'UF da concedente', 'CEP da concedente', 'Telefone da concedente', 'E-mail da concedente', 'Responsável legal da concedente', 'CPF do responsável legal', 'Identidade do responsável legal'],

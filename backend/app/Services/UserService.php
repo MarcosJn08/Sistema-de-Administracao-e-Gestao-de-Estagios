@@ -55,7 +55,7 @@ class UserService
         return DB::transaction(function () use ($dados): Usuario {
             $usuario = Usuario::create($dados);
 
-            $perfil = strtoupper((string) ($usuario->perfil instanceof \BackedEnum ? $usuario->perfil->value : ($usuario->perfil ?? $usuario->role)));
+            $perfil = $usuario->perfil?->value;
 
             if ($perfil === 'ALUNO') {
                 $turma = Turma::with('curso')->findOrFail($dados['turma_id']);
@@ -111,13 +111,9 @@ class UserService
                 throw ValidationException::withMessages(['status' => 'Você não pode desativar a própria conta.']);
             }
 
-            if (isset($dados['status'])) {
-                $dados['is_active'] = $dados['status'] === 'ativo';
-            }
-
             $usuario->update($dados);
 
-            $perfil = strtoupper((string) ($usuario->perfil instanceof \BackedEnum ? $usuario->perfil->value : ($usuario->perfil ?? $usuario->role)));
+            $perfil = $usuario->perfil?->value;
             if ($perfil === 'PROFESSOR') {
                 $camposProfessor = array_filter([
                     'siape_matricula'   => $usuario->siape,
@@ -170,7 +166,7 @@ class UserService
         }
 
         DB::transaction(function () use ($usuario): void {
-            $usuario->update(['status' => 'inativo', 'is_active' => false]);
+            $usuario->update(['status' => 'inativo']);
             $usuario->tokens()->delete();
             $usuario->delete();
         });

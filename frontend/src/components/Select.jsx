@@ -207,6 +207,7 @@ function Select({
             type="text"
             id={id ? `${id}-search` : undefined}
             className="select-pesquisavel-input"
+            maxLength={255}
             placeholder={textoPlaceholder}
             value={aberto ? busca : (opcaoSelecionada ? opcaoSelecionada.rotulo : '')}
             onChange={(e) => {

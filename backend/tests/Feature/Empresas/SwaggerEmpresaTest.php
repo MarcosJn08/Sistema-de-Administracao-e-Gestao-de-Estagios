@@ -92,9 +92,31 @@ class SwaggerEmpresaTest extends TestCase
             }
         }
 
-        $this->assertCount(33, $operacoesEsperadas);
+        $this->assertCount(35, $operacoesEsperadas);
         $this->assertEqualsCanonicalizing($operacoesEsperadas, $operacoesDocumentadas);
         $this->assertSame($ids, array_unique($ids), 'IDs de operação devem ser únicos.');
+    }
+
+    public function test_swagger_describes_official_pdf_downloads_and_public_validation(): void
+    {
+        $this->artisan('l5-swagger:generate')->assertSuccessful();
+        $spec = $this->getJson('/api/docs')->assertOk()->json();
+        $paths = $spec['paths'];
+        foreach (['gerar-certidao-pdf', 'gerar-tce-pdf'] as $rota) {
+            $download = $paths["/api/estagios/{id}/{$rota}"]['get'];
+            $this->assertSame([['bearerAuth' => []]], $download['security']);
+            $this->assertSame('#/components/responses/DocumentoOficialPdf', $download['responses'][200]['$ref']);
+            $this->assertArrayHasKey(422, $download['responses']);
+        }
+        $pdf = $spec['components']['responses']['DocumentoOficialPdf'];
+        $this->assertSame('binary', $pdf['content']['application/pdf']['schema']['format']);
+        $this->assertArrayHasKey('X-Documento-SHA256', $pdf['headers']);
+        $tce = $paths['/api/estagios/{id}/gerar-tce-pdf']['get'];
+        $this->assertSame('query', collect($tce['parameters'])->firstWhere('name', 'comprovante')['in']);
+        $validacao = $paths['/api/public/validar-documento/{hash}']['get'];
+        $this->assertSame([], $validacao['security']);
+        $this->assertSame('#/components/schemas/ValidacaoDocumentoGerado',
+            $validacao['responses'][200]['content']['application/json']['schema']['$ref']);
     }
 
     public function test_swagger_describes_the_uploads_downloads_and_status_contracts(): void

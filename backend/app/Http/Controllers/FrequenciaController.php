@@ -46,7 +46,19 @@ class FrequenciaController extends Controller
     {
         $empresa = $request->user()->temPerfil('EMPRESA');
         Gate::authorize($empresa ? 'sign' : 'submit', $estagio);
-        $data = $request->validate(['data' => 'required|date_format:Y-m-d', 'hora_entrada' => 'required|date_format:H:i', 'hora_saida' => 'required|date_format:H:i|after:hora_entrada', 'segunda_entrada' => 'nullable|required_with:segunda_saida|date_format:H:i|after_or_equal:hora_saida', 'segunda_saida' => 'nullable|required_with:segunda_entrada|date_format:H:i|after:segunda_entrada', 'horas_diarias' => 'prohibited', 'assinado_supervisor' => 'prohibited']);
+        $data = $request->validate([
+            'data' => 'required|date_format:Y-m-d',
+            'hora_entrada' => 'required|date_format:H:i',
+            'hora_saida' => 'required|date_format:H:i|after:hora_entrada',
+            'segunda_entrada' => 'nullable|required_with:segunda_saida|date_format:H:i|after_or_equal:hora_saida',
+            'segunda_saida' => 'nullable|required_with:segunda_entrada|date_format:H:i|after:segunda_entrada',
+            'horas_diarias' => 'prohibited',
+            'assinado_supervisor' => 'prohibited',
+        ], [
+            'hora_saida.after' => 'O horário de saída deve ser posterior ao horário de entrada.',
+            'segunda_entrada.after_or_equal' => 'A segunda entrada deve ser no mesmo horário da primeira saída ou depois.',
+            'segunda_saida.after' => 'A segunda saída deve ser posterior à segunda entrada.',
+        ]);
         return DB::transaction(function () use ($request, $empresa, $estagio, $frequencia, $data) {
             $estagio = Estagio::whereKey($estagio->id)->lockForUpdate()->firstOrFail();
             $registro = $frequencia ? DiarioFrequencia::whereKey($frequencia->id)->lockForUpdate()->firstOrFail() : new DiarioFrequencia;

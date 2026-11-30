@@ -22,7 +22,7 @@ class EstagioSeeder extends Seeder
         }
 
         DB::transaction(function (): void {
-            $usuarioEmpresa = User::where('role', 'empresa')->where('status', 'ativo')->orderBy('id')->first();
+            $usuarioEmpresa = User::where('perfil', 'EMPRESA')->where('status', 'ativo')->orderBy('id')->first();
 
             // Garante que existe pelo menos uma empresa concedente ativa para os estágios de demonstração.
             $empresa = EmpresaConcedente::where('status_convenio', 'ATIVO')->orderBy('id')->first();
@@ -39,7 +39,7 @@ class EstagioSeeder extends Seeder
             }
 
             $supervisor = SupervisorEmpresa::whereHas('empresa', fn ($q) => $q->where('status_convenio', 'ATIVO'))
-                ->whereIn('usuario_id', User::where('role', 'empresa')->where('status', 'ativo')->select('id'))->orderBy('id')->first();
+                ->whereIn('usuario_id', User::where('perfil', 'EMPRESA')->where('status', 'ativo')->select('id'))->orderBy('id')->first();
 
             // Vincula o usuário empresa como supervisor se ainda não existir.
             if (! $supervisor && $empresa && $usuarioEmpresa) {

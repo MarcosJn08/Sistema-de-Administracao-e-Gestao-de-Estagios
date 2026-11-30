@@ -42,7 +42,7 @@ class EmpresaDemoSeeder extends Seeder
         $atualizouCenario = $arquivos->emTransacao(function (array &$gravados) use ($convenios, $candidaturas, $turmaLocalId): ?bool {
             $cadastroDemo = static fn (Builder $historico): Builder => $historico
                 ->where('acao', 'cadastro')->where('dados->origem', self::ORIGEM);
-            $contasLocais = User::query()->where('cnpj', self::CNPJ)->where('role', 'empresa')->lockForUpdate();
+            $contasLocais = User::query()->where('cnpj', self::CNPJ)->where('perfil', 'EMPRESA')->lockForUpdate();
             $conta = $turmaLocalId === null
                 ? ($contasLocais->where('email', self::EMAIL_TECH)->whereHas('empresaConcedente.convenio.historico', $cadastroDemo)->first()
                     ?? $this->contaDemo(self::EMAIL_DEMO, 'empresa', bloquear: true))
@@ -79,7 +79,7 @@ class EmpresaDemoSeeder extends Seeder
             $diretor = $turmaLocalId === null
                 ? $this->contaDemo('diretor.demo@ifnmg.edu.br', 'diretor')
                 : User::query()->whereIn('email', ['diretor@ifnmg.edu.br', 'diretor.demo@ifnmg.edu.br'])
-                    ->where('role', 'diretor')->where('status', 'ativo')->first();
+                    ->where('perfil', 'DIRETOR')->where('status', 'ativo')->first();
             if ($diretor === null || ! $diretor->canAuthenticate()) {
                 return null;
             }
@@ -177,7 +177,7 @@ class EmpresaDemoSeeder extends Seeder
 
     private function contaDemo(string $email, string $perfil, bool $bloquear = false): User
     {
-        $consulta = User::query()->where('email', $email)->where('role', $perfil);
+        $consulta = User::query()->where('email', $email)->where('perfil', strtoupper($perfil));
         $usuario = ($bloquear ? $consulta->lockForUpdate() : $consulta)->first();
 
         if ($usuario === null || ! $usuario->canAuthenticate()) {

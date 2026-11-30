@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\UserRole;
 use App\Models\User;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\Builder;
@@ -29,9 +30,9 @@ class AuthService
             $query->whereRaw('LOWER(email) = ?', [$identifier]);
         } else {
             $query->where(function (Builder $query) use ($identifier): void {
-                $query->where(fn (Builder $query) => $query->where('role', 'aluno')->where('matricula', $identifier))
-                    ->orWhere(fn (Builder $query) => $query->whereIn('role', ['professor', 'diretor'])->where('siape', $identifier))
-                    ->orWhere(fn (Builder $query) => $query->where('role', 'empresa')->where('cnpj', Str::upper($identifier)));
+                $query->where(fn (Builder $query) => $query->where('perfil', UserRole::ALUNO)->where('matricula', $identifier))
+                    ->orWhere(fn (Builder $query) => $query->whereIn('perfil', [UserRole::PROFESSOR, UserRole::DIRETOR])->where('siape', $identifier))
+                    ->orWhere(fn (Builder $query) => $query->where('perfil', UserRole::EMPRESA)->where('cnpj', Str::upper($identifier)));
             });
         }
 
@@ -39,7 +40,8 @@ class AuthService
         $candidate = $candidates->count() === 1 ? $candidates->first() : null;
 
         if ($isLegacyEmailLogin) {
-            if (! $candidate || $candidate->status !== 'ativo' || ! \Illuminate\Support\Facades\Hash::check($password, $candidate->password)) {
+            if (! $candidate || $candidate->status !== 'ativo' || $candidate->perfil === null
+                || ! \Illuminate\Support\Facades\Hash::check($password, $candidate->password)) {
                 throw \Illuminate\Validation\ValidationException::withMessages(['email' => ['Credenciais inválidas.']]);
             }
             $expiresAt = now()->addMinutes(config('sanctum.expiration', 120));

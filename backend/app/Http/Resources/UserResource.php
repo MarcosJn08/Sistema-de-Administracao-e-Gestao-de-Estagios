@@ -16,7 +16,7 @@ class UserResource extends JsonResource
         $isLegacy = $plainToken !== null || (bool) $request->attributes->get('_legacy_email');
 
         $aluno = $role === 'aluno' ? $this->aluno : null;
-        $aluno?->loadSum('aproveitamentosProjetosHomologados as horas_projetos_homologadas', 'horas_homologadas');
+        $aluno?->loadSum('aproveitamentosProjetosHomologados as horas_projetos_homologadas', 'aproveitamentos_projetos.horas_homologadas');
         $turma = $aluno?->turma;
         $curso = $turma?->curso;
 

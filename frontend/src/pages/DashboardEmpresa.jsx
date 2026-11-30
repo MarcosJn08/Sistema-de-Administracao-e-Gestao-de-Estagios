@@ -54,18 +54,9 @@ function DashboardEmpresa() {
     }
   };
 
-  const linksNavegacaoEmpresa = [
-    ['Dashboard', '/sage/empresa'],
-    ['Meu convênio', '/sage/empresa/convenio'],
-    ['Estagiários', '/sage/empresa/estagiarios'],
-  ];
-
   return (
     <div className="dashboard-empresa-wrapper">
-      <Header
-        paginaAtiva="Dashboard"
-        customLinks={linksNavegacaoEmpresa}
-      />
+      <Header paginaAtiva="Dashboard" />
 
       <main className="flex-grow-1">
         <div className="dashboard-empresa-container">

@@ -9,6 +9,7 @@ use App\Services\ContratoEstagioService;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\EstagioSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 class EstagioSeederTest extends TestCase
@@ -29,6 +30,9 @@ class EstagioSeederTest extends TestCase
     {
         $this->seed(DatabaseSeeder::class);
         $this->assertDatabaseCount('usuarios', 17);
+        foreach (User::all() as $usuario) {
+            $this->assertTrue(Hash::check('password123', $usuario->password));
+        }
         $this->assertDatabaseCount('alunos', 10);
         $this->assertDatabaseCount('professores_orientadores', 5);
         $this->assertDatabaseCount('empresas_concedentes', 1);

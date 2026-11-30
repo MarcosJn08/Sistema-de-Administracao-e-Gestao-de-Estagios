@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\Aluno;
+use App\Models\Curso;
+use App\Models\Turma;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -18,17 +20,22 @@ class PerfilAlunoFichaTest extends TestCase
     {
         Storage::fake('local');
         $user = User::factory()->create();
-        $aluno = Aluno::create(['usuario_id' => $user->id, 'matricula' => $user->matricula, 'cpf' => $user->cpf]);
+        $curso = Curso::create(['nome' => 'Sistemas de Informação', 'carga_horaria_estagio' => 200]);
+        $turma = Turma::create(['curso_id' => $curso->id, 'nome' => 'SI', 'ano' => 2026, 'semestre' => 2, 'turno' => 'noturno']);
+        $aluno = Aluno::create(['usuario_id' => $user->id, 'turma_id' => $turma->id, 'matricula' => $user->matricula, 'cpf' => $user->cpf]);
         Sanctum::actingAs($user);
 
         $rota = '/api/aluno/ficha-matricula';
-        $this->getJson($rota)->assertOk()->assertJsonPath('data.checklist.percentual', 0);
+        $this->getJson($rota)->assertOk()->assertJsonPath('data.checklist.percentual', 0)
+            ->assertJsonPath('data.perfil.serie_modulo_periodo', '2')->assertJsonPath('data.perfil.turno', 'Noturno');
+        $this->patchJson($rota, ['serie_modulo_periodo' => '4', 'turno' => 'Matutino'])
+            ->assertUnprocessable()->assertJsonValidationErrors(['serie_modulo_periodo', 'turno']);
         $this->patchJson('/api/aluno/perfil', ['telefone' => '(33) 99999-0001', 'habilidades' => ['PHP']])->assertOk();
 
         $dados = [
             'naturalidade' => 'Almenara', 'uf_naturalidade' => 'MG', 'data_nascimento' => '2004-01-01', 'filiacao' => 'Família Exemplo',
             'estado_civil' => 'Solteiro(a)', 'sexo' => 'Feminino', 'identidade' => '12345', 'orgao_expedidor' => 'SSP',
-            'serie_modulo_periodo' => '4', 'turno' => 'Noturno', 'telefone' => '(33) 99999-0002',
+            'telefone' => '(33) 99999-0002',
         ];
         $this->patchJson($rota, $dados)->assertOk()->assertJsonPath('data.checklist.percentual', 33);
         $this->patchJson($rota, [

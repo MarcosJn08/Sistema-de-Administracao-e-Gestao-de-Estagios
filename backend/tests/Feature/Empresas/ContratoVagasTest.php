@@ -111,7 +111,7 @@ class ContratoVagasTest extends CasoEmpresa
             'horário acima de 120 caracteres' => ['horario', str_repeat('a', 121)],
             'carga zero' => ['carga_horaria_semanal', 0],
             'carga acima de 40' => ['carga_horaria_semanal', 41],
-            'carga fracionária' => ['carga_horaria_semanal', 20.5],
+            'carga com três casas decimais' => ['carga_horaria_semanal', 20.555],
             'quantidade zero' => ['quantidade', 0],
             'quantidade acima de 1000' => ['quantidade', 1001],
             'descrição vazia' => ['descricao', ''],
@@ -168,6 +168,7 @@ class ContratoVagasTest extends CasoEmpresa
         yield 'bolsa no limite' => ['bolsa', '99999999.99', '99999999.99'];
         yield 'carga mínima' => ['carga_horaria_semanal', 1, 1];
         yield 'carga máxima' => ['carga_horaria_semanal', 40, 40];
+        yield 'carga fracionária' => ['carga_horaria_semanal', 20.5, 20.5];
         yield 'quantidade mínima' => ['quantidade', 1, 1];
         yield 'quantidade máxima' => ['quantidade', 1000, 1000];
         yield 'descrição no limite' => ['descricao', str_repeat('á', 5000), str_repeat('á', 5000)];
@@ -185,6 +186,18 @@ class ContratoVagasTest extends CasoEmpresa
         $this->postJson('/api/empresa/vagas', [...$this->dadosVaga($this->curso()), $campo => $valor])
             ->assertCreated()->assertJsonPath("data.$campo", $normalizado)
             ->assertJsonPath('data.status', 'rascunho')->assertJsonPath('data.publicada', false);
+    }
+
+    public function test_editar_rascunho_preserva_a_carga_fracionaria(): void
+    {
+        $empresa = $this->empresaVigente();
+        $vaga = $this->vaga($empresa, $this->curso(), StatusVaga::RASCUNHO);
+        $this->autenticar($empresa->user);
+
+        $url = "/api/empresa/vagas/{$vaga->id}";
+        $this->putJson($url, ['carga_horaria_semanal' => 20.5])
+            ->assertOk()->assertJsonPath('data.carga_horaria_semanal', 20.5);
+        $this->getJson($url)->assertOk()->assertJsonPath('data.carga_horaria_semanal', 20.5);
     }
 
     public function test_vitrine_pagina_por_publicacao_antes_da_ordem_de_id_e_busca_nome_fantasia(): void

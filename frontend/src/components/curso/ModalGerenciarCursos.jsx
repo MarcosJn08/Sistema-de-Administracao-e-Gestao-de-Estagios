@@ -166,6 +166,7 @@ export default function ModalGerenciarCursos({ aberto, aoFechar, aoAtualizar }) 
                 <input
                   name="nome"
                   required
+                  maxLength={255}
                   placeholder="Ex: Análise e Desenvolvimento de Sistemas"
                   value={form.nome}
                   onChange={handleChange}
@@ -176,6 +177,7 @@ export default function ModalGerenciarCursos({ aberto, aoFechar, aoAtualizar }) 
                 Código / Sigla
                 <input
                   name="codigo"
+                  maxLength={20}
                   placeholder="Ex: ADS"
                   value={form.codigo}
                   onChange={handleChange}

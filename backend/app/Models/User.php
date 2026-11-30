@@ -23,6 +23,8 @@ class User extends Authenticatable
 
     protected $table = 'usuarios';
 
+    protected $attributes = ['status' => 'ativo'];
+
     protected $fillable = [
         'nome',
         'name',
@@ -43,10 +45,11 @@ class User extends Authenticatable
         'remember_token',
     ];
 
+    protected $appends = ['name', 'role', 'is_active'];
+
     protected $casts = [
         'email_verified_at' => 'datetime',
         'password' => 'hashed',
-        'is_active' => 'boolean',
         'perfil' => UserRole::class,
     ];
 
@@ -55,28 +58,31 @@ class User extends Authenticatable
         return self::class;
     }
 
-    protected static function booted(): void
+    // Aliases legados em memória. Consultas SQL devem usar nome, perfil e status.
+    protected function name(): Attribute
     {
-        static::saving(function (User $user): void {
-            if ($user->nome && ! $user->name) {
-                $user->name = $user->nome;
-            } elseif ($user->name && ! $user->nome) {
-                $user->nome = $user->name;
-            }
+        return Attribute::make(
+            get: fn ($value, array $attributes) => $attributes['nome'] ?? null,
+            set: fn (?string $value): array => ['nome' => $value],
+        );
+    }
 
-            if ($user->perfil && ! $user->role) {
-                $val = $user->perfil instanceof \BackedEnum ? $user->perfil->value : $user->perfil;
-                $user->role = strtolower((string) $val);
-            } elseif ($user->role && ! $user->perfil) {
-                $user->perfil = strtoupper((string) $user->role);
-            }
+    protected function role(): Attribute
+    {
+        return Attribute::make(
+            get: fn (): ?string => $this->perfil === null ? null : strtolower($this->perfil->value),
+            set: fn (UserRole|string|null $value): array => [
+                'perfil' => $value instanceof UserRole ? $value->value : ($value === null ? null : strtoupper($value)),
+            ],
+        );
+    }
 
-            if ($user->status !== null && $user->is_active === null) {
-                $user->is_active = ($user->status === 'ativo');
-            } elseif ($user->is_active !== null && $user->status === null) {
-                $user->status = $user->is_active ? 'ativo' : 'inativo';
-            }
-        });
+    protected function isActive(): Attribute
+    {
+        return Attribute::make(
+            get: fn (): bool => $this->status === 'ativo',
+            set: fn (bool $value): array => ['status' => $value ? 'ativo' : 'inativo'],
+        );
     }
 
     protected function email(): Attribute
@@ -116,7 +122,7 @@ class User extends Authenticatable
 
     public function canAuthenticate(): bool
     {
-        if (! $this->is_active || ! in_array($this->role, self::ROLES, true)
+        if ($this->status !== 'ativo' || $this->perfil === null
             || ! filter_var($this->email, FILTER_VALIDATE_EMAIL)) {
             return false;
         }
@@ -127,11 +133,10 @@ class User extends Authenticatable
 
         $domain = Str::afterLast(Str::lower($this->email), '@');
 
-        return match ($this->role) {
-            'aluno' => $domain === 'aluno.ifnmg.edu.br',
-            'professor', 'diretor' => $domain === 'ifnmg.edu.br',
-            'empresa' => true,
-            default => false,
+        return match ($this->perfil) {
+            UserRole::ALUNO => $domain === 'aluno.ifnmg.edu.br',
+            UserRole::PROFESSOR, UserRole::DIRETOR => $domain === 'ifnmg.edu.br',
+            UserRole::EMPRESA => true,
         };
     }
 
@@ -162,8 +167,6 @@ class User extends Authenticatable
             $perfis
         );
 
-        $meuPerfil = $this->perfil instanceof \BackedEnum ? $this->perfil->value : strtoupper((string) ($this->perfil ?? $this->role));
-
-        return in_array($meuPerfil, $valores, true);
+        return in_array($this->perfil?->value, $valores, true);
     }
 }

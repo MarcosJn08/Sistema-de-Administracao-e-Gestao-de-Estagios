@@ -10,7 +10,7 @@ const confirmacoes = {
   horas: 'Confirmar análise',
   'cancelar-desvio-funcao': 'Confirmar reprovação',
   encerrar: 'Confirmar encerramento',
-  homologar: 'Confirmar e baixar prévia',
+  homologar: 'Confirmar homologação',
 };
 
 export default function FormAcaoDiretor({ acao, aluno, estagio, projeto, salvando, aoSalvar, aoCancelar, cursos = [], turmas = [] }) {
@@ -36,10 +36,10 @@ export default function FormAcaoDiretor({ acao, aluno, estagio, projeto, salvand
       {erro && <p className="perfil-aluno-erro" role="alert">{erro}</p>}
       {acao === 'cadastro' && <div className="perfil-aluno-form-grid">
         {[
-          ['nome', 'Nome completo', 'text', true], ['matricula', 'Matrícula', 'text', true],
-          ['email', 'E-mail', 'email', true], ['cpf', 'CPF', 'text', false], ['telefone', 'Telefone', 'tel', false],
-        ].map(([campo, rotulo, tipo, obrigatorio]) => (
-          <label key={campo}>{rotulo}<input name={campo} type={tipo} defaultValue={aluno[campo] || ''} required={obrigatorio} /></label>
+          ['nome', 'Nome completo', 'text', true, 255], ['matricula', 'Matrícula', 'text', true, 32],
+          ['email', 'E-mail', 'email', true, 254], ['cpf', 'CPF', 'text', false, 14], ['telefone', 'Telefone', 'tel', false, 30],
+        ].map(([campo, rotulo, tipo, obrigatorio, limite]) => (
+          <label key={campo}>{rotulo}<input name={campo} type={tipo} defaultValue={aluno[campo] || ''} required={obrigatorio} maxLength={limite} /></label>
         ))}
         <label>Curso
           <select name="curso_id" value={cursoId} required onChange={(evento) => setCursoId(evento.target.value)}>
@@ -82,7 +82,7 @@ export default function FormAcaoDiretor({ acao, aluno, estagio, projeto, salvand
       {encerrando && <label>Justificativa do encerramento
         <textarea name="motivo" rows={3} required maxLength={2000} disabled={salvando} />
       </label>}
-      {acao === 'homologar' && <p>{aluno.nome} cumpriu {aluno.progresso.horasConcluidas}h de {aluno.progresso.metaHoras}h obrigatórias. A homologação será registrada nesta sessão e será baixada uma prévia da certidão. A emissão oficial depende da assinatura institucional.</p>}
+      {acao === 'homologar' && <p>Confirme a homologação do estágio <strong>#{estagio.id} — {estagio.empresa}</strong> de {aluno.nome}. O sistema verifica os requisitos de conclusão e a carga curricular antes de liberar a certidão oficial.</p>}
       <div className="perfil-aluno-acoes">
         <button type="submit" disabled={salvando}
           className={`perfil-aluno-botao ${cancelando || encerrando ? 'perfil-aluno-botao-perigo' : 'perfil-aluno-botao-primario'}`}>

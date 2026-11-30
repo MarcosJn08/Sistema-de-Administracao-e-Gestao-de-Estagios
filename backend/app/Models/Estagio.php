@@ -21,6 +21,8 @@ class Estagio extends Model
         'carga_horaria_semanal' => 'decimal:2',
         'meta_horas_tce' => 'decimal:2',
         'encerrado_em' => 'datetime',
+        'homologado_em' => 'immutable_datetime',
+        'horas_homologadas' => 'decimal:2',
         'data_inicio' => 'date',
         'data_termino' => 'date',
         'bolsa_auxilio' => 'decimal:2',
@@ -130,6 +132,12 @@ class Estagio extends Model
         $registradas = $this->horasRegistradas();
 
         return $this->meta_horas_tce === null ? $registradas : min($registradas, (float) $this->meta_horas_tce);
+    }
+
+    public function conclusaoHomologada(): bool
+    {
+        return $this->status === StatusEstagio::CONCLUIDO
+            && $this->homologado_por !== null && $this->homologado_em !== null && $this->horas_homologadas !== null;
     }
 
     public function estaFinalizado(): bool

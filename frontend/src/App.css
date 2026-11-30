@@ -834,6 +834,21 @@ button.sage-text-link,
   text-decoration: none !important;
 }
 
+.menu-central-empresa .nav-link.nav-link-active {
+  font-weight: 500;
+}
+
+.supervisao-campo .btn-danger:hover {
+  background-color: var(--bs-danger, #dc3545);
+  border-color: var(--bs-danger, #dc3545);
+}
+
+@media (min-width: 992px) {
+  html:has(.header-empresa) {
+    scrollbar-gutter: stable;
+  }
+}
+
 .header .nav-link,
 .header .nav-link:hover,
 .header .nav-link:focus,

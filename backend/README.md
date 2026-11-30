@@ -12,6 +12,12 @@ php artisan serve
 
 `composer setup` instala as dependências, cria `.env` se necessário, gera a chave e executa migrations. Em instalações existentes, preserve `APP_KEY`: use `composer install` e `php artisan migrate`, sem executar `composer setup` novamente.
 
+### Consolidação da tabela `usuarios`
+
+A migração mantém `nome`, `perfil` e `status`; remove `name`, `role` e `is_active` do banco. As chaves legadas da API são derivadas das colunas mantidas, sem exigir mudança no frontend. Os IDs, vínculos, hashes de senha e tokens válidos são preservados.
+
+Em banco existente, **faça backup e interrompa requisições e workers durante a atualização do código e a migração**. A migração usa o nome legado apenas quando `nome` estiver vazio. Valor inativo em qualquer campo de atividade prevalece; contas sem perfil ficam inativas. Se houver perfis inválidos ou divergentes, a migração para antes da remoção e informa os IDs a revisar. Confirme o perfil correto desses registros antes de tentar novamente. O rollback recria as colunas legadas a partir dos valores consolidados; somente o backup preserva os valores divergentes que existiam antes.
+
 O comando de criação do diretor solicita a senha de forma oculta. Não há senha administrativa padrão. O seeder é opcional (`php artisan db:seed`), idempotente e executa apenas em `local`/`testing`; cria curso, turma e empresa de demonstração, sem contas de acesso. Contas antigas não são removidas: se o antigo `admin@sage.test` já existir, altere sua senha ou desative-o.
 
 Para entregar notificações de documentos, configure `FRONTEND_URL` com a origem pública da SPA e o transporte Laravel Mail (`MAIL_MAILER`, credenciais do provedor e remetente). Após as migrations, mantenha um worker supervisionado para essa fila: `php artisan queue:work documentos --queue=documentos`. Este worker é separado do worker da fila padrão. Se o host não aceitar timeout de jobs (por exemplo, Windows), configure também um timeout de conexão/SMTP menor do que o `retry_after` de 90 segundos.
@@ -121,7 +127,7 @@ Contas vinculadas devem estar ativas e com o perfil correspondente. Vínculos j�
 | POST | `/api/estagios` | Diretor ou empresa vinculada: criar contrato com termo formalizado |
 | GET | `/api/estagios/{estagio}` | Diretor ou participante vinculado: detalhes |
 | PUT, PATCH | `/api/estagios/{estagio}` | Diretor: atualizar parâmetros contratuais |
-| PATCH | `/api/estagios/{estagio}/status` | Diretor: mudar estado com `status` e, quando exigido, `motivo` |
+| PATCH | `/api/estagios/{estagio}/status` | Direção: mudar estado ou homologar conclusão; aluno titular: solicitar `CONCLUIDO` |
 | POST | `/api/estagios/{id}/cancelar-desvio-funcao` | Diretor ou orientador vinculado aplica a RN08 com `justificativa_pedagogica` |
 | POST | `/api/estagios/{id}/encerrar` | Diretor encerra administrativamente com `motivo` |
 
@@ -167,16 +173,17 @@ Frequências pendentes e assinadas reservam horas para os limites diário, seman
 | `RASCUNHO` | `EM_ANALISE`, `EM_ANDAMENTO`, `ENCERRADO` |
 | `EM_ANALISE` | `EM_ANDAMENTO`, `ENCERRADO`, `CANCELADO_DESVIO_FUNCAO` |
 | `EM_ANDAMENTO` | `CONCLUIDO`, `ENCERRADO`, `CANCELADO_DESVIO_FUNCAO` |
-| `CONCLUIDO`, `ENCERRADO`, `CANCELADO_DESVIO_FUNCAO` | Nenhum |
+| `CONCLUIDO` | Sem mudança de estado; a Direção pode homologar a conclusão |
+| `ENCERRADO`, `CANCELADO_DESVIO_FUNCAO` | Nenhum |
 
-Ativar exige TCE, plano de atividades e ficha de matrícula deferidos, apólice e plano estruturado cadastrados, período não terminado, vínculos válidos e capacidade disponível. Concluir exige relatório aprovado e carga horária do curso cumprida pelo aluno.
+Para ativar, o estágio precisa de TCE e plano de atividades deferidos, vínculos válidos e período vigente. A conclusão, solicitada pelo aluno titular ou pela Direção, exige a meta de horas do TCE cumprida e os documentos finais deferidos. A homologação, exclusiva da Direção, verifica também a carga curricular do aluno e libera a certidão oficial. Veja [Certidão e TCE em PDF](../docs/documentos-oficiais-estagio.md).
 
 ### Reprovação pedagógica e encerramento administrativo
 
 - `POST /api/estagios/{id}/cancelar-desvio-funcao` aplica a RN08 por desvio de função ou incompatibilidade com o PPC a um estágio submetido para análise pedagógica (`EM_ANALISE`) ou em `EM_ANDAMENTO`. O Diretor ou o Professor Orientador atribuído envia `justificativa_pedagogica`, com 20 a 2.000 caracteres. O novo estado é `CANCELADO_DESVIO_FUNCAO`. A transação registra também a notificação pendente. Após o commit, a notificação é encaminhada à fila configurada no SAGE. Se o enfileiramento falhar, o agendador tenta novamente a cada cinco minutos. Para reprocessar manualmente, use `php artisan estagios:reprocessar-notificacoes-cancelamento`. Mantenha o scheduler e o worker de fila ativos.
 - `POST /api/estagios/{id}/encerrar` aceita `RASCUNHO`, `EM_ANALISE` e `EM_ANDAMENTO`. Somente o Diretor pode enviar o `motivo` formal obrigatório, de até 2.000 caracteres. O novo estado é `ENCERRADO`.
 
-As duas operações registram estado anterior, novo estado, autor, justificativa e data em `historico_estagios`. O resultado das rotas `POST` é `200` com o estágio atualizado e `data.horas_curriculares`. Repetir uma solicitação válida para o mesmo estado preserva o primeiro registro e não cria outra notificação. A rota `PATCH /api/estagios/{estagio}/status` continua exclusiva do Diretor e usa as mesmas regras de transição. Para o cancelamento, o Diretor envia o parecer no campo `motivo`, com 20 a 2.000 caracteres.
+As duas operações registram estado anterior, novo estado, autor, justificativa e data em `historico_estagios`. O resultado das rotas `POST` é `200` com o estágio atualizado e `data.horas_curriculares`. Repetir uma solicitação válida para o mesmo estado preserva o primeiro registro e não cria outra notificação. Na rota `PATCH /api/estagios/{estagio}/status`, o aluno titular só pode solicitar `CONCLUIDO`; as demais transições são exclusivas da Direção. Para o cancelamento, o Diretor envia o parecer no campo `motivo`, com 20 a 2.000 caracteres.
 
 ### Permissões dos participantes
 
@@ -184,7 +191,7 @@ As duas operações registram estado anterior, novo estado, autor, justificativa
 |---|---|---|---|---|
 | Consultar estágio/documentos/frequências | Sim | Sim | Sim | Sim |
 | Criar contrato | Sim | Não | Não | Sim, para o próprio vínculo |
-| Atualizar contrato / mudar status | Sim | Não | Não | Não |
+| Atualizar contrato / mudar status | Sim | Apenas concluir o próprio estágio | Não | Não |
 | Cancelar por desvio de função (RN08) | Sim | Não | Sim | Não |
 | Encerrar administrativamente | Sim | Não | Não | Não |
 | Enviar documentos / lançar frequência / salvar complementos | Sim | Sim | Não | Não |
