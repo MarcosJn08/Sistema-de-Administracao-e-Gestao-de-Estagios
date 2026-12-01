@@ -73,7 +73,7 @@ class FichaMatriculaController extends Controller
         $rules['sexo'] = ['sometimes', 'nullable', Rule::in(['Feminino', 'Masculino', 'Intersexo', 'Não informado'])];
         $rules['estado_civil'] = ['sometimes', 'nullable', Rule::in(['Solteiro(a)', 'Casado(a)', 'Divorciado(a)', 'Viúvo(a)', 'União estável', 'Separado(a)', 'Solteiro', 'Casado', 'Divorciado', 'Viúvo', 'Separado'])];
         $rules['turno'] = ['sometimes', 'nullable', Rule::in(['Matutino', 'Vespertino', 'Noturno', 'Integral'])];
-        $rules['identidade'] = ['sometimes', 'nullable', 'regex:/^[0-9Xx.\-]{1,20}$/'];
+        $rules['identidade'] = ['sometimes', 'nullable', 'regex:/^[0-9a-zA-Z.\-]{1,20}$/'];
         $rules['numero'] = ['sometimes', 'nullable', 'regex:/^[0-9a-zA-Z\/ -]{1,15}$/'];
         $rules['orgao_expedidor'] = ['sometimes', 'nullable', 'regex:/^[a-zA-Z\/ -]{1,20}$/'];
         foreach (['formacao', 'curso', 'turma_id', 'matricula', 'cpf', 'email', 'nome', 'usuario_id', 'tipo_curso', 'serie_modulo_periodo', 'turno'] as $campo) $rules[$campo] = ['prohibited'];

@@ -141,19 +141,38 @@ class CandidaturaTest extends TestCase
         $this->post($url, $this->inscricao())->assertConflict();
     }
 
-    public function test_candidatura_exige_perfil_completo_e_ficha_encaminhada(): void
+    public function test_candidatura_exige_perfil_completo_e_ficha_aprovada_pela_direcao(): void
     {
         Storage::fake('local');
         $vaga = $this->vaga();
         $aluno = $this->aluno($vaga->curso);
         $url = "/api/vagas/{$vaga->id}/candidatar";
         $this->autenticar($aluno->usuario);
+        $dadosPerfil = $aluno->dados_perfil;
         $aluno->forceFill(['dados_perfil' => []])->save();
         $this->post($url, $this->inscricao())->assertUnprocessable()->assertJsonValidationErrors('vaga');
-        $aluno->forceFill(['dados_perfil' => array_fill_keys(array_merge(...array_values(\App\Services\PerfilAlunoService::CAMPOS)), 'Teste')])->save();
-        $aluno->hasMany(\App\Models\Documento::class)->where('tipo', 'FICHA_MATRICULA')->update(['status' => 'EM_ANALISE']);
+        $aluno->forceFill(['dados_perfil' => $dadosPerfil])->save();
+        $aluno->hasMany(\App\Models\Documento::class)->where('tipo', 'FICHA_MATRICULA')->delete();
+        $this->post($url, $this->inscricao())->assertUnprocessable()->assertJsonValidationErrors('vaga');
+
+        $fichaId = $this->post('/api/aluno/ficha-matricula', [
+            'arquivo' => UploadedFile::fake()->createWithContent('ficha.pdf', "%PDF-1.4\n%%EOF\n"),
+        ])->assertCreated()->assertJsonPath('data.status', 'PENDENTE')->json('data.id');
+        $this->post($url, $this->inscricao())->assertUnprocessable()->assertJsonValidationErrors('vaga');
+        $this->postJson('/api/aluno/ficha-matricula/enviar')->assertOk()->assertJsonPath('data.status', 'EM_ANALISE');
+        $mensagem = 'A ficha de matrícula precisa ser aprovada pela direção antes de você se candidatar.';
+        $this->getJson('/api/aluno/candidaturas?vaga_id='.$vaga->id)->assertOk()
+            ->assertJsonPath('data.impedimento_matricula', $mensagem);
+        $this->post($url, $this->inscricao())->assertUnprocessable()->assertJsonPath('errors.vaga.0', $mensagem);
+        $this->assertDatabaseCount('candidaturas', 0);
+
+        $this->autenticar(User::factory()->diretor()->create());
+        $this->patchJson("/api/diretor/fichas-matricula/{$fichaId}", ['status' => 'DEFERIDO'])
+            ->assertOk()->assertJsonPath('data.status', 'DEFERIDO');
+        $this->autenticar($aluno->usuario);
+        $this->getJson('/api/aluno/candidaturas?vaga_id='.$vaga->id)->assertOk()
+            ->assertJsonPath('data.impedimento_matricula', null);
         $this->post($url, $this->inscricao())->assertCreated();
-        $aluno->hasMany(\App\Models\Documento::class)->where('tipo', 'FICHA_MATRICULA')->update(['status' => 'DEFERIDO']);
         $this->post($url, $this->inscricao())->assertConflict();
     }
 

@@ -11,6 +11,7 @@ use App\Models\Candidatura;
 use App\Models\Vaga;
 use App\Services\ArquivosCandidaturaService;
 use App\Services\CandidaturaService;
+use App\Services\PerfilAlunoService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -24,6 +25,7 @@ class CandidaturaController extends Controller
     public function __construct(
         private readonly CandidaturaService $service,
         private readonly ArquivosCandidaturaService $arquivos,
+        private readonly PerfilAlunoService $perfilAluno,
     ) {}
 
     public function store(CandidaturaRequest $request, Vaga $vaga): JsonResponse
@@ -60,6 +62,7 @@ class CandidaturaController extends Controller
             'paginas' => $candidaturas->lastPage(),
             'total' => $candidaturas->total(),
             'curso' => $aluno?->turma?->curso?->only(['id', 'nome']),
+            'impedimento_matricula' => $aluno ? $this->perfilAluno->impedimentoCandidatura($aluno) : null,
         ]);
     }
 

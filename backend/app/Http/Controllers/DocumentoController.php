@@ -131,6 +131,7 @@ class DocumentoController extends Controller
     {
         if (! $this->fluxoSequencial($estagio, $tipo) || $estagio->estaFinalizado()) return false;
         if ($tipo === 'RELATORIO_ESTAGIO' && ! $this->modelos->podeEditar($request->user(), $estagio, $tipo)) return false;
+        if ($tipo === 'AVALIACAO_EMPRESA' && ! $this->modelos->avaliacaoEmpresaLiberada($estagio)) return false;
         if ($tipo === 'CONTROLE_FREQUENCIA' && (! $documento || $estagio->status !== StatusEstagio::EM_ANDAMENTO
             || $estagio->meta_horas_tce === null || $estagio->horasFrequenciaDiaria() < (float) $estagio->meta_horas_tce)) return false;
         if ($tipo === 'CONTROLE_FREQUENCIA' && $request->user()->temPerfil('ALUNO')) return false;

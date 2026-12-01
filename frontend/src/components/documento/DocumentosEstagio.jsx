@@ -117,9 +117,11 @@ export default function DocumentosEstagio({ estagioId, outrosDocumentos = [], ao
         ? 'Disponível para envio à empresa após cumprir as horas do TCE.'
       : item.tipo === 'CONTROLE_FREQUENCIA' && item.etapa === 'empresa' && item.documento?.status === 'PENDENTE'
         ? 'A empresa deve baixar o controle, anexar seu PDF e encaminhar à direção.'
-      : item.tipo === 'AVALIACAO_EMPRESA' && item.etapa === 'aluno' && item.documento?.status === 'PENDENTE'
-        ? 'Baixe a avaliação da empresa, anexe seu PDF e depois encaminhe ao diretor.'
-      : item.tipo === 'RELATORIO_ESTAGIO' && !item.editavel && !item.documento
+       : item.tipo === 'AVALIACAO_EMPRESA' && item.etapa === 'aluno' && item.documento?.status === 'PENDENTE'
+         ? 'Baixe a avaliação da empresa, anexe seu PDF e depois encaminhe ao diretor.'
+       : item.tipo === 'AVALIACAO_EMPRESA' && !item.documento
+         ? (item.editavel ? 'Preencha a avaliação, anexe o PDF e encaminhe ao aluno.' : 'A empresa preenche e envia esta avaliação após o cumprimento das horas do TCE.')
+       : item.tipo === 'RELATORIO_ESTAGIO' && !item.editavel && !item.documento
         ? 'Preenchimento liberado quando as horas previstas no TCE forem cumpridas.'
         : item.tipo === 'AVALIACAO_ALUNO' && !item.editavel && !item.documento
           ? 'Preenchimento liberado quando as horas previstas no TCE forem cumpridas.'

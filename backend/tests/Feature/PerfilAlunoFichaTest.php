@@ -67,10 +67,11 @@ class PerfilAlunoFichaTest extends TestCase
 
         $dados = [
             'naturalidade' => 'Almenara', 'uf_naturalidade' => 'MG', 'data_nascimento' => '2004-01-01', 'filiacao' => 'Família Exemplo',
-            'estado_civil' => 'Solteiro(a)', 'sexo' => 'Feminino', 'identidade' => '12345', 'orgao_expedidor' => 'SSP',
+            'estado_civil' => 'Solteiro(a)', 'sexo' => 'Feminino', 'identidade' => 'MG12.345.678-X', 'orgao_expedidor' => 'SSP',
             'telefone' => '(33) 99999-0002',
         ];
-        $this->patchJson($rota, $dados)->assertOk()->assertJsonPath('data.checklist.percentual', 33);
+        $this->patchJson($rota, $dados)->assertOk()->assertJsonPath('data.checklist.percentual', 33)
+            ->assertJsonPath('data.perfil.identidade', 'MG12.345.678-X');
         $this->patchJson($rota, [
             'logradouro' => 'Rua das Flores', 'numero' => '12', 'bairro' => 'Centro', 'cidade' => 'Almenara', 'uf' => 'MG', 'cep' => '39900000',
         ])->assertOk()->assertJsonPath('data.checklist.percentual', 67);

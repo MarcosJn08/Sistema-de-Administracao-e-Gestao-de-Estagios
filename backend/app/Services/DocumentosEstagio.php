@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\StatusEstagio;
 use App\Models\Estagio;
 use App\Models\User;
 
@@ -16,12 +17,17 @@ class DocumentosEstagio
         'CONTROLE_FREQUENCIA' => 'Controle de Frequência',
     ];
 
+    public function avaliacaoEmpresaLiberada(Estagio $estagio): bool
+    {
+        return $estagio->status === StatusEstagio::EM_ANDAMENTO
+            && $estagio->meta_horas_tce !== null && $estagio->horasCumpridas() >= (float) $estagio->meta_horas_tce;
+    }
+
     public function podeEditar(User $usuario, Estagio $estagio, string $tipo): bool
     {
         if ($tipo === 'CONTROLE_FREQUENCIA') return false;
         if ($tipo === 'AVALIACAO_EMPRESA') {
-            return $usuario->temPerfil('EMPRESA') && $estagio->status === \App\Enums\StatusEstagio::EM_ANDAMENTO
-                && $estagio->meta_horas_tce !== null && $estagio->horasCumpridas() >= (float) $estagio->meta_horas_tce;
+            return $usuario->temPerfil('EMPRESA') && $this->avaliacaoEmpresaLiberada($estagio);
         }
 
         if (! $usuario->temPerfil('ALUNO')) {

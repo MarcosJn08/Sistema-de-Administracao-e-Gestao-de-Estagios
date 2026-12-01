@@ -18,6 +18,7 @@ export function useInscricaoVaga(vaga) {
     else if (consulta.erro) impedimento = mensagemApi(consulta.erro);
     else if (!curso) impedimento = 'Sua conta não tem vínculo acadêmico. Procure o Núcleo de Estágio.';
     else if (curso.id !== vaga.curso_id) impedimento = 'Você só pode se candidatar a vagas do seu curso.';
+    else impedimento = consulta.dados?.impedimento_matricula ?? '';
   }
 
   return { candidatura: consulta.candidaturas.find((item) => item.status !== 'Retirada'), curso, impedimento, recarregar: consulta.recarregar };

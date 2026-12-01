@@ -93,7 +93,7 @@ function PerfilAluno({ user, perfilInicial }) {
 
   function atualizarFicha(evento) {
     const { name, value } = evento.target;
-    const filtrado = name === 'cep' ? value.replace(/\D/g, '').slice(0, 8).replace(/^(\d{5})(\d)/, '$1-$2') : ['telefone', 'telefone_fixo'].includes(name) ? mascararCampoAluno(name, value) : name === 'identidade' ? value.replace(/[^0-9xX.-]/g, '').toUpperCase().slice(0, 20) : name === 'numero' ? value.replace(/[^0-9a-zA-Z/ -]/g, '').slice(0, 15) : name === 'orgao_expedidor' ? value.replace(/[^a-zA-Z/ -]/g, '').toUpperCase().slice(0, 20) : value;
+    const filtrado = name === 'cep' ? value.replace(/\D/g, '').slice(0, 8).replace(/^(\d{5})(\d)/, '$1-$2') : ['telefone', 'telefone_fixo', 'identidade'].includes(name) ? mascararCampoAluno(name, value) : name === 'numero' ? value.replace(/[^0-9a-zA-Z/ -]/g, '').slice(0, 15) : name === 'orgao_expedidor' ? value.replace(/[^a-zA-Z/ -]/g, '').toUpperCase().slice(0, 20) : value;
     limparErroCampo(name);
     setDadosFicha((atual) => ({ ...atual, [name]: filtrado, ...(name === 'tipo_curso' ? { serie_modulo_periodo: '' } : {}) }));
     setSalvo(false);

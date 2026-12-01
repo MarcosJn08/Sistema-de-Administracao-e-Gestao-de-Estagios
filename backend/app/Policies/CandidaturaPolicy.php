@@ -35,13 +35,9 @@ class CandidaturaPolicy
         if (Candidatura::comAprovacaoVigente($aluno->id)->where('vaga_id', '!=', $vaga->id)->exists()) {
             throw ValidationException::withMessages(['vaga' => 'Você já foi aprovado em outra vaga de estágio.']);
         }
-        $etapas = app(PerfilAlunoService::class)->checklist($aluno)['etapas'];
-        $dadosCompletos = collect($etapas)->filter(fn (array $etapa) => $etapa['id'] !== 'ficha-matricula')->every(fn (array $etapa) => $etapa['concluida']);
-        $fichaEnviada = $aluno->hasMany(\App\Models\Documento::class)->whereNull('estagio_id')
-            ->where('tipo', \App\Enums\TipoDocumento::FICHA_MATRICULA->value)
-            ->whereIn('status', [\App\Enums\StatusDocumento::EM_ANALISE->value, \App\Enums\StatusDocumento::DEFERIDO->value])->exists();
-        if (! $dadosCompletos || ! $fichaEnviada) {
-            throw ValidationException::withMessages(['vaga' => 'Complete seus dados e encaminhe a ficha de matrícula para análise antes de se candidatar.']);
+        $impedimento = app(PerfilAlunoService::class)->impedimentoCandidatura($aluno);
+        if ($impedimento !== null) {
+            throw ValidationException::withMessages(['vaga' => $impedimento]);
         }
         if ($vaga->candidaturas()->where('aluno_id', $aluno->id)->where('status', '!=', StatusCandidatura::RETIRADA)->exists()) {
             return Response::denyWithStatus(409);

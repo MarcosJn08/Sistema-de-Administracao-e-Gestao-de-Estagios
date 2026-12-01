@@ -5,6 +5,7 @@ export function mascararCampoAluno(campo, valor) {
       return digitos.slice(0, 11).replace(/^(\d{3})(\d)/, '$1.$2')
         .replace(/^(\d{3}\.\d{3})(\d)/, '$1.$2').replace(/(\.\d{3})(\d{1,2})$/, '$1-$2');
     case 'matricula': return digitos.slice(0, 20);
+    case 'identidade': return valor.replace(/[^0-9a-zA-Z.-]/g, '').toUpperCase().slice(0, 20);
     case 'periodoAno': return digitos.slice(0, 5).replace(/^(\d{4})(\d)/, '$1/$2');
     case 'telefone':
     case 'telefone_fixo':

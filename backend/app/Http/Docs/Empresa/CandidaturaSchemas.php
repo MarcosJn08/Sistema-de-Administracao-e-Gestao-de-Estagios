@@ -65,6 +65,7 @@ use OpenApi\Attributes as OA;
                     new OA\Property(property: 'id', type: 'integer'),
                     new OA\Property(property: 'nome', type: 'string'),
                 ]),
+                new OA\Property(property: 'impedimento_matricula', description: 'Motivo do bloqueio por dados incompletos ou ficha de matrícula não aprovada; null se não houver esse impedimento.', type: 'string', nullable: true),
             ], type: 'object'),
         ])], type: 'object'),
     ]

@@ -581,10 +581,45 @@ class ApiWorkflowTest extends TestCase
         $this->assertDatabaseHas('documentos', ['id' => $documento, 'tipo' => 'CONTROLE_FREQUENCIA', 'status' => 'DEFERIDO']);
     }
 
+    public function test_avaliacao_da_empresa_so_pode_ser_enviada_apos_cumprir_as_horas_do_tce(): void
+    {
+        $stage = $this->stage();
+        $stage->update(['status' => StatusEstagio::EM_ANDAMENTO, 'meta_horas_tce' => 2]);
+        $base = '/api/estagios/'.$stage->id;
+        $avaliacao = fn () => [
+            'tipo' => 'AVALIACAO_EMPRESA',
+            'arquivo' => UploadedFile::fake()->create('avaliacao.pdf', 10, 'application/pdf'),
+        ];
+        $catalogo = fn () => collect($this->getJson($base.'/catalogo-documentos')->assertOk()->json('data'))
+            ->firstWhere('tipo', 'AVALIACAO_EMPRESA');
+
+        $this->actingAs($this->supervisorUser, 'sanctum');
+        $this->assertFalse($catalogo()['editavel']);
+        $this->patchJson($base.'/modelos-documentos/AVALIACAO_EMPRESA', [
+            'campos' => ['Iniciativa' => 'Atendeu às expectativas'],
+        ])->assertForbidden();
+        $this->postJson($base.'/documentos/arquivo', $avaliacao())->assertForbidden();
+
+        $frequencia = $stage->frequencias()->create([
+            'data' => now()->toDateString(), 'hora_entrada' => '08:00', 'hora_saida' => '10:00',
+            'horas_diarias' => 2, 'assinado_supervisor' => false,
+        ]);
+        $this->assertFalse($catalogo()['editavel']);
+        $frequencia->forceFill(['assinado_supervisor' => true])->save();
+        $this->assertTrue($catalogo()['editavel']);
+        $id = $this->postJson($base.'/documentos/arquivo', $avaliacao())->assertCreated()->json('data.id');
+
+        $stage->update(['meta_horas_tce' => 3]);
+        $this->postJson($base.'/documentos/'.$id.'/encaminhar')->assertForbidden();
+        $stage->update(['meta_horas_tce' => 2]);
+        $this->postJson($base.'/documentos/'.$id.'/encaminhar')->assertOk()->assertJsonPath('data.etapa', 'aluno');
+    }
+
     public function test_avaliacao_antiga_sem_etapa_pode_ser_devolvida_ao_aluno_para_novo_upload(): void
     {
         $stage = $this->stage();
-        $stage->update(['status' => StatusEstagio::EM_ANDAMENTO]);
+        $stage->update(['status' => StatusEstagio::EM_ANDAMENTO, 'meta_horas_tce' => 2]);
+        $stage->frequencias()->create(['data' => now()->toDateString(), 'hora_entrada' => '08:00', 'hora_saida' => '10:00', 'horas_diarias' => 2, 'assinado_supervisor' => true]);
         Storage::disk('local')->put('documentos/avaliacao-legada.pdf', '%PDF-1.4 teste');
         $documento = $stage->documentos()->create(['tipo' => 'AVALIACAO_EMPRESA', 'status' => 'EM_ANALISE']);
         $documento->forceFill(['arquivo_path' => 'documentos/avaliacao-legada.pdf', 'enviado_por' => $this->supervisorUser->id, 'etapa' => null])->save();

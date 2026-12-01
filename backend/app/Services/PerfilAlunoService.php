@@ -12,6 +12,19 @@ class PerfilAlunoService
         'endereco' => ['logradouro', 'numero', 'bairro', 'cidade', 'uf', 'cep'],
     ];
 
+    public function impedimentoCandidatura(Aluno $aluno): ?string
+    {
+        foreach ($this->checklist($aluno)['etapas'] as $etapa) {
+            if (! $etapa['concluida']) {
+                return $etapa['id'] === 'ficha-matricula'
+                    ? 'A ficha de matrícula precisa ser aprovada pela direção antes de você se candidatar.'
+                    : 'Complete seus dados de matrícula antes de se candidatar.';
+            }
+        }
+
+        return null;
+    }
+
     public function dadosFicha(Aluno $aluno): array
     {
         $dados = $aluno->dados_perfil ?? [];

@@ -16,7 +16,7 @@ trait CandidaturaDocs
         path: '/api/vagas/{vaga}/candidatar',
         operationId: 'candidaturasEnviar',
         summary: 'Candidatar-se a uma vaga publicada',
-        description: 'Apenas aluno com vínculo acadêmico no curso da vaga. A inscrição começa em análise; enviar outra inscrição na mesma vaga retorna 409.',
+        description: 'Apenas aluno com vínculo acadêmico no curso da vaga, dados de matrícula completos e ficha de matrícula aprovada pela direção. A inscrição começa em análise; enviar outra inscrição na mesma vaga retorna 409.',
         security: [['bearerAuth' => []]],
         tags: ['Candidaturas'],
         parameters: [new OA\Parameter(ref: '#/components/parameters/VagaId')],
