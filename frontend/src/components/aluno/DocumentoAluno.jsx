@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Modal } from 'react-bootstrap';
 import { CheckCircle2, Clock3, Download, ExternalLink, FileText, Maximize2 } from 'lucide-react';
 import StatusBadge from '../StatusBadge.jsx';
+import DestinatarioAssinatura from '../documento/DestinatarioAssinatura.jsx';
 import api from '../../services/api.js';
 import Button from '../Button/Button.jsx';
 import '../documento/ModalAnaliseDocumento.css';
@@ -229,9 +230,10 @@ export default function DocumentoAluno({ documento, perfil = 'professor', aoAtua
           const rotulo = parte === 'aluno' ? 'Estudante'
             : ['ifnmg', 'direcao'].includes(parte) ? 'Direção / IFNMG'
             : parte === 'empresa' ? 'Empresa Concedente' : assinaturaPartes[parte] || parte;
-          const suaAssinatura = parte === parteUsuario || (parteUsuario === 'ifnmg' && parte === 'direcao');
+          const suaAssinatura = Boolean(dadosParte?.sua_assinatura);
           return <li key={parte}>
             <div><strong>{rotulo}{suaAssinatura ? ' (Você)' : ''}</strong>
+              <DestinatarioAssinatura assinatura={dadosParte} className="text-muted assinatura-data" />
               {dataAssinatura && <div className="text-muted assinatura-data">{dataAssinatura}</div>}
             </div>
             <span className={`badge ${assinada ? 'bg-success' : 'bg-warning text-dark'} d-inline-flex align-items-center gap-1`}>
@@ -239,11 +241,12 @@ export default function DocumentoAluno({ documento, perfil = 'professor', aoAtua
             </span>
           </li>;
         })}</ul>
+        {infoAssinaturas?.motivo_assinatura_indisponivel && <p className="perfil-aluno-ajuda">{infoAssinaturas.motivo_assinatura_indisponivel}</p>}
         {podeAssinarDigitalmente && (
           <button
             type="button"
             className="btn w-100 d-inline-flex align-items-center justify-content-center gap-2 fw-semibold mt-3 assinatura-docusign"
-            disabled={assinando || salvando}
+            disabled={assinando || salvando || infoAssinaturas?.pode_assinar === false}
             onClick={executarAssinaturaDocuSign}
             aria-label={`Assinar com DocuSign ${documento.nome}`}
           >

@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react';
 import { Alert, Modal } from 'react-bootstrap';
 import { CheckCircle2, Clock3, ExternalLink } from 'lucide-react';
 import CardDocumentos from '../aluno/CardDocumentos.jsx';
+import DestinatarioAssinatura from './DestinatarioAssinatura.jsx';
 import ToastAlerta from '../ToastAlerta.jsx';
 import api from '../../services/api.js';
+import useAuth from '../../hooks/useAuth.js';
 import { buscarStatusAssinaturas, iniciarAssinaturaDocuSign } from '../../utils/gestaoAluno.js';
 
 const status = {
@@ -17,6 +19,9 @@ const status = {
 };
 
 export default function DocumentosEstagio({ estagioId, outrosDocumentos = [], aoBaixarOutro, aoAtualizar, podeConcluir = false }) {
+  const { user } = useAuth();
+  const parteUsuario = user?.role === 'empresa' ? 'empresa' : ['professor', 'diretor'].includes(user?.role) ? 'ifnmg' : 'aluno';
+  const rotuloParte = { aluno: 'estudante', empresa: 'empresa', ifnmg: 'IFNMG' }[parteUsuario];
   const base = `/estagios/${estagioId}`;
   const [lista, setLista] = useState([]);
   const [erro, setErro] = useState('');
@@ -27,14 +32,20 @@ export default function DocumentosEstagio({ estagioId, outrosDocumentos = [], ao
   const [previaItem, setPreviaItem] = useState(null);
   const [infoAssinaturasPrevia, setInfoAssinaturasPrevia] = useState(null);
   const [assinandoDocuSign, setAssinandoDocuSign] = useState(false);
+  const [erroAssinatura, setErroAssinatura] = useState('');
   const [versao, setVersao] = useState(0);
-  const [confirmacao, setConfirmacao] = useState(null);
+  const [confirmacao, setConfirmacao] = useState(() => (
+    typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('docusign') === 'success'
+      ? { id: 'retorno-docusign', mensagem: 'Assinatura registrada com sucesso no DocuSign!' }
+      : null
+  ));
   const [podeFinalizar, setPodeFinalizar] = useState(false);
 
   useEffect(() => {
-    if (window.location.search.includes('docusign=success')) {
-      setConfirmacao({ id: Date.now(), mensagem: 'Assinatura registrada com sucesso no DocuSign!' });
-      window.history.replaceState({}, document.title, window.location.pathname);
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('docusign') === 'success') {
+      url.searchParams.delete('docusign');
+      window.history.replaceState(window.history.state, document.title, `${url.pathname}${url.search}${url.hash}`);
     }
   }, []);
 
@@ -74,12 +85,17 @@ export default function DocumentosEstagio({ estagioId, outrosDocumentos = [], ao
     const { data } = await api.get(url, { responseType: 'blob' });
     const objeto = URL.createObjectURL(data);
     if (acao !== 'baixar') {
+      setInfoAssinaturasPrevia(null);
+      setErroAssinatura('');
+      setAssinandoDocuSign(false);
       setPrevia(objeto);
       setPreviaItem(item);
-      if (item.documento?.id && ['TCE', 'FICHA_MATRICULA', 'tce', 'ficha-matricula', 'PLANO_ATIVIDADES', 'plano-atividades', 'plano_atividades'].includes(String(item.tipo || item.documento.tipo || ''))) {
-        buscarStatusAssinaturas(item.documento.id)
-          .then(setInfoAssinaturasPrevia)
-          .catch(() => setInfoAssinaturasPrevia(null));
+      if (item.documento?.id) {
+        try {
+          setInfoAssinaturasPrevia(await buscarStatusAssinaturas(item.documento.id));
+        } catch (error) {
+          setErroAssinatura(error.message || 'Não foi possível consultar as assinaturas.');
+        }
       } else {
         setInfoAssinaturasPrevia(null);
       }
@@ -158,6 +174,35 @@ export default function DocumentosEstagio({ estagioId, outrosDocumentos = [], ao
     });
   }
 
+  const documentoPreviaId = previaItem?.documento?.id;
+  const partesPrevia = infoAssinaturasPrevia?.partes_requeridas ?? Object.keys(infoAssinaturasPrevia?.assinaturas ?? {});
+  const participaDaAssinatura = partesPrevia.includes(parteUsuario);
+  const assinaturaConfirmada = Boolean(infoAssinaturasPrevia?.assinaturas?.[parteUsuario]?.assinado);
+  const podeAssinarPrevia = Boolean(documentoPreviaId && infoAssinaturasPrevia && participaDaAssinatura && !assinaturaConfirmada && infoAssinaturasPrevia.pode_assinar !== false);
+  const orientacaoAssinatura = infoAssinaturasPrevia?.motivo_assinatura_indisponivel || (!documentoPreviaId
+    ? 'Esta é uma prévia do modelo. Anexe o PDF do documento para habilitar a assinatura digital.'
+    : !infoAssinaturasPrevia
+      ? erroAssinatura ? 'Não foi possível consultar as assinaturas. Tente novamente.' : 'Consultando assinaturas…'
+      : !participaDaAssinatura
+        ? `A assinatura como ${rotuloParte} não é exigida neste documento.`
+        : assinaturaConfirmada
+          ? `Sua assinatura como ${rotuloParte} já foi confirmada para este documento.`
+          : `Sua assinatura como ${rotuloParte} está pendente.`);
+
+  async function assinarDocumento() {
+    if (!podeAssinarPrevia || assinandoDocuSign || ocupado) return;
+    setAssinandoDocuSign(true);
+    setErroAssinatura('');
+    try {
+      const sessao = await iniciarAssinaturaDocuSign(documentoPreviaId, window.location.href);
+      if (!sessao?.signing_url) throw new Error('Não foi possível obter o link de assinatura.');
+      window.location.href = sessao.signing_url;
+    } catch (error) {
+      setErroAssinatura(error.message || 'Erro ao conectar com DocuSign.');
+      setAssinandoDocuSign(false);
+    }
+  }
+
   return <>
     <ToastAlerta key={confirmacao?.id} mensagem={confirmacao?.mensagem} aoFechar={() => setConfirmacao(null)} />
     {erro && !editor && !anexo && <Alert variant="danger">{erro}</Alert>}
@@ -226,11 +271,12 @@ export default function DocumentosEstagio({ estagioId, outrosDocumentos = [], ao
       </Modal.Body>
       <Modal.Footer><button className="btn btn-success" form="campos-documento-estagio" disabled={ocupado}>Salvar</button></Modal.Footer>
     </Modal>}
-    <Modal show={Boolean(previa)} onHide={() => { setPrevia(''); setPreviaItem(null); setInfoAssinaturasPrevia(null); }} size="xl" centered>
+    <Modal show={Boolean(previa)} onHide={() => { setPrevia(''); setPreviaItem(null); setInfoAssinaturasPrevia(null); setErroAssinatura(''); }} size="xl" centered scrollable>
       <Modal.Header closeButton><Modal.Title>{previaItem?.nome || 'Visualizar documento'}</Modal.Title></Modal.Header>
       <Modal.Body>
         {previa && <iframe title="Documento de estágio em PDF" className="w-100 border-0" style={{ height: infoAssinaturasPrevia ? '58vh' : '70vh' }} src={previa} />}
 
+        {erroAssinatura && <Alert variant="danger" role="alert" className="mt-3">{erroAssinatura}</Alert>}
         {infoAssinaturasPrevia && (
           <div className="mt-3 p-3 bg-light rounded border">
             <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
@@ -243,10 +289,10 @@ export default function DocumentosEstagio({ estagioId, outrosDocumentos = [], ao
             </div>
             <div className="row g-2 mb-3">
               {[
-                { chave: 'aluno', rotulo: 'Estudante (Você)' },
+                { chave: 'aluno', rotulo: 'Estudante' },
                 { chave: 'empresa', rotulo: 'Empresa' },
                 { chave: 'ifnmg', rotulo: 'Direção / IFNMG' },
-              ].map(({ chave, rotulo }) => {
+              ].filter(({ chave }) => infoAssinaturasPrevia.partes_requeridas?.includes(chave) ?? true).map(({ chave, rotulo }) => {
                 const ass = infoAssinaturasPrevia.assinaturas?.[chave];
                 const assinado = Boolean(ass?.assinado);
                 const Icone = assinado ? CheckCircle2 : Clock3;
@@ -254,7 +300,8 @@ export default function DocumentosEstagio({ estagioId, outrosDocumentos = [], ao
                   <div className="col-12 col-md-4" key={chave}>
                     <div className="p-2 border rounded bg-white small d-flex align-items-center justify-content-between">
                       <div>
-                        <div className="fw-semibold">{rotulo}</div>
+                        <div className="fw-semibold">{rotulo}{ass?.sua_assinatura ? ' (Você)' : ''}</div>
+                        <DestinatarioAssinatura assinatura={ass} />
                         {assinado && ass.assinado_em && (
                           <div className="text-muted" style={{ fontSize: '11px' }}>
                             {new Date(ass.assinado_em).toLocaleDateString('pt-BR')}
@@ -270,36 +317,30 @@ export default function DocumentosEstagio({ estagioId, outrosDocumentos = [], ao
                 );
               })}
             </div>
-
-            {!infoAssinaturasPrevia.assinaturas?.aluno?.assinado ? (
-              <button
-                type="button"
-                className="btn btn-primary d-inline-flex align-items-center gap-2 fw-semibold"
-                disabled={assinandoDocuSign}
-                onClick={async () => {
-                  setAssinandoDocuSign(true);
-                  try {
-                    const sessao = await iniciarAssinaturaDocuSign(previaItem.documento.id, window.location.href);
-                    if (sessao?.signing_url) {
-                      window.location.href = sessao.signing_url;
-                    }
-                  } catch (e) {
-                    setErro(e.message || 'Erro ao conectar com DocuSign.');
-                    setAssinandoDocuSign(false);
-                  }
-                }}
-              >
-                <ExternalLink size={16} />
-                {assinandoDocuSign ? 'Conectando DocuSign…' : 'Assinar com DocuSign'}
-              </button>
-            ) : (
-              <p className="text-success small mb-0 fw-semibold">
-                ✓ Sua assinatura como estudante já foi confirmada para este documento.
-              </p>
-            )}
           </div>
         )}
       </Modal.Body>
+      <Modal.Footer className="justify-content-between gap-3">
+        <p className="small text-secondary mb-0" role="status">{orientacaoAssinatura}</p>
+        <div className="d-flex flex-wrap gap-2">
+          {documentoPreviaId && erroAssinatura && !infoAssinaturasPrevia && <button
+            type="button" className="btn btn-outline-secondary" disabled={ocupado}
+            onClick={() => executar(async () => {
+              setErroAssinatura('');
+              try {
+                setInfoAssinaturasPrevia(await buscarStatusAssinaturas(documentoPreviaId));
+              } catch (error) {
+                setErroAssinatura(error.message || 'Não foi possível consultar as assinaturas.');
+              }
+            })}>Tentar novamente</button>}
+          <button type="button" className="btn btn-primary d-inline-flex align-items-center gap-2 fw-semibold"
+            disabled={!podeAssinarPrevia || assinandoDocuSign || ocupado}
+            onClick={assinarDocumento} aria-label={`Assinar com DocuSign ${previaItem?.nome || 'documento'}`}>
+            <ExternalLink size={16} aria-hidden="true" />
+            {assinandoDocuSign ? 'Conectando DocuSign…' : 'Assinar com DocuSign'}
+          </button>
+        </div>
+      </Modal.Footer>
     </Modal>
   </>;
 }

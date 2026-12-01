@@ -22,7 +22,8 @@ class AssinaturaPolicy
             if ($user->temPerfil(UserRole::PROFESSOR) && $estagio->orientador?->usuario_id === $user->id) {
                 return true;
             }
-            if ($user->temPerfil(UserRole::EMPRESA) && $estagio->supervisor?->usuario_id === $user->id) {
+            if ($user->temPerfil(UserRole::EMPRESA) && ($estagio->empresa?->user_id === $user->id
+                || $estagio->supervisor?->usuario_id === $user->id)) {
                 return true;
             }
         }
@@ -48,7 +49,8 @@ class AssinaturaPolicy
             if ($user->temPerfil(UserRole::PROFESSOR) && ($estagio->orientador?->usuario_id === $user->id || $user->temPerfil(UserRole::PROFESSOR))) {
                 return true;
             }
-            if ($user->temPerfil(UserRole::EMPRESA) && $estagio->supervisor?->usuario_id === $user->id) {
+            if ($user->temPerfil(UserRole::EMPRESA) && ($estagio->empresa?->user_id === $user->id
+                || $estagio->supervisor?->usuario_id === $user->id)) {
                 return true;
             }
         }

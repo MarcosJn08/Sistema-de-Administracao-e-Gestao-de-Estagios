@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Modal } from 'react-bootstrap';
 import { X, FileText, ArrowLeft, Plus, Check, ExternalLink, Download, CheckCircle2, Clock3 } from 'lucide-react';
 import api from '../../services/api.js';
+import DestinatarioAssinatura from '../documento/DestinatarioAssinatura.jsx';
 import SecaoFrequenciaDiaria from '../frequencia/SecaoFrequenciaDiaria.jsx';
 import { buscarStatusAssinaturas, iniciarAssinaturaDocuSign } from '../../utils/gestaoAluno.js';
 import './ModalDetalhesEstagiario.css';
@@ -484,7 +485,7 @@ function ModalDetalhesEstagiario({
                 <div className="row g-2 mb-2">
                   {[
                     { chave: 'aluno', rotulo: 'Estudante' },
-                    { chave: 'empresa', rotulo: 'Empresa (Você)' },
+                    { chave: 'empresa', rotulo: 'Empresa' },
                     { chave: 'ifnmg', rotulo: 'Direção / IFNMG' },
                   ].map(({ chave, rotulo }) => {
                     const ass = infoAssinaturasDoc.assinaturas?.[chave];
@@ -494,7 +495,8 @@ function ModalDetalhesEstagiario({
                       <div className="col-12 col-md-4" key={chave}>
                         <div className="p-2 border rounded bg-white small d-flex align-items-center justify-content-between">
                           <div>
-                            <div className="fw-semibold">{rotulo}</div>
+                            <div className="fw-semibold">{rotulo}{ass?.sua_assinatura ? ' (Você)' : ''}</div>
+                            <DestinatarioAssinatura assinatura={ass} />
                             {assinado && ass.assinado_em && (
                               <div className="text-muted" style={{ fontSize: '11px' }}>
                                 {new Date(ass.assinado_em).toLocaleDateString('pt-BR')}
@@ -517,7 +519,7 @@ function ModalDetalhesEstagiario({
                   <button
                     type="button"
                     className="btn btn-primary d-inline-flex align-items-center gap-2 fw-semibold"
-                    disabled={assinandoDocuSign || !pdfUrl}
+                    disabled={assinandoDocuSign || !pdfUrl || infoAssinaturasDoc.pode_assinar === false}
                     style={{ backgroundColor: '#1e3a8a', borderColor: '#1e3a8a' }}
                     onClick={async () => {
                       setAssinandoDocuSign(true);
