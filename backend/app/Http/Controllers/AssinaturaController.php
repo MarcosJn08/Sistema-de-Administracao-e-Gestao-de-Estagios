@@ -11,6 +11,7 @@ use App\Services\DocuSignService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 
 class AssinaturaController extends Controller
 {
@@ -48,6 +49,41 @@ class AssinaturaController extends Controller
         Gate::authorize('view', $documento);
 
         $status = $this->assinaturaService->obterStatusAssinaturas($documento);
+        $usuario = $request->user();
+        $parteUsuario = $usuario->temPerfil('ALUNO') ? 'aluno' : ($usuario->temPerfil('EMPRESA') ? 'empresa' : 'ifnmg');
+        $consulta = $documento->docusign_envelope_id
+            ? $this->docuSignService->destinatariosEnvelope($documento)
+            : ['verificado' => true, 'partes' => []];
+        if (! $documento->docusign_envelope_id) {
+            foreach ($this->assinaturaService->destinatariosPrevistos($documento, $usuario) as $parte => $destinatario) {
+                $consulta['partes'][$parte] = ['usuario_id' => $destinatario?->id, 'nome' => $destinatario?->nome];
+            }
+        }
+        $status['destinatarios_verificados'] = $consulta['verificado'];
+        foreach ($status['assinaturas'] as $parte => &$assinatura) {
+            $destinatario = $assinatura['assinado']
+                ? ['usuario_id' => $assinatura['usuario_id'], 'nome' => $assinatura['usuario_nome']]
+                : ($consulta['partes'][$parte] ?? null);
+            $assinatura['destinatario_previsto'] = ! $documento->docusign_envelope_id && ! $assinatura['assinado'];
+            $assinatura['destinatario_usuario_id'] = $destinatario['usuario_id'] ?? $assinatura['usuario_id'];
+            $assinatura['destinatario_nome'] = $destinatario['nome'] ?? $assinatura['usuario_nome'];
+            $assinatura['sua_assinatura'] = $assinatura['assinado']
+                ? $assinatura['usuario_id'] === $usuario->id
+                : ($documento->docusign_envelope_id
+                    ? $consulta['verificado'] && ($destinatario['usuario_id'] ?? null) === $usuario->id
+                    : $parte === $parteUsuario);
+        }
+        unset($assinatura);
+        $suaParte = $status['assinaturas'][$parteUsuario] ?? null;
+        $status['pode_assinar'] = $suaParte && ! $suaParte['assinado'] && $suaParte['sua_assinatura']
+            && Gate::forUser($usuario)->allows('assinar', $documento);
+        $status['motivo_assinatura_indisponivel'] = $status['pode_assinar'] ? null
+            : (! $suaParte ? 'Sua participação não é exigida neste documento.'
+                : ($suaParte['assinado'] ? 'A assinatura desta parte já foi registrada.'
+                    : (! $consulta['verificado'] ? 'Não foi possível verificar o destinatário no DocuSign. Tente novamente mais tarde.'
+                        : ($suaParte['destinatario_nome']
+                            ? 'Este envelope está destinado a '.$suaParte['destinatario_nome'].'. A assinatura deve ser feita por essa conta.'
+                            : 'Sua conta não é destinatária deste envelope no DocuSign.'))));
 
         return $this->successResponse($status);
     }
@@ -84,6 +120,11 @@ class AssinaturaController extends Controller
     {
         Gate::authorize('assinar', $documento);
 
+        $parte = $this->assinaturaService->identificarTipoParte($request->user(), $documento);
+        if ($documento->assinaturas()->where('tipo_parte', $parte)->exists()) {
+            throw ValidationException::withMessages(['assinatura' => 'Sua assinatura já foi registrada neste documento.']);
+        }
+
         // Se ainda não tiver envelope criado no DocuSign, cria automaticamente
         if (empty($documento->docusign_envelope_id)) {
             $this->criarEnvelopeParaDocumento($request, $documento);
@@ -92,14 +133,8 @@ class AssinaturaController extends Controller
 
         $returnUrl = $request->input('return_url') ?: url("/sage/aluno");
 
-        try {
-            $signingUrl = $this->docuSignService->gerarUrlAssinatura($documento, $request->user(), $returnUrl);
-        } catch (\Throwable $e) {
-            // Se o envelope anterior no banco era antigo ou foi criado com destinatários/ordem diferente, recria
-            $this->criarEnvelopeParaDocumento($request, $documento);
-            $documento->refresh();
-            $signingUrl = $this->docuSignService->gerarUrlAssinatura($documento, $request->user(), $returnUrl);
-        }
+        // O envelope pode conter assinaturas válidas: uma falha de sessão não autoriza substituí-lo.
+        $signingUrl = $this->docuSignService->gerarUrlAssinatura($documento, $request->user(), $returnUrl);
 
         return $this->successResponse([
             'signing_url' => $signingUrl,
@@ -112,21 +147,8 @@ class AssinaturaController extends Controller
      */
     private function criarEnvelopeParaDocumento(Request $request, Documento $documento): array
     {
-        $documento->load('estagio.aluno.usuario', 'estagio.supervisor.usuario', 'estagio.empresa.usuario', 'estagio.orientador.usuario', 'aluno.usuario');
-
-        $partes = $this->assinaturaService->partesRequeridas($documento);
         $signers = [];
-
-        foreach ($partes as $parte) {
-            $user = match ($parte) {
-                'aluno'   => $documento->estagio?->aluno?->usuario ?? $documento->aluno?->usuario,
-                'empresa' => $documento->estagio?->supervisor?->usuario ?? $documento->estagio?->empresa?->usuario,
-                'ifnmg'   => ($request->user() && ($request->user()->temPerfil('PROFESSOR') || $request->user()->temPerfil('DIRETOR')))
-                    ? $request->user()
-                    : ($documento->estagio?->orientador?->usuario ?? User::where('role', 'diretor')->first() ?? $request->user()),
-                default   => null,
-            };
-
+        foreach ($this->assinaturaService->destinatariosPrevistos($documento, $request->user()) as $parte => $user) {
             if ($user) {
                 $signers[] = [
                     'user_id'    => $user->id,

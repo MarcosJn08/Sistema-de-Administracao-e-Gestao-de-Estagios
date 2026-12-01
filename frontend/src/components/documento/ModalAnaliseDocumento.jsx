@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Form, Modal } from 'react-bootstrap';
 import { CheckCircle2, Clock3, Download, ExternalLink, FileText, Maximize2 } from 'lucide-react';
 import Button from '../Button/Button.jsx';
+import DestinatarioAssinatura from './DestinatarioAssinatura.jsx';
 import StatusBadge from '../StatusBadge.jsx';
 import SecretariaFicha from './SecretariaFicha.jsx';
 import { rotuloSituacaoDocumento } from '../../hooks/useDocumentosDiretor.js';
@@ -207,7 +208,7 @@ export default function ModalAnaliseDocumento({ documento, aoFechar, aoAvaliar, 
                   {[
                     { chave: 'aluno', rotulo: 'Estudante' },
                     { chave: 'empresa', rotulo: 'Empresa Concedente' },
-                    { chave: 'ifnmg', rotulo: 'Direção / IFNMG (Você)' },
+                    { chave: 'ifnmg', rotulo: 'IFNMG' },
                   ].filter(({ chave }) => !infoAssinaturas.partes_requeridas || infoAssinaturas.partes_requeridas.includes(chave))
                    .map(({ chave, rotulo }) => {
                     const ass = infoAssinaturas.assinaturas?.[chave];
@@ -216,7 +217,8 @@ export default function ModalAnaliseDocumento({ documento, aoFechar, aoAvaliar, 
                     return (
                       <div key={chave} className="p-2 border rounded bg-light d-flex align-items-center justify-content-between analise-documento-assinatura">
                         <div>
-                          <strong>{rotulo}</strong>
+                          <strong>{rotulo}{ass?.sua_assinatura ? ' (Você)' : ''}</strong>
+                          <DestinatarioAssinatura assinatura={ass} className="text-muted analise-documento-assinatura-data" />
                           {assinado && ass.assinado_em && (
                             <div className="text-muted analise-documento-assinatura-data">
                               {new Date(ass.assinado_em).toLocaleDateString('pt-BR')}
@@ -232,6 +234,7 @@ export default function ModalAnaliseDocumento({ documento, aoFechar, aoAvaliar, 
                   })}
                 </div>
 
+                {infoAssinaturas.motivo_assinatura_indisponivel && !infoAssinaturas.assinaturas?.ifnmg?.assinado && <p className="small text-muted mt-2">{infoAssinaturas.motivo_assinatura_indisponivel}</p>}
                 {erroDocuSign && <Alert variant="danger" className="py-1 px-2 small mb-2">{erroDocuSign}</Alert>}
 
                 {!infoAssinaturas.assinaturas?.ifnmg?.assinado ? (
@@ -239,7 +242,7 @@ export default function ModalAnaliseDocumento({ documento, aoFechar, aoAvaliar, 
                     <button
                       type="button"
                       className="btn btn-primary w-100 d-inline-flex align-items-center justify-content-center gap-2 fw-semibold mt-2"
-                      disabled={assinandoDocuSign || ocupado}
+                      disabled={assinandoDocuSign || ocupado || infoAssinaturas.pode_assinar === false}
                       style={{ backgroundColor: '#1e3a8a', borderColor: '#1e3a8a' }}
                       onClick={async () => {
                         setAssinandoDocuSign(true);
@@ -263,7 +266,7 @@ export default function ModalAnaliseDocumento({ documento, aoFechar, aoAvaliar, 
                   )
                 ) : (
                   <p className="text-success small mb-0 mt-2 fw-semibold">
-                    ✓ Sua assinatura como Diretor já foi confirmada para este documento.
+                    ✓ A assinatura institucional já foi confirmada para este documento.
                   </p>
                 )}
               </section>

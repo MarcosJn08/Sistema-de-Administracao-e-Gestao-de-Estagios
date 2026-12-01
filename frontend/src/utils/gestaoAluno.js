@@ -73,7 +73,7 @@ export async function buscarStatusAssinaturas(documentoId) {
     const { data } = await api.get(`/documentos/${documentoId}/assinaturas`);
     return data.data || data;
   } catch (error) {
-    throw new Error(error.response?.data?.message || error.message || 'Erro ao consultar assinaturas.');
+    throw new Error(error.response?.data?.message || error.message || 'Erro ao consultar assinaturas.', { cause: error });
   }
 }
 
@@ -82,7 +82,7 @@ export async function assinarDocumentoDigitalmente(documentoId) {
     const { data } = await api.post(`/documentos/${documentoId}/assinar`);
     return data.data || data;
   } catch (error) {
-    throw new Error(error.response?.data?.message || error.message || 'Erro ao assinar documento.');
+    throw new Error(error.response?.data?.message || error.message || 'Erro ao assinar documento.', { cause: error });
   }
 }
 
@@ -93,10 +93,10 @@ export async function iniciarAssinaturaDocuSign(documentoId, returnUrl = window.
     });
     return data.data || data;
   } catch (error) {
-    const backendMsg = error.response?.data?.errors
-      ? Object.values(error.response.data.errors).flat().join(' ')
-      : error.response?.data?.message;
-    throw new Error(backendMsg || error.message || 'Erro ao iniciar sessão no DocuSign.');
+    const detalhes = error.errors ?? error.response?.data?.errors;
+    const backendMsg = Object.values(detalhes || {}).flat().filter(Boolean).join(' ')
+      || error.response?.data?.message;
+    throw new Error(backendMsg || error.message || 'Erro ao iniciar sessão no DocuSign.', { cause: error });
   }
 }
 

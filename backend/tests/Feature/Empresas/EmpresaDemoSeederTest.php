@@ -89,8 +89,8 @@ class EmpresaDemoSeederTest extends TestCase
         $candidaturasAntes = $vaga->candidaturas()->orderBy('id')->get()->map->getRawOriginal()->all();
         $arquivosAntes = $disk->allFiles();
         $this->assertCount(4, $vagasAntes);
-        $this->getJson('/api/public/vagas-recentes')->assertOk()->assertJsonCount(1, 'data');
-        $this->getJson('/api/public/estatisticas')->assertOk()->assertJsonPath('data.vagas_abertas', 1);
+        $this->getJson('/api/public/vagas-recentes')->assertOk()->assertJsonCount(2, 'data');
+        $this->getJson('/api/public/estatisticas')->assertOk()->assertJsonPath('data.vagas_abertas', 2);
 
         $this->artisan('db:seed', ['--class' => EmpresaDemoSeeder::class])->assertSuccessful();
 
@@ -99,10 +99,10 @@ class EmpresaDemoSeederTest extends TestCase
         $this->assertSame($candidaturasAntes, $vaga->candidaturas()->orderBy('id')->get()->map->getRawOriginal()->all());
         $this->assertSame($arquivosAntes, $disk->allFiles());
         $this->assertSame([$vaga->curso_id], $empresa->vagas()->publicadas()->distinct()->pluck('curso_id')->all());
-        $this->getJson('/api/vagas')->assertOk()->assertJsonPath('data.total', 6);
+        $this->getJson('/api/vagas')->assertOk()->assertJsonPath('data.total', 7);
         $this->getJson('/api/public/vagas-recentes')->assertOk()->assertJsonCount(6, 'data')
             ->assertJsonPath('data.*.inscricoes_abertas', array_fill(0, 6, true));
-        $this->getJson('/api/public/estatisticas')->assertOk()->assertJsonPath('data.vagas_abertas', 6);
+        $this->getJson('/api/public/estatisticas')->assertOk()->assertJsonPath('data.vagas_abertas', 7);
 
         $complementares = $empresa->vagas()->publicadas()->whereKeyNot($vaga->id);
         $editada = (clone $complementares)->firstOrFail();

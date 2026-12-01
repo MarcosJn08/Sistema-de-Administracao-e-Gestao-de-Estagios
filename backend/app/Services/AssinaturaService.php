@@ -28,7 +28,8 @@ class AssinaturaService
             if ($user->temPerfil('ALUNO') && $estagio->aluno?->usuario_id === $user->id) {
                 return 'aluno';
             }
-            if ($user->temPerfil('EMPRESA') && $estagio->supervisor?->usuario_id === $user->id) {
+            if ($user->temPerfil('EMPRESA') && ($estagio->empresa?->user_id === $user->id
+                || $estagio->supervisor?->usuario_id === $user->id)) {
                 return 'empresa';
             }
         }
@@ -40,6 +41,24 @@ class AssinaturaService
         throw ValidationException::withMessages([
             'assinatura' => 'O usuário não representa uma parte válida para assinar este documento.',
         ]);
+    }
+
+    public function destinatariosPrevistos(Documento $documento, User $solicitante): array
+    {
+        $documento->loadMissing('estagio.aluno.usuario', 'estagio.supervisor.usuario', 'estagio.empresa.usuario', 'estagio.orientador.usuario', 'aluno.usuario');
+        $destinatarios = [];
+        foreach ($this->partesRequeridas($documento) as $parte) {
+            $destinatarios[$parte] = match ($parte) {
+                'aluno' => $documento->estagio?->aluno?->usuario ?? $documento->aluno?->usuario,
+                'empresa' => $solicitante->temPerfil('EMPRESA') ? $solicitante
+                    : ($documento->estagio?->empresa?->usuario ?? $documento->estagio?->supervisor?->usuario),
+                'ifnmg' => $solicitante->temPerfil('PROFESSOR', 'DIRETOR') ? $solicitante
+                    : ($documento->estagio?->orientador?->usuario ?? User::where('perfil', 'DIRETOR')->where('status', 'ativo')->first()),
+                default => null,
+            };
+        }
+
+        return $destinatarios;
     }
 
     /**

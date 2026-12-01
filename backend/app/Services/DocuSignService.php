@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Documento;
 use App\Models\User;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -140,7 +141,9 @@ class DocuSignService
         if (! $response->successful()) {
             Log::error('Erro ao criar envelope DocuSign', ['response' => $response->body()]);
             throw ValidationException::withMessages([
-                'docusign' => 'Erro ao enviar envelope para a API do DocuSign: ' . ($response->json('message') ?? $response->body()),
+                'docusign' => $response->json('errorCode') === 'RECIPIENT_LIMIT_EXCEEDED'
+                    ? 'A conta DocuSign atingiu o limite de destinatários permitido. Solicite ao administrador da conta a revisão desse limite para iniciar a assinatura.'
+                    : 'Erro ao enviar envelope para a API do DocuSign: ' . ($response->json('message') ?? $response->body()),
             ]);
         }
 
@@ -194,11 +197,46 @@ class DocuSignService
         if (! $response->successful()) {
             Log::error('Erro ao gerar URL DocuSign Recipient View', ['response' => $response->body()]);
             throw ValidationException::withMessages([
-                'docusign' => 'Não foi possível gerar a sessão de assinatura do DocuSign: ' . ($response->json('message') ?? $response->body()),
+                'docusign' => match ($response->json('errorCode')) {
+                    'RECIPIENT_LIMIT_EXCEEDED' => 'A conta DocuSign atingiu o limite de destinatários permitido. Solicite ao administrador da conta a revisão desse limite.',
+                    'UNKNOWN_ENVELOPE_RECIPIENT' => 'Esta conta não é destinatária do envelope atual no DocuSign. A assinatura deve ser realizada pelo destinatário indicado. O envelope e as assinaturas existentes foram preservados.',
+                    'RECIPIENT_NOT_IN_SEQUENCE' => 'Sua vez de assinar ainda não foi liberada no DocuSign. Aguarde as assinaturas anteriores deste envelope.',
+                    default => 'Não foi possível gerar a sessão de assinatura do DocuSign: ' . ($response->json('message') ?? $response->body()),
+                },
             ]);
         }
 
         return $response->json('url');
+    }
+
+    public function destinatariosEnvelope(Documento $documento): array
+    {
+        return Cache::remember('docusign:destinatarios:'.$documento->id.':'.$documento->docusign_envelope_id,
+            now()->addMinutes(5), function () use ($documento): array {
+                try {
+                    $response = Http::withToken($this->getAccessToken())->timeout(5)
+                        ->get("{$this->basePath}/v2.1/accounts/{$this->accountId}/envelopes/{$documento->docusign_envelope_id}/recipients");
+                    if (! $response->successful()) {
+                        return ['verificado' => false, 'partes' => []];
+                    }
+                    $signers = $response->json('signers', []);
+                    $usuarios = User::withTrashed()->whereIn('id', array_column($signers, 'clientUserId'))->get()->keyBy('id');
+                    $partes = [];
+                    foreach ($signers as $signer) {
+                        $usuario = $usuarios->get($signer['clientUserId'] ?? null);
+                        if (! $usuario) {
+                            continue;
+                        }
+                        $parte = $usuario->temPerfil('ALUNO') ? 'aluno'
+                            : ($usuario->temPerfil('EMPRESA') ? 'empresa' : 'ifnmg');
+                        $partes[$parte] = ['usuario_id' => $usuario->id, 'nome' => $signer['name'] ?? $usuario->nome];
+                    }
+
+                    return ['verificado' => true, 'partes' => $partes];
+                } catch (\Throwable) {
+                    return ['verificado' => false, 'partes' => []];
+                }
+            });
     }
 
     /**
